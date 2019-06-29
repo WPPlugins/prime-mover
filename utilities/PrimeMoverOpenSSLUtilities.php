@@ -1,0 +1,355 @@
+<?php
+namespace Codexonics\PrimeMoverFramework\utilities;
+
+/*
+ * This file is part of the Codexonics.PrimeMoverFramework package.
+ *
+ * (c) Codexonics Ltd
+ *
+ * This package is Open Source Software. For the full copyright and license
+ * information, please view the LICENSE file which was distributed with this
+ * source code.
+ */
+
+use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization;
+use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization;
+
+if (! defined('ABSPATH')) {
+    exit;
+}
+
+/**
+ * Prime Mover OpenSSL Utilities
+ * Helper functionality for doing OpenSSL related operations
+ * This implementation relies on PHP native OpenSSL library
+ * And does not use any command line interface of OpenSSL for maximum compatibility
+ */
+class PrimeMoverOpenSSLUtilities
+{   
+    /**
+     * Cipher method
+     * @var string
+     */
+    private $cipher = 'AES-256-CBC';
+    
+    /**
+     * 
+     * $system_authorization
+     */
+    private $system_authorization;
+    
+    /**
+     * 
+     * $system_initialization
+     */
+    private $system_initialization;
+    
+    /**
+     * Constructor
+     * @param PrimeMoverSystemAuthorization $system_authorization
+     * @param PrimeMoverSystemInitialization $system_initialization
+     */
+    public function __construct(PrimeMoverSystemAuthorization $system_authorization, PrimeMoverSystemInitialization $system_initialization)
+    {
+        $this->system_authorization = $system_authorization;
+        $this->system_initialization = $system_initialization;        
+    }
+    
+    /**
+     * Get system authorization
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization
+     */
+    public function getSystemAuthorization()
+    {
+        return $this->system_authorization;
+    }
+
+    /**
+     * Get system initialization
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization
+     */
+    public function getSystemInitialization()
+    {        
+        return $this->system_initialization;
+    }
+    
+    /**
+     * Init hooks
+     */
+    public function initHooks()
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        add_filter('multisite_migration_validate_imported_package', [$this, 'verifySignature'], 10, 2);
+        add_action('multisite_migration_encrypted_db_command_generated', [ $this, 'addKeySignature'], 10, 2);
+        add_filter('prime_mover_filter_export_db_data', [$this, 'encryptData'], 10, 1);
+        add_filter('multisite_migration_decrypt_data', [$this, 'decryptData'], 10, 1);
+        add_action('prime_mover_before_zipping_package', [$this, 'addMediaKeySignature'], 10, 3);
+    }
+
+    /**
+     * Add encrypted media files signature
+     * @param boolean $enable_media_encryption
+     * @param number $blog_id
+     * @param array $ret
+     */
+    public function addMediaKeySignature($enable_media_encryption = false, $blog_id = 0, $ret = [])
+    {
+        if (isset($ret['encrypted_media']) && true === $ret['encrypted_media']) {
+            $this->keySignatureGenerator($ret, $blog_id, 'media.enc');
+        }       
+    }
+    
+    /**
+     * Key signature generator
+     * @param array $ret
+     * @param number $blog_id
+     * @param string $filename
+     */
+    protected function keySignatureGenerator($ret = [], $blog_id = 0, $filename = '')
+    {
+        if ( ! is_array($ret) || ! $blog_id || ! $filename) {
+            return;
+        }
+        if (empty($ret['temp_folder_path'])) {
+            return;
+        }
+        
+        global $wp_filesystem;
+        $path = $ret['temp_folder_path'];
+        $db_encryption_key = $this->getSystemInitialization()->getDbEncryptionKey();
+        
+        $target_blog_id = $blog_id;
+        if ( ! empty($ret['multisite_migration_export_targetid']) ) {
+            $target_blog_id = $ret['multisite_migration_export_targetid'];
+        }
+        $signature = $this->openSSLEncrypt($target_blog_id, $db_encryption_key);
+        $wp_filesystem->put_contents($path . $filename, $signature);
+    }
+    
+    /**
+     * Decrypt data
+     * @param string $encrypted
+     * @return string|boolean
+     */
+    public function decryptData($encrypted = '')
+    {
+        $db_encryption_key = $this->getSystemInitialization()->getDbEncryptionKey();        
+        return $this->openSSLDecrypt($encrypted, $db_encryption_key);
+    }
+    
+    /**
+     * Encrypt data
+     * @param string $data
+     * @return string
+     */
+    public function encryptData($data = '')
+    {
+        $db_encryption_key = $this->getSystemInitialization()->getDbEncryptionKey();  
+        if ($this->getSystemInitialization()->getMaybeEncryptExportData()) {
+            return $this->openSSLEncrypt($data, $db_encryption_key);
+        } else {
+            return $data;
+        }        
+    }
+    
+    /**
+     * Add key signature for encrypted exports
+     * For easier validation in import end.
+     * @param array $ret
+     * @param number $blog_id
+     */
+    public function addKeySignature($ret = [], $blog_id = 0)
+    {        
+        $this->keySignatureGenerator($ret, $blog_id, 'signature.enc');
+    }
+    
+    /**
+     * Verify package signature on the import end
+     * @param array $ret
+     * @param number $blogid_to_import
+     * @return array
+     */
+    public function verifySignature($ret = [], $blogid_to_import = 0)
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return $ret;
+        }
+        
+        if (empty($ret['unzipped_directory'])) {
+            return $ret;
+        }
+        
+        $unzipped_directory	= $ret['unzipped_directory'];
+        $signature_file	= $unzipped_directory . 'signature.enc';
+        
+        global $wp_filesystem;
+        clearstatcache();
+        
+        if ( ! $wp_filesystem->exists($signature_file)) {
+            return $ret;           
+        }
+        $blogid_to_import = (int) $blogid_to_import;
+        $signature_content = $wp_filesystem->get_contents($signature_file);
+        
+        if ( ! $this->verifyKeyHelper($signature_content, $blogid_to_import)) {
+            $ret['error']	= esc_html__('Unable to read encrypted package.', 'prime-mover');
+            return $ret;
+        }        
+        
+        return $ret;
+    }
+    
+    /**
+     * Verify key helper
+     * @param string $signature_content
+     * @param number $blogid_to_import
+     * @param boolean $ret_array_on_error
+     * @return boolean|number[]
+     */
+    public function verifyKeyHelper($signature_content = '', $blogid_to_import = 0, $ret_array_on_error = false)
+    {
+        $ret = false;
+        $ret_array = [];
+        if ( ! $signature_content || ! $blogid_to_import) {
+            return $ret;
+        }
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return $ret;
+        }
+        
+        $db_encryption_key = $this->getSystemInitialization()->getDbEncryptionKey();        
+        $imported_id = (int)$this->openSSLDecrypt($signature_content, $db_encryption_key, $ret_array_on_error);
+        $blogid_to_import = (int) $blogid_to_import;
+        if ($ret_array_on_error) {
+            $ret_array['id_to_validate'] = $blogid_to_import;
+            $ret_array['id_parsed_from_signature'] = $imported_id;
+            return $ret_array;
+        }
+        
+        if ($imported_id !== $blogid_to_import) {
+           return $ret;
+        }   
+        
+        return true;
+    }
+    
+    /**
+     * Checks if current site is capable to decrypt with a given encrypted package.
+     * @param string $tmp_path
+     * @param number $blog_id
+     * @return boolean|string|boolean|number[]
+     */
+    public function isSiteCapableToDecrypt($tmp_path = '', $blog_id = 0)
+    {
+        if ( ! $tmp_path || ! $blog_id ) {
+            return false;
+        }
+        $za = new \ZipArchive();
+        $zip = $za->open($tmp_path);
+        if (true !== $zip) {
+            return false;
+        }
+        $signature_index = $za->locateName('signature.enc', \ZIPARCHIVE::FL_NODIR);
+        if ( ! $signature_index ) {
+            return '';
+        }        
+        $signature_to_verify = $za->getFromIndex($signature_index);        
+        return $this->verifyPrimeMoverPackageSignature($signature_to_verify, $blog_id );       
+    }
+    
+    /**
+     * Checks if prime mover signature is valid
+     * @param string $data
+     * @param number $blog_id
+     * @return boolean[]|string[]
+     */
+    public function verifyPrimeMoverPackageSignature($data = '', $blog_id = 0)
+    {
+        $ret = [];
+        $ret['result'] = false;
+        if ( ! $data || ! $blog_id) {
+            $ret['error'] = esc_html__("Signature or blog ID is not set. Please check.", 'prime-mover');
+            return $ret;
+        }
+        $validation_result = $this->verifyKeyHelper($data, $blog_id, true);
+        $id_to_validate = $validation_result['id_to_validate'];
+        $id_parsed_from_signature = $validation_result['id_parsed_from_signature'];
+        if ( ! $id_parsed_from_signature ) {
+            $ret['error'] = esc_html__("Unable to read encrypted package database. A correct decryption key is required to restore this database.", 'prime-mover');
+            return $ret;
+        }
+        if ($id_parsed_from_signature !== $id_to_validate) {
+            $ret['error'] = $this->getSystemInitialization()->returnCommonWrongTargetSiteError();
+            return $ret;
+        }
+        $ret['result'] = true;
+        return $ret;
+    }
+    
+    /**
+     * Get cipher
+     * @return string
+     */
+    public function getCipherMethod()
+    {
+        return $this->cipher;
+    }
+    
+    /**
+     * Decrypt setting using PHP openssl functions: http://php.net/manual/en/function.openssl-encrypt.php#example-968
+     * @param string $ciphertext
+     * @param string $key
+     * @param boolean $return_null_on_false
+     * @return string
+     */
+    public function openSSLDecrypt($ciphertext = '', $key = '', $return_null_on_false = false)
+    {
+        if ( ! $ciphertext || ! $key ) {
+            if ($return_null_on_false) {
+                return null;
+            } else {
+                return $ciphertext;
+            }            
+        }
+        $cipher_method = $this->getCipherMethod();
+        $c = base64_decode($ciphertext);
+        $ivlen = openssl_cipher_iv_length($cipher_method);
+        $iv = substr($c, 0, $ivlen);
+        $sha2len = 32;
+        $hmac = substr($c, $ivlen, $sha2len);
+        $ciphertext_raw = substr($c, $ivlen+$sha2len);
+        $original_plaintext = @openssl_decrypt($ciphertext_raw, $cipher_method, $key, OPENSSL_RAW_DATA, $iv);
+        if ( false === $original_plaintext  && $return_null_on_false) {
+            return null;
+        }
+        $calcmac = hash_hmac('sha256', $ciphertext_raw, $key, true);
+        if ( ! is_string($hmac) || ! is_string($calcmac)) {
+            return $ciphertext;
+        }
+        if (hash_equals($hmac, $calcmac))
+        {
+            return $original_plaintext;
+        }
+        return $ciphertext;
+    }
+    
+    /**
+     * Encrypt setting using PHP openssl functions: http://php.net/manual/en/function.openssl-encrypt.php#example-968
+     * @param string $plaintext
+     * @param string $key
+     * @return string
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSettings::itSavesEncryptedSettings()
+     */
+    public function openSSLEncrypt($plaintext = '', $key = '')
+    {
+        $cipher_method = $this->getCipherMethod();
+        $ivlen = openssl_cipher_iv_length($cipher_method);
+        $iv = openssl_random_pseudo_bytes($ivlen);
+        
+        $ciphertext_raw = openssl_encrypt($plaintext, $cipher_method, $key, OPENSSL_RAW_DATA, $iv);
+        $hmac = hash_hmac('sha256', $ciphertext_raw, $key, true);
+        return base64_encode( $iv.$hmac.$ciphertext_raw );
+    }    
+}

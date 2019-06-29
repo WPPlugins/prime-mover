@@ -1,0 +1,58 @@
+.multisite_migration_importbrowsefile {
+	width: 100%;
+	color: transparent;
+}
+.multisite_migration_progress_span {
+    vertical-align: top;
+    width: 70%;
+}
+.multisite_migration_import_span {	
+    width: 30%;
+    float: left;
+    padding-right: 15px;
+}
+.multisite_migration_diff_header {
+	font-size: 15px;
+}
+.multisite_migration_is_mobile {
+	font-size: 11px;
+}
+.multisite_export_column .multisite_migration_exportbutton, 
+.multisite_import_column .multisite_migration_restorebutton-class, 
+.multisite_import_column .multisite-migration-fileupload-label {
+    white-space: normal;
+    height: auto;
+    text-align: left;
+    line-height: 1.6em;	
+}
+.multisite_migration_importbrowsefile {
+    display: none;
+}
+.multisite_migration_progress_span progress {
+	width: 100%;
+}
+.multisite_import_column .multisite_migration_import_progress_span_p {
+	margin-top: 12px;
+}
+.multisite_export_column .multisite_migration_export_progress_span_p {
+        margin-top: 12px;
+}
+.multisite-migration-export-db-encryption-notice {
+	margin-left: 0;
+}
+.multisite_migration_importer_block {
+	margin-bottom: 50px;
+}
+.multisite-migration-helper-export-text {
+	margin-bottom: 35px;
+}
+.prime-mover-export-option-info {
+	margin-left: 5px;
+	cursor: pointer;
+}
+.restoration-encrypted-mediafiles-prime-mover-li {
+	display: none;
+}
+progress {
+	-moz-appearance : none;
+}

@@ -1,0 +1,1248 @@
+<?php
+namespace Codexonics\PrimeMoverFramework\classes;
+
+/*
+ * This file is part of the Codexonics.PrimeMoverFramework package.
+ *
+ * (c) Codexonics Ltd
+ *
+ * This package is Open Source Software. For the full copyright and license
+ * information, please view the LICENSE file which was distributed with this
+ * source code.
+ */
+
+use Codexonics\PrimeMoverFramework\interfaces\PrimeMoverSystemInitialize;
+
+if (! defined('ABSPATH')) {
+    exit;
+}
+
+/**
+ * Prime Mover System Initialization Class
+ *
+ * The Prime Mover System Initialization Class handles the initialization of properties used in this plugin.
+ *
+ */
+class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
+{
+
+    /** @var boolean export folder created */
+    private $multisite_export_folder_created;
+    
+    /** @var string export folder path */
+    private $multisite_export_folder_path;
+        
+    /** @var string export folder name */
+    private $multisite_export_folder;
+    
+    /** @var boolean WP_FileSystem initialized */
+    private $multisite_wp_filesystem_initialized;
+    
+    /** @var array ZIP mime types */
+    private $zip_mime_types;
+    
+    /** @var string Plugin URI */
+    private $plugin_uri;
+    
+    /** @var string Plugin file */
+    private $plugin_file;
+    
+    /** @var string Import ID */
+    private $import_id;
+    
+    /** @var string Export ID */
+    private $export_id;
+    
+    /** PrimeMoverSystemAuthorization */
+    private $system_authorization;
+ 
+    /** @var string current import package path */
+    private $currentimportpackagepath;
+ 
+    /** @var string current export package path */
+    private $currentexportpackagepath;
+    
+    /** @var integer blog ID */
+    private $import_blog_id;
+    
+    /** @var integer blog ID */
+    private $export_blog_id;
+    
+    /** @var string current import zip path */
+    private $current_import_zip_path;
+    
+    /** @var string export zip path */
+    private $export_zip_path;
+    
+    /** @var boolean is_legacy */
+    private $is_legacy;
+    
+    /** @var array coresystem_functions */
+    private $coresystem_functions;
+    
+    /** @var string base backup directory */
+    private $basebackupdir;
+    
+    /** @var string download URL */
+    private $download_url;
+    
+    /** @var string js-body-class */
+    private $js_body_class;
+    
+    /** @var boolean */
+    private $is_network_sites;
+    
+    /** @var boolean */
+    private $is_using_dev_args;
+    
+    /** @var array */
+    private $dev_args;
+    
+    /** @var boolean */
+    private $encrypted_db;
+    
+    /** @var string */
+    private $basedirectorypath;
+    
+    /** @var string */
+    private $controlpanelsettings;
+    
+    /** @var string */
+    private $error_log_file;
+
+    /** @var string */
+    private $uploaderidentity;
+    
+    /** @var string */
+    private $upload_tmp_path_slug;
+    
+    /** @var boolean */
+    private $encrypt_export_data;
+    
+    /** @var boolean */
+    private $randomize_db_prefix;
+    
+    /** @var string */
+    private $random_db_prefix;
+    
+    /** @var string */
+    private $current_gearbox_packages;
+    
+    /** @var string */
+    private $multisite_migration_current_settings;
+    
+    /**
+     * Constructor
+     * @param PrimeMoverSystemAuthorization $system_authorization
+     */
+    public function __construct(PrimeMoverSystemAuthorization $system_authorization)
+    {
+        $this->system_authorization = $system_authorization;
+        $this->multisite_export_folder = 'prime-mover-export-files';
+        $this->multisite_export_folder_path = '';
+        $this->plugin_uri = PRIME_MOVER_PLUGIN_URI;
+        $this->plugin_file = PRIME_MOVER_PLUGIN_FILE;
+        
+        $this->multisite_export_folder_created		= false;
+        $this->multisite_wp_filesystem_initialized	= false;
+        $this->encrypt_export_data = false;
+        $this->zip_mime_types = ['application/x-zip', 'application/zip', 'application/x-zip-compressed', 'application/octet-stream'];
+        $this->randomize_db_prefix = false;
+        $this->random_db_prefix = '';
+        
+        $this->import_id = '';
+        $this->export_id = '';
+        $this->currentimportpackagepath = '';
+        $this->currentexportpackagepath = '';
+        $this->import_blog_id = 0;
+        $this->export_blog_id = 0;
+        $this->current_import_zip_path =  '';
+        $this->basebackupdir = '';
+        $this->export_zip_path =  '';
+        $this->is_legacy =  false;
+        $this->coresystem_functions = ['escapeshellarg', 'shell_exec', 'extension_loaded', 'popen'];
+        $this->download_url = '';
+        
+        $this->js_body_class = 'js-multisite-migration-sites-page';
+        $this->is_network_sites = false;
+        $this->using_dev_args = false;
+        $this->uploaderidentity = '';
+        $this->upload_tmp_path_slug = 'prime-mover-import-files';
+        
+        $this->dev_args = [];
+        $this->dev_args['reject_unsafe_urls'] = false;
+        $this->dev_args['sslverify'] = false;
+        $this->dev_args['redirection'] = apply_filters('multisite_migration_filter_redirection_times', 10);
+        $this->dev_args['timeout'] = apply_filters('multisite_migration_filter_request_timeout', 18000);
+        
+        $this->backupsites_optionname = 'multisite_migration_backup_sites';
+        $this->encrypted_db = false;
+        $this->basedirectorypath = 'basedir_backup_path';
+        $this->controlpanelsettings = 'prime_mover_control_panel_settings';
+        $this->error_log_file = 'prime_mover_error.log';  
+        $this->current_gearbox_packages = 'multisite_migration_current_gearbox_packages';
+        $this->multisite_migration_current_settings = 'multisite_migration_current_settings';
+    }
+    
+    /**
+     * Get migration current settings
+     * @return string
+     */
+    public function getMigrationCurrentSettings()
+    {
+        return $this->multisite_migration_current_settings;
+    }
+    
+    /**
+     * 
+     * @return string
+     */
+    public function getCurrentGearBoxPackagesMetaKey()
+    {
+        return $this->current_gearbox_packages;
+    }
+    
+    /**
+     * Get upload tmp path slug
+     * @return string
+     */
+    public function getUploadTmpPathSlug()
+    {
+        return $this->upload_tmp_path_slug;
+    }
+    
+    /**
+     * Get error log file
+     * @param number $blog_id
+     * @return string
+     */
+    public function getErrorLogFile($blog_id = 0)
+    {
+        if ( ! $blog_id ) {
+            return $this->error_log_file;
+        }        
+        $user_hash = $this->generateHashByUser();
+        if ( ! $user_hash ) {
+            return $this->error_log_file;
+        }
+        return $user_hash . '_blog_id_' . $blog_id . '_' . $this->error_log_file;
+    }
+    
+    /**
+     * Set slow process for testing purposes
+     */
+    public function setSlowProcess()
+    {
+        $time = 5;
+        if (defined('PRIME_MOVER_SLOW_SECONDS')) {
+            $time = (int)PRIME_MOVER_SLOW_SECONDS;
+        }
+        if (defined('PRIME_MOVER_TEST_SLOW_PROCESSES') && PRIME_MOVER_TEST_SLOW_PROCESSES && $time) {
+            sleep($time);
+        }
+    }
+    
+    /**
+     * 
+     * @return string
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsControlPanelSettingsName()
+     */
+    public function getControlPanelSettingsName()
+    {
+        return $this->controlpanelsettings;
+    }
+    
+    /**
+     * Get base directory path setting name
+     * @return string
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsBaseDirectoryPathCustomName()
+     */
+    public function getBaseDirectoryPathSettingName()
+    {
+        return $this->basedirectorypath;
+    }
+
+    /**
+     * Sets if we are importing encrypted dB
+     * @param boolean $ret
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsEncryptedDbBoolean() 
+     */
+    public function setEncryptedDb($ret = false)
+    {
+        $this->encrypted_db = $ret;
+    }
+    
+    /**
+     * Gets the encrypted dB import status
+     * @return boolean
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsEncryptedDbBoolean() 
+     */
+    public function getEncryptedDb()
+    {
+        return $this->encrypted_db;
+    }
+    
+    /**
+     * Get dB encryption key from wp-config.php
+     * @return string
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverImporter::itImportsEncryptedDbIfAllSet()
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itReturnsEmptyStringWhenNoEncryptionKeySet()
+     */
+    public function getDbEncryptionKey()
+    {        
+        $ret = '';
+        if ( ! defined('PRIME_MOVER_DB_ENCRYPTION_KEY') ) {
+            return $ret;
+        }
+        $key = trim(PRIME_MOVER_DB_ENCRYPTION_KEY);
+        if (empty($key)) {            
+            return '';
+        }
+        return $key;
+    }
+    
+    /**
+     * Generate site with backups option name
+     * @return string
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsBackupSitesOptionName()
+     */
+    public function getBackupSitesOptionName()
+    {
+        return $this->backupsites_optionname;
+    }
+    
+    /**
+     * 
+     * @return mixed|NULL|array
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsDevArgs() 
+     */
+    public function getDevArgs()
+    {
+        return apply_filters( 'multisite_migration_filter_request_dev_args', $this->dev_args);
+    }
+    
+    /**
+     * Sets if an import process is using dev args
+     * @param boolean $ret
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsIsUsingDevArgs() 
+     */
+    public function setIsUsingDevArgs($ret = false)
+    {
+        $this->using_dev_args = $ret;
+    }
+    
+    /**
+     * Gets is using dev args
+     * @return boolean
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsIsUsingDevArgs() 
+     */
+    public function getIsUsingDevArgs()
+    {
+        return $this->using_dev_args;
+    }
+    
+    /**
+     * 
+     * @param boolean $ret
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itAddsJsBodyClassOnNetworkSitesPage()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itDoesNotAddBodyClassNotOnNetworkSites()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itAddsJsBodyClassOnExistingBodyClass() 
+     */
+    public function setIsNetworkSites($ret = false)
+    {
+        $this->is_network_sites = $ret;
+    }
+    
+    /**
+     * Returns true if on network sites
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itAddsJsBodyClassOnNetworkSitesPage()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itDoesNotAddBodyClassNotOnNetworkSites()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itAddsJsBodyClassOnExistingBodyClass() 
+     * @return boolean
+     */
+    public function isNetworkSites()
+    {
+        return $this->is_network_sites;        
+    }
+    
+    /**
+     * Get body class
+     * @return string
+     */
+    public function getJsBodyClass()
+    {
+        return $this->js_body_class;
+    }
+
+    /**
+     * Get main site blog ID of the multisite network
+     * @return number
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itStreamsErrorLog() 
+     */
+    public function getMainSiteBlogId()
+    {
+        if (is_multisite()) {
+            return get_network()->site_id;
+        } else {
+            return 1;
+        }        
+    }
+
+    /**
+     * Get user input data and apply basic sanitization => validation
+     * @param string $method
+     * @param string|array $args
+     * @param string $validation_id
+     * @param string $mode
+     * @param number $blog_id
+     * @param boolean $return_data
+     * @param boolean $return_error
+     * @return mixed|NULL|array|array
+     */
+    public function getUserInput($method = 'post', $args, $validation_id = '', $mode = '', $blog_id = 0, $return_data = false, $return_error = false)
+    {
+        if ('post' === $method) {
+            return apply_filters('multisite_migration_validate_user_input_data', filter_input_array(INPUT_POST, $args), $validation_id, $mode, $blog_id, $return_data, $return_error);
+        }
+        if ('get' === $method) {
+            return apply_filters('multisite_migration_validate_user_input_data', filter_input_array(INPUT_GET, $args), $validation_id, $mode, $blog_id, $return_data, $return_error);
+        }
+        if ('server' === $method) {
+            return apply_filters('multisite_migration_validate_user_input_data', filter_input_array(INPUT_SERVER, $args), $validation_id, $mode, $blog_id, $return_data, $return_error);
+        }
+        return [];
+    }
+    
+    /**
+     * Generate download option name
+     * @param string $sanitized_name
+     * @param number $blog_id
+     * @return string
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itCleansBackupDirectoryUponRequests()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itCleansAllBackupDirectoryFilesUponRequests()
+     */
+    public function generateZipDownloadOptionName($sanitized_name = '', $blog_id = 0)
+    {
+        return $sanitized_name . "_" . $blog_id;
+    }
+    
+    /**
+     * Get export directory path using $blog_id
+     * @param number $blog_id
+     * @param boolean $exist_check
+     * @param string $custom_path
+     * @return NULL|string
+     */
+    public function getExportDirectoryPath($blog_id = 0, $exist_check = true, $custom_path = '')
+    {
+        if ( ! $blog_id ) {
+            return null;
+        }
+        $path = $this->getMultisiteExportFolderPath();
+        if ($custom_path) {
+            $path = $this->getMultisiteExportFolder($custom_path);
+        }
+        $dir = $path . $blog_id . DIRECTORY_SEPARATOR;
+        global $wp_filesystem;
+        if ( $exist_check && ! $wp_filesystem->exists($dir) ) {
+            return null;
+        }
+        return $dir;
+    }
+    
+    /**
+     * Set download zip URL
+     * @param string $url
+     */
+    public function setDownloadZipURL($url = '') 
+    {
+        $this->download_url = $url;
+    }
+    
+    /**
+     * Get download zip URL
+     * @return string
+     */
+    public function getDownloadZipURL()
+    {
+        return $this->download_url;
+    }
+    
+    /**
+     * Gets core system functions required
+     * @return array
+     * @compatible 5.6
+     */
+    public function getCoreSystemFunctions() 
+    {
+        return $this->coresystem_functions;
+    }
+    
+    /**
+     * Get System authorization
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization
+     * @compatible 5.6
+     */
+    public function getSystemAuthorization()
+    {
+        return $this->system_authorization;
+    }
+    
+    /**
+     * Get import ID
+     * @return string
+     * @compatible 5.6
+     */
+    public function getImportId()
+    {
+        return $this->import_id;
+    }
+    
+    /**
+     * @compatible 5.6
+     * @return string
+     */
+    public function getExportId()
+    {
+        return $this->export_id;
+    }
+    
+    /**
+     * Set import ID
+     * @param string $uniqid
+     * @compatible 5.6
+     */
+    public function setImportId($uniqid = '')
+    {
+        $this->import_id = $uniqid;
+    }
+ 
+    /**
+     * Set export ID
+     * @param string $uniqid
+     * @compatible 5.6
+     */
+    public function setExporttId($uniqid = '')
+    {
+        $this->export_id = $uniqid;
+    }
+    
+    /**
+     * Initialize WP Filesystem
+     * Hooked to `admin_init`
+     * @compatible 5.6
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itInitializesWpFilesystem()
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itDoesNotInitializeFileSystemOnErrors()
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itDoesNotInitializeWhenNotUsingDirectMethod()
+     */
+    public function multisiteInitializeWpFilesystemApi()
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        if (function_exists('WP_Filesystem')) {
+            WP_Filesystem();
+        }
+        //Test if WP_FileSystem is ready to use
+        global $wp_filesystem;
+        if ( ! is_object($wp_filesystem) ) {
+            return;
+        }
+        if ( ! isset($wp_filesystem->errors) || ! isset($wp_filesystem->method ) ) {
+            return;
+        }        
+        if ( is_wp_error($wp_filesystem->errors) && $wp_filesystem->errors->get_error_message()) {
+            return;
+        }
+        if ( 'direct' !== $wp_filesystem->method) {
+            return;
+        }        
+        $this->multisite_wp_filesystem_initialized	= true;        
+    }
+    
+    /**
+     * Get default base backup directory
+     */
+    public function getDefaultBaseBackupDir() 
+    {
+        $upload_dir = wp_upload_dir();
+        return realpath($upload_dir['basedir']);
+    }
+    /**
+     * Creates folder for storing exported sites
+     * {@inheritDoc}
+     * @see PrimeMoverSystemInitialization::multisiteMigrationCreateFolder()
+     * Hooked to `init`
+     * @compatible 5.6
+     * @tested TestMigrationSystemInitialization::itCreatesPrimeMoverFolder()
+     */
+    public function multisiteMigrationCreateFolder()
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        $export_folder	= $this->getMultisiteExportFolder();        
+        if ($export_folder && wp_mkdir_p($export_folder)) {
+            $this->multisite_export_folder_created	= true;                
+            $this->multisite_export_folder_path = $export_folder;                
+        }        
+    }
+
+    /**
+     * Get folder path
+     * @compatible 5.6
+     * @return string
+     * @tested TestMigrationSystemInitialization::itCreatesPrimeMoverFolder() 
+     */
+    public function getMultisiteExportFolderPath()
+    {
+        return $this->multisite_export_folder_path;
+    }
+
+    /**
+     * Get Multisite export folder
+     * @param string $basedir
+     * @return string
+     */
+    public function getMultisiteExportFolder($basedir = '') 
+    {
+        if (empty($basedir)) {
+            $basedir = $this->getBackupBaseDirectory();
+        }        
+        if ($basedir) {
+            $exportbasedir = $basedir . DIRECTORY_SEPARATOR . $this->multisite_export_folder;            
+            return  $exportbasedir . DIRECTORY_SEPARATOR;
+        }
+        return '';        
+    }
+    
+    /**
+     * Get backup base directory
+     * @return string
+     */
+    public function getBackupBaseDirectory() 
+    {
+        $ret = '';
+        $upload_dir = wp_upload_dir();
+        if (empty($upload_dir['basedir'])) {
+            return $ret;
+        }
+        $basedir = apply_filters( 'multisite_migration_filter_basebackup_dir', $upload_dir['basedir']);
+        $this->basebackupdir = $basedir;
+        $realpath = realpath($basedir);
+        
+        if ($realpath) {
+            return $realpath;
+        } else {
+            return $upload_dir['basedir'];
+        }
+    }
+    
+    /**
+     * Initialize export directory protection
+     * Automatically works in Apache servers using .htaccess
+     * Nginx server should manually add this protection in their config files
+     * Hooked to `admin_init` right after WP_FileSystem Initialization
+     * @compatible 5.6
+     */
+    public function initializeExportDirectoryProtection()
+    {
+        global $wp_filesystem;
+        $export_folder = $this->getMultisiteExportFolderPath();
+        if (! $this->getSystemAuthorization()->isUserAuthorized() || ! $wp_filesystem->exists($export_folder)) {
+            return;
+        }
+        $file = $export_folder . '.htaccess';
+        $directive = 'deny from all';
+        if ($wp_filesystem->exists($file)) {
+            return;
+        }
+        $wp_filesystem->put_contents($file, $directive, FS_CHMOD_FILE);
+    }
+    
+    /**
+     * Get multisite export folder slug
+     * @return string
+     */
+    public function getMultisiteExportFolderSlug()
+    {
+        return $this->multisite_export_folder;
+    }
+    
+    /**
+     * Initialize export dir identity
+     */
+    public function initializeExportDirIdentity()
+    {
+        global $wp_filesystem;
+        $export_folder = $this->getMultisiteExportFolderPath();
+        if (! $this->getSystemAuthorization()->isUserAuthorized() || ! $wp_filesystem->exists($export_folder)) {
+            return;
+        }
+        $current_domain = $this->getDomain();
+        $domain_hash = hash('sha256', $current_domain);
+        $file = $export_folder . '.export_identity';
+        $directive = $domain_hash;
+        if ($wp_filesystem->exists($file)) {
+            return;
+        }
+        $wp_filesystem->put_contents($file, $directive, FS_CHMOD_FILE);
+    }
+    
+    /**
+     * Initialize troubleshooting log
+     */
+    public function initializeTroubleShootingLog()
+    {
+        $this->initializeLogsHelper('migration');
+    }
+    
+    /**
+     * Initialize site info log
+     */
+    public function initializeSiteInfoLog()
+    {
+        $this->initializeLogsHelper('siteinformation');
+    }
+    
+    protected function initializeLogsHelper($logtype = 'migration')
+    {
+        global $wp_filesystem;
+        $export_folder = $this->getMultisiteExportFolderPath();
+        if (! $this->getSystemAuthorization()->isUserAuthorized() || ! $wp_filesystem->exists($export_folder)) {
+            return;
+        }
+        $log_file = $this->generateTroubleShootingLogFileName($logtype);
+        $file = $export_folder . $log_file;
+        $content = '';
+        if ($wp_filesystem->exists($file)) {
+            return;
+        }
+        $wp_filesystem->put_contents($file, $content, FS_CHMOD_FILE); 
+        
+    }
+        
+    /**
+     * Get Multisite_export_folder_created
+     * @return boolean
+     * @compatible 5.6
+     * @tested TestMigrationSystemInitialization::itCreatesPrimeMoverFolder()
+     */
+    public function getMultisiteExportFolderCreated()
+    {
+        return $this->multisite_export_folder_created;
+    }
+    
+    /**
+     * Get multisite_wp_filesystem_initialized
+     * @compatible 5.6
+     * @return boolean
+     */
+    public function getMultisiteWpFilesystemInitialized()
+    {
+        return $this->multisite_wp_filesystem_initialized;
+    }
+    
+    /**
+     * Get zip mime types
+     * @compatible 5.6
+     * @return array
+     */
+    public function getZipMimeTypes()
+    {
+        return $this->zip_mime_types;
+    }
+    
+    /**
+     * Get plugin URI
+     * @return string
+     * @compatible 5.6
+     */
+    public function getPluginUri()
+    {
+        return $this->plugin_uri;
+    }
+    /**
+     * Not publicly overridable
+     * Get plugin file
+     * @return string
+     * @compatible 5.6
+     */
+    public function getPluginFile()
+    {
+        return $this->plugin_file;
+    }
+
+    /**
+     * Get WordPress dB connection instance
+     * @return NULL|string
+     * @compatible 5.6
+     */
+    public function getConnectionInstance()
+    {
+        $connection = null;
+        global $wpdb;
+        $use_mysqli_defined	= $wpdb->__get('use_mysqli');
+        if ($use_mysqli_defined) {
+            $connection	=$wpdb->dbh;
+        }
+        return $connection;
+    }
+    
+    /**
+     * Get tables for replacement
+     * @return array|string[]|NULL[]
+     * @compatible 5.6
+     */
+    public function getTablesforReplacement()
+    {
+        global $wpdb;
+        $all_tables	=	array();
+        $specific_site_prefix	= str_replace('_', '\_', $wpdb->prefix);
+        $all_tables = $wpdb->get_col("SHOW TABLES LIKE '{$specific_site_prefix}%'");
+        return $all_tables;
+    }
+    
+    /**
+     * Sets temporary import package path
+     * @param string $unzipped_directory
+     * @compatible 5.6
+     */
+    public function setTemporaryImportPackagePath($unzipped_directory ='') 
+    {
+        $this->currentimportpackagepath = $unzipped_directory;        
+    }
+
+    /**
+     * Sets temporary export package path
+     * @param string $temp_folder_path
+     * @compatible 5.6
+     */
+    public function setTemporaryExportPackagePath($temp_folder_path = '') 
+    {
+        $this->currentexportpackagepath = $temp_folder_path;
+    }
+    
+    /**
+     * Gets temporary import package path
+     * @compatible 5.6
+     */
+    public function getTemporaryImportPackagePath() 
+    {
+        return $this->currentimportpackagepath;       
+    }
+    
+    /**
+     * Gets temporary export package path
+     * @compatible 5.6
+     */
+    public function getTemporaryExportPackagePath() 
+    {
+        return $this->currentexportpackagepath;
+    }
+    
+    /**
+     * Sets blog ID under import
+     * @param int $blog_id
+     * @compatible 5.6
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDoesNotDeletePackageUserCreatedPackage() 
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDeletesPackageOnFatalError() 
+     */
+    public function setImportBlogID($blog_id = 0) 
+    {
+        $this->import_blog_id = $blog_id;        
+    }
+    
+    /**
+     * Sets blog ID under export
+     * @param int $blog_id
+     * @compatible 5.6
+     */
+    public function setExportBlogID($blog_id = 0) 
+    {
+        $this->export_blog_id = $blog_id;
+    }
+    
+    /**
+     * Get import blog ID under import
+     * @compatible 5.6
+     */
+    public function getImportBlogID() 
+    {
+        return $this->import_blog_id;        
+    }
+    
+    /**
+     * Get export blog ID
+     * @compatible 5.6
+     * @return number
+     */
+    public function getExportBlogID() 
+    {
+        return $this->export_blog_id;        
+    }
+    
+    /**
+     * Set import zip path
+     * @compatible 5.6
+     * @param string $import_zip
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDeletesPackageOnFatalError() 
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDoesNotDeletePackageUserCreatedPackage() 
+     */
+    public function setImportZipPath($import_zip = '') 
+    {
+        $this->current_import_zip_path = $import_zip;        
+    }
+    
+    /**
+     * Get import zip path
+     * @compatible 5.6
+     * @return string
+     */
+    public function getImportZipPath() 
+    {
+        return $this->current_import_zip_path;         
+    }
+    
+    /**
+     * Set export zip path
+     * @compatible 5.6
+     * @param string $import_zip
+     */
+    public function setExportZipPath($export_zip = '')
+    {
+        $this->export_zip_path = $export_zip;
+    }
+    
+    /**
+     * Get export path
+     * @return string
+     * @compatible 5.6
+     */
+    public function getExportZipPath() 
+    {
+        return $this->export_zip_path;        
+    }
+    
+    /**
+     * Sets legacy multisite status
+     * @param bool $legacy
+     * @compatible 5.6
+     */
+    public function setLegacyMultisite($legacy = false ) 
+    {
+        $this->is_legacy = $legacy;
+    }
+    
+    /**
+     * Checks if site is legacy multisite
+     * @compatible 5.6
+     * @return boolean
+     */
+    public function getLegacyMultisite() 
+    {
+        return $this->is_legacy;
+    }
+    
+    /**
+     * Get Processing plugin path
+     * @compatible 5.6
+     * @return string
+     */
+    public function getProcessingPluginPath() 
+    {
+        global $wp_filesystem;        
+        return $wp_filesystem->abspath() . '.prime_mover_processing_plugin';
+    }
+    
+    /**
+     * Get download URL given parameters
+     * @param array $args
+     * @return string
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itGeneratesDownloadURLWhenAllSet()
+     */
+    public function getDownloadURLGivenParameters($args = []) 
+    {
+        return add_query_arg($args, network_site_url()); 
+    }
+    
+    /**
+     * Get error log option of blog
+     * @param number $blog_id
+     * @return string
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itCleansBackupDirectoryUponRequests()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itCleansAllBackupDirectoryFilesUponRequests() 
+     */
+    public function getErrorLogOptionOfBlog($blog_id = 0)
+    {
+        return 'multisite_migration_error_hash_' .  $blog_id;
+    }
+    
+    /**
+     * Get IP address of user
+     * @return string
+     * @compatibility 5.6
+     */
+    public function getUserIp()
+    {
+        $ip = '';
+        if (! empty($_SERVER['HTTP_CLIENT_IP'])) {
+            $ip = $_SERVER['HTTP_CLIENT_IP'];
+        } elseif (! empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+            $ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
+        } else {
+            $ip = $_SERVER['REMOTE_ADDR'];
+        }
+        return $ip;
+    }
+    
+    /**
+     * Generate hash by user
+     * @return boolean|string
+     */
+    public function generateHashByUser()
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return false;
+        }
+        $user_ip = $this->getUserIp();
+        if (! $user_ip) {
+            return false;
+        }
+        $user_id = get_current_user_id();
+        $browser = $_SERVER['HTTP_USER_AGENT'];
+        $string = $browser . $user_ip . $user_id;
+        
+        return hash('sha256', $string);
+    }
+    
+    /**
+     * Generate troubleshooting log name
+     * @param string $logtype
+     * @return boolean|string
+     */
+    public function generateTroubleShootingLogFileName($logtype = 'migration')
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return false;
+        }
+        $user_hash = $this->generateHashByUser();    
+        if ( ! $user_hash ) {
+            return false;
+        }
+        $logfilename = '_migration.log';
+        if ('siteinformation' === $logtype) {
+            $logfilename = '_siteinformation.log';
+        }        
+        return $user_hash . $logfilename;
+    }
+    
+    /**
+     * Check if we are using core logging mode
+     * @return boolean
+     */
+    private function coreLoggingMode()
+    {
+        if ( defined('PRIME_MOVER_PANEL_VERSION') && PRIME_MOVER_PANEL_VERSION ) {
+            return false;
+        } else {
+            return true;
+        }
+    }
+    
+    /**
+     * Get troubleshooting log path
+     * @param string $logtype
+     * @return string
+     */
+    public function getTroubleShootingLogPath($logtype = 'migration')
+    {        
+        if ('migration' === $logtype && $this->coreLoggingMode()) {            
+            if (defined('PRIME_MOVER_LOG_PATH') && PRIME_MOVER_LOG_PATH) {
+                return PRIME_MOVER_LOG_PATH;
+            } else {
+                return '';
+            }
+        }
+        $export_path = $this->getMultisiteExportFolderPath();
+        $log_file = $this->generateTroubleShootingLogFileName($logtype);
+        return $export_path . $log_file;
+    }
+
+    /**
+     * Get domain | host
+     * @param string $url
+     * @return array|false
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSettings::itGetsDomainOfCurrentSite()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSettings::itReturnsEmptyStringOnParseURLError()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSettings::itGetsDomainOfPassedURL()
+     */
+    public function getDomain($url = '')
+    {
+        if (empty($url)) {
+            $parsed = wp_parse_url(get_site_url());
+        } else {
+            $parsed = wp_parse_url($url);
+        }
+        if (empty($parsed['host'])) {
+            return '';
+        } else {
+            return $parsed['host'];
+        }
+    }
+    
+    /**
+     * Get error hash option
+     * @return string
+     */
+    public function getErrorHashOption()
+    {
+        return 'multisite_migration_error_hash_';
+    }
+    
+    /**
+     * Checks if uploading chunk
+     * @return boolean
+     */
+    public function isUploadingChunk()
+    {
+        $uploader_identity = $this->getUploaderIdentity();
+        $user_hash = $this->generateHashByUser();
+        
+        return ($uploader_identity === $user_hash);      
+    }
+    
+    /**
+     * Return uploader identity
+     * @return string
+     */
+    public function getUploaderIdentity()
+    {
+        return $this->uploaderidentity;
+    }
+    
+    /**
+     * Set user uploader identity
+     * @param boolean $uploading
+     */
+    public function setUploaderIdentity($uploading = false)
+    {        
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            $this->uploaderidentity = '';
+            return;
+        } 
+        $user_hash = $this->generateHashByUser();
+        if ( false === $uploading) {
+            $this->uploaderidentity = '';
+        } elseif ($this->getImportBlogID() && is_admin() && true === $uploading) {
+            $this->uploaderidentity = $user_hash;
+        } else {
+            $this->uploaderidentity = '';
+        }
+    }
+    
+    /**
+     * Get core components
+     * @return array|mixed|NULL|array
+     */
+    public function getCoreComponents()
+    {
+        $corecomponents = [];
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return $corecomponents;
+        }         
+        $corecomponents[] = plugin_basename(PRIME_MOVER_MAINPLUGIN_FILE);
+        return apply_filters('multisite_migration_get_core_components', $corecomponents);
+    }
+    
+    /**
+     * Set encrypt export data
+     * @param boolean $encrypt
+     */
+    public function setEncryptExportData($encrypt = false)
+    {
+        if ( $this->getSystemAuthorization()->isUserAuthorized()) {
+            $this->encrypt_export_data = $encrypt;     
+        } 
+           
+    }
+    
+    /**
+     * Checks if we need to encrypt export data
+     * @return boolean
+     */
+    public function getMaybeEncryptExportData()
+    {
+        return $this->encrypt_export_data;        
+    }
+    
+    /**
+     * Set randomize dB prefix
+     * @param boolean $encrypt
+     */
+    public function setRandomizeDbPrefix($randomize = false)
+    {
+        if ( $this->getSystemAuthorization()->isUserAuthorized() && $randomize) {
+            $this->randomize_db_prefix = $randomize;
+        }        
+    }
+    
+    /**
+     * Checks if we need to randomize dB prefix
+     * @return boolean
+     */
+    public function getMaybeRandomizeDbPrefix()
+    {
+        return $this->randomize_db_prefix;
+    }
+    
+    /**
+     * Sets random prefix
+     * @param string $random_prefix
+     */
+    public function setRandomDbPrefix($random_prefix = '')
+    {
+        $this->random_db_prefix = strtolower($random_prefix);
+    }
+    
+    /**
+     * Gets random prefix
+     * @return string
+     */
+    public function getRandomPrefix()
+    {
+        return $this->random_db_prefix;
+    }
+    
+    /**
+     * Set encrypted password for zip
+     * @param \ZipArchive $zip
+     * @return \\ZipArchive
+     */
+    public function setEncryptionPassword(\ZipArchive $zip)
+    {
+        $key = $this->getDbEncryptionKey();
+        if ($key) {
+            $zip->setPassword($key);
+        }
+        return $zip;
+    }
+    
+    /**
+     * Common wrong target site error
+     * @return string
+     */
+    public function returnCommonWrongTargetSiteError()
+    {
+        return esc_html__('Wrong import site package! Please check that the import zip package is correct for this site.', 'prime-mover');
+    }
+    
+    /**
+     * Get common media decryption error
+     * @return string
+     */
+    public function returnCommonMediaDecryptionError()
+    {
+        return esc_html__('This package cannot be restored because of media decryption error. To fix this, please upgrade Libzip version to 1.2.0 or higher.', 'prime-mover');
+    }
+}

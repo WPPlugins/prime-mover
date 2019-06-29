@@ -1,0 +1,1850 @@
+<?php
+namespace Codexonics\PrimeMoverFramework\classes;
+
+/*
+ * This file is part of the Codexonics.PrimeMoverFramework package.
+ *
+ * (c) Codexonics Ltd
+ *
+ * This package is Open Source Software. For the full copyright and license
+ * information, please view the LICENSE file which was distributed with this
+ * source code.
+ */
+
+use ZipArchive;
+use DateTime;
+use DateTimeZone;
+use WP_Screen;
+
+if (! defined('ABSPATH')) {
+    exit;
+}
+
+/**
+ * Prime Mover System Functions Class
+ *
+ * The Prime Mover System Functions Class aims to provide the system functions for the facility of this plugin.
+ *
+ */
+class PrimeMoverSystemFunctions
+{
+    private $system_authorization;
+    private $system_initialization;
+    
+    /**
+     * Constructor
+     * @param PrimeMoverSystemAuthorization $system_authorization
+     * @param PrimeMoverSystemInitialization $system_initialization
+     */
+    public function __construct(PrimeMoverSystemAuthorization $system_authorization, PrimeMoverSystemInitialization $system_initialization)
+    {
+        $this->system_authorization = $system_authorization;
+        $this->system_initialization = $system_initialization;
+    }
+
+    /**
+     * Get files to restore
+     * @param number $blog_id
+     * @param string $custom_path
+     * @return array|string[][]
+     */
+    public function getFilesToRestore($blog_id = 0, $custom_path = '')
+    {
+        $zips = [];
+        $dir = $this->getSystemInitialization()->getExportDirectoryPath($blog_id, true, $custom_path);
+        if ( ! $dir ) {
+            return $zips;
+        }
+        $files = new \DirectoryIterator($dir);
+        $this->switchToBlog($blog_id);
+        foreach($files as $item) {
+            if (!$item->isDot() && $item->isFile()) {
+                $filename = $item->getFilename();
+                if ( $this->hasZipExtension($filename) ) {
+                    $filepath = $dir . $filename;
+                    $filesize = $this->fileSize64( $filepath );
+                    $readable = $this->humanFileSize($filesize); 
+                    $zips[$filename] = ['filesize' => $readable, 'filepath' => $filepath];
+                }
+            }
+        }
+        $this->restoreCurrentBlog();
+        
+        return $zips;
+    }
+    
+    /**
+     * Get package creation date time
+     * @param number $timestamp
+     * @return string
+     */
+    public function getPackageCreationDateTime($timestamp = 0)
+    {
+        if ( ! $timestamp ) {
+            return '';
+        }
+        $dt = new DateTime();
+        $timezone = get_option('timezone_string');
+        if ($timezone) {
+            $dt->setTimezone(new DateTimeZone($timezone));
+        }
+        $dt->setTimestamp($timestamp);
+        return $dt->format("M d Y h:i:s a");
+    }
+
+    /**
+     * filesize() 64-bit/32-bit compatible
+     * @param string $file
+     * @return string
+     */
+    public function fileSize64($file = '')
+    {
+        if (8 === PHP_INT_SIZE) {
+            //64-bit already
+            return filesize($file);
+        }
+        
+        return $this->realFileSize($file);
+    }
+
+    /**
+     * Credits: https://www.php.net/manual/en/function.filesize.php#121406
+     * 32-bit compatible
+     * @param string $path
+     * @return number
+     */
+    public function realFileSize($path = '')
+    {
+        if ( ! file_exists($path) )
+            return false;
+            
+            $size = filesize($path);
+            
+            if (!($file = fopen($path, 'rb')))
+                return false;
+                
+                if ($size >= 0) {
+                    if (fseek($file, 0, SEEK_END) === 0) {
+                        fclose($file);
+                        return $size;
+                    }
+                }
+
+                $size = PHP_INT_MAX - 1;
+                if (fseek($file, PHP_INT_MAX - 1) !== 0) {
+                    fclose($file);
+                    return false;
+                }                
+                $length = 1024 * 1024;
+                while (!feof($file)) {
+                    $read = fread($file, $length);
+                    $size = bcadd($size, $length);
+                }
+                $size = bcsub($size, $length);
+                $size = bcadd($size, strlen($read));
+                
+                fclose($file);
+                return $size;
+    }
+    
+    /**
+     * Check if has zip extension
+     * @param string $filename
+     * @return boolean
+     */
+    public function hasZipExtension($filename = '')
+    {
+        $ret = false;
+        if ( ! $filename ) {
+            return $ret;
+        }
+        $extension = pathinfo($filename, PATHINFO_EXTENSION);
+        if ('zip' === $extension) {
+            $ret = true;
+        }
+        return $ret;
+    }
+
+    /**
+     * Get human readable filesize
+     * @param $bytes
+     * @param number $decimals
+     * @return string
+     */
+    public function humanFileSize($bytes, $decimals = 1)
+    {
+        $sz = 'BKMGTP';
+        $factor = floor((strlen($bytes) - 1) / 3);
+        return sprintf("%.{$decimals}f", $bytes / pow(1024, $factor)) . @$sz[$factor];
+    }
+    
+    /**
+     * Get System authorization
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization
+     * @compatible 5.6
+     */
+    public function getSystemAuthorization()
+    {
+        return $this->system_authorization;
+    }
+    
+    /**
+     * Get System Initialization
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization
+     * @compatible 5.6
+     */
+    public function getSystemInitialization()
+    {
+        return $this->system_initialization;
+    }
+    
+    /**
+     * System hooks
+     * @compatible 5.6
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itLoadsSystemhooks()
+     */
+    public function systemHooks()
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        //Compute plugin differences between source package and target site
+        add_filter('multisite_migration_get_plugin_differences', [$this, 'pluginsDifference'], 10, 3);
+        
+        //Compute theme differences between source package and target site
+        add_filter('multisite_migration_get_themeDifferences', [$this, 'themeDifference'], 10, 3);
+        
+        //Remove temp files after importing package
+        add_action('multisite_migration_after_actual_import', [$this, 'removeTmpImportFilesDir'], 15, 3);
+        
+        //Make sure that in the footprint, there is a site scheme
+        add_filter('multisite_migration_validate_site_footprint_data', [$this, 'validateIfFootprintHasScheme'], 10, 2);
+        add_filter('multisite_migration_filter_replaceables', [$this, 'generateReplaceableForSiteSchemeAdjustment'], 10, 2);
+        add_filter('multisite_migration_footprint_keys', [$this, 'addSchemeFootprintKey' ], 10, 2);
+        
+        //Make sure that in the footprint, there is upload information.
+        add_filter('multisite_migration_validate_site_footprint_data', [$this, 'validateIfFootprintHasUploadInfo'], 10, 2);
+        add_filter('multisite_migration_footprint_keys', [$this, 'addUploadinfoFootprintKey'], 10, 2);
+        add_filter('multisite_migration_filter_replaceables', [$this, 'generateReplaceableForUploadInfoAdjustment'], 10, 2);
+    }
+
+    /**
+     * Generate replaceable for site scheme adjustments
+     * @param array $replaceables
+     * @return array
+     * @compatible 5.6
+     */
+    public function generateReplaceableForUploadInfoAdjustment(array $replaceables, array $ret)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return $replaceables;
+        }
+        if (empty($replaceables)) {
+            return $replaceables;
+        }
+        if (empty($ret['imported_package_footprint']['upload_information_path']) || empty($ret['imported_package_footprint']['upload_information_url'])) {
+            return $replaceables;
+        }
+        $blog_id = 0;
+        if (! empty($ret['blog_id'])) {
+            $blog_id = (int) $ret['blog_id'];
+        }
+        if (! $blog_id) {
+            return $replaceables;
+        }
+        
+        $target_site_upload_url = $this->multisiteMigrationGetBlogsDirUrl($blog_id);
+        $target_site_upload_path = $this->multisiteMigrationGetBlogsDirPath($blog_id);
+        $target_site_upload_path = rtrim($target_site_upload_path, DIRECTORY_SEPARATOR);
+        
+        if (! $target_site_upload_path || ! $target_site_upload_url) {
+            return $replaceables;
+        }
+        
+        $source_site_upload_url = $ret['imported_package_footprint']['upload_information_url'];
+        $source_site_upload_path =  $ret['imported_package_footprint']['upload_information_path'];
+        
+        $upload_phrase = [ 'wpupload_path' => [
+            'search'  	 => $source_site_upload_path,
+            'replace'		 => $target_site_upload_path
+        ] ]
+        +
+        [ 'wpupload_url' => [
+            'search'  	 => $source_site_upload_url,
+            'replace'		 => $target_site_upload_url
+        ] ];
+        
+        $origin_scheme = '';
+        if ( ! empty( $ret['imported_package_footprint']['scheme'] ) ) {
+            $origin_scheme = $ret['imported_package_footprint']['scheme'];
+        }
+        $scheme_search = parse_url($source_site_upload_url, PHP_URL_SCHEME);
+        $compat_search = '';
+        if ( 'http' === $scheme_search && 'https://' === $origin_scheme) {
+            $compat_search = str_replace('http://', 'https://', $source_site_upload_url);
+            $upload_phrase['wpupload_url_compat']['search'] = $compat_search;
+            $upload_phrase['wpupload_url_compat']['replace'] = $target_site_upload_url;
+        }
+        $upload_phrase = apply_filters('multisite_migration_filter_upload_phrase', $upload_phrase, $ret, $replaceables);
+        $replaceables = $upload_phrase + $replaceables;        
+        return $replaceables;
+    }
+    
+    /**
+     * Add upload info to footprint key
+     * @param array $footprint_keys
+     * @param array $footprint
+     * @return array
+     * @compatible 5.6
+     */
+    public function addUploadinfoFootprintKey(array $footprint_keys, array $footprint)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return $footprint_keys;
+        }
+        if (! in_array('upload_information_path', $footprint_keys)) {
+            $footprint_keys[] = 'upload_information_path';
+        }
+        if (! in_array('upload_information_url', $footprint_keys)) {
+            $footprint_keys[] = 'upload_information_url';
+        }
+        
+        return $footprint_keys;
+    }
+    
+    /**
+     * Validate if footprint has upload info.
+     * @param bool $overall_valid
+     * @param array $footprint_temp
+     * @return boolean
+     * @compatible 5.6
+     */
+    public function validateIfFootprintHasUploadInfo($overall_valid = true, array $footprint_temp)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return $overall_valid;
+        }
+        if (! isset($footprint_temp['upload_information_path']) || ! isset($footprint_temp['upload_information_url'])) {
+            $overall_valid = false;
+        }
+        return $overall_valid;
+    }
+    
+    /**
+     * Add scheme to footprint key
+     * @param array $footprint_keys
+     * @param array $footprint
+     * @return array
+     * @compatible 5.6
+     */
+    public function addSchemeFootprintKey(array $footprint_keys, array $footprint)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return $footprint_keys;
+        }
+        if (! in_array('scheme', $footprint_keys)) {
+            $footprint_keys[] = 'scheme';
+        }
+        return $footprint_keys;
+    }
+    
+    
+    /**
+     * Generate replaceable for site scheme adjustments
+     * @param array $replaceables
+     * @return array
+     * @compatible 5.6
+     */
+    public function generateReplaceableForSiteSchemeAdjustment(array $replaceables, array $ret)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return $replaceables;
+        }
+        //Check requisites for filtering
+        if (empty($replaceables)) {
+            return $replaceables;
+        }
+        if (empty($ret['imported_package_footprint']['scheme']) ||
+             empty($replaceables['domain_replace']['search']) ||
+             empty($replaceables['domain_replace']['replace'])) {
+            return $replaceables;
+        }
+        
+        /**
+         * Scheme replacement should be done AFTER domain replacement
+         * Ideally to be inserted after 'domain_replace'
+         */
+        $target_key = 'domain_replace';
+        $target_site = $replaceables['domain_replace']['replace'];
+        
+        if (isset($replaceables[ $target_key ])) {
+            //Define source site scheme
+            $source_scheme = $ret['imported_package_footprint']['scheme'] . $target_site;
+            
+            //Define target site scheme
+            if (is_ssl()) {
+                //SSL is used in this target site
+                $target_site_scheme = PRIME_MOVER_SECURE_PROTOCOL . $target_site;
+            } else {
+                //SSL is not used in this target site
+                $target_site_scheme = PRIME_MOVER_NON_SECURE_PROTOCOL . $target_site;
+            }
+            
+            //If source and target is the same, there is nothing to search and replace, skip..
+            if ($target_site_scheme === $source_scheme) {
+                return $replaceables;
+            }
+            
+            $offset = array_search($target_key, array_keys($replaceables)) + 1;
+            $replaceables = array_slice($replaceables, 0, $offset, true) +
+            array( 'scheme_replace' => array(
+                'search'  	 => $source_scheme,
+                'replace'		 => $target_site_scheme
+            ) ) +
+            array_slice($replaceables, $offset, null, true) ;
+        }
+        
+        return $replaceables;
+    }
+    
+    /**
+     * Validate if footprint has scheme
+     * @param bool $overall_valid
+     * @param array $footprint_temp
+     * @return bool
+     * @compatible 5.6
+     */
+    public function validateIfFootprintHasScheme($overall_valid = true, array $footprint_temp)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return $overall_valid;
+        }
+        if (! isset($footprint_temp['scheme'])) {
+            $overall_valid = false;
+        }
+        return $overall_valid;
+    }
+    
+    /**
+     * Check if zip extension is loaded
+     * @return boolean
+     * @compatible 5.6
+     */
+    public function multisiteMigrationCheckIfZipEnabled()
+    {
+        $zip_extension_loaded	= false;
+        if (extension_loaded('zip')) {
+            $zip_extension_loaded	= true;
+        }
+        
+        return $zip_extension_loaded;
+    }
+    
+    /**
+     * Gets the blogs directory of a given blog
+     * @param number $blog_id
+     * @return string
+     * @compatible 5.6
+     */
+    public function multisiteMigrationGetBlogsDirPath($blog_id = 0, $dirname = true)
+    {
+        
+        //Initialize
+        $blogs_dir_path	= '';
+        
+        if ($blog_id > 0) {
+            $dirname	= false;
+        }
+        if ((0 === $blog_id) && (true === $dirname)) {
+            //Root dirname request
+            return ABSPATH . UPLOADBLOGSDIR . DIRECTORY_SEPARATOR;
+        }
+        
+        //Switch to this blog
+        $this->switchToBlog($blog_id);
+        
+        //Retrieved uploads information
+        $uploads_information = wp_upload_dir();
+        
+        //Get basedir
+        if (isset($uploads_information['basedir'])) {
+            $basedir	= $uploads_information['basedir'];
+            if (!empty($basedir)) {
+                $blogs_dir_path	= $basedir . DIRECTORY_SEPARATOR;
+            }
+        }
+        //restore current blog
+        $this->restoreCurrentBlog();
+        return $blogs_dir_path;
+    }
+    
+    /**
+     * Get blogs dir URL
+     * @param int $blog_id
+     * @return string|string
+     * @compatible 5.6
+     */
+    public function multisiteMigrationGetBlogsDirUrl($blog_id = 0)
+    {
+        $blogs_dir_url	= '';
+        if (! $blog_id) {
+            return $blogs_dir_url;
+        }
+        
+        //Switch to this blog
+        $this->switchToBlog($blog_id);
+        
+        //Retrieved uploads information
+        $uploads_information = wp_upload_dir(null, true, true);
+        
+        //Get baseurl
+        if (isset($uploads_information['baseurl'])) {
+            $baseurl	= $uploads_information['baseurl'];
+            if (! empty($baseurl)) {
+                $blogs_dir_url	= $baseurl;
+            }
+        }
+        //restore current blog
+        $this->restoreCurrentBlog();
+        return $blogs_dir_url;
+    }
+    
+    /**
+     * Delete all temporary files
+     * @param string $path_supplied
+     * @return void
+     * @compatible 5.6
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itCleansBackupDirectoryUponRequests()
+     */
+    public function multisiteMigrationDoDelete($path_supplied	= '')
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        global $wp_filesystem;        
+        if (empty($path_supplied)) {
+            //Default to export folder
+            $path_supplied	= $this->getSystemInitialization()->getMultisiteExportFolderPath();
+        }
+        //Temporary export folder
+        $ret	= $wp_filesystem->delete($path_supplied, true);
+        return $ret;
+    }
+    
+    /**
+     * Validates system footprint
+     * @param array $footprint
+     * @return boolean
+     * @compatible 5.6
+     */
+    public function multisiteMigrationValidateFootprintData($footprint = [])
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        $overall_valid		= false;
+        $structure_valid	= false;
+        $correct_keys		= apply_filters('multisite_migration_footprint_keys', ['plugins', 'stylesheet', 'template', 'using_child_theme', 'site_url', 'wp_root', 'db_prefix'], $footprint);
+        $footprint_temp		= $footprint;
+        if ((is_array($footprint)) && (!empty($footprint))) {
+            //Proceed only when its not empty, empty footprint is automatically invalid
+            //We loop through correct keys and compare with the given footprint
+            //If its there, we removed it.
+            foreach ($correct_keys as $k => $v) {
+                if (isset($footprint[ $v ])) {
+                    //Key exist
+                    unset($footprint[ $v ]);
+                }
+            }
+            //Ideally when the footprint contains all the correct keys, no one should be left after being unset!
+            $counted	= count($footprint);
+            $counted	= intval($counted);
+            if (0 === $counted) {
+                //Valid!
+                $structure_valid 	= true;
+            }
+        }
+        //Check if all required values are set!
+        $data_validity_check		= false;
+        
+        //Note: Plugins can be empty so don't check
+        
+        //Template should be valid
+        $template_valid				= false;
+        if ((isset($footprint_temp['template'])) && (is_array($footprint_temp['template']))) {
+            $count_template			= count($footprint_temp['template']);
+            if (1 === $count_template) {
+                $template_name		= key($footprint_temp['template']);
+                $template_version	= reset($footprint_temp['template']);
+                if ((!empty($template_name)) && (!empty($template_version))) {
+                    $template_valid	= true;
+                }
+            }
+        }
+        
+        //Stylesheet should be valid
+        $stylesheet_valid				= false;
+        if ((isset($footprint_temp['stylesheet'])) && (is_array($footprint_temp['stylesheet']))) {
+            $count_stylesheet			= count($footprint_temp['stylesheet']);
+            if (1 === $count_stylesheet) {
+                $stylesheet_name		= key($footprint_temp['stylesheet']);
+                $stylesheet_version		= reset($footprint_temp['stylesheet']);
+                if ((!empty($stylesheet_name)) && (!empty($stylesheet_version))) {
+                    $stylesheet_valid	= true;
+                }
+            }
+        }
+        
+        //Is using child theme
+        $isUsingChildTheme_data_valid		= false;
+        if ((isset($footprint_temp['using_child_theme'])) && (!empty($footprint_temp['using_child_theme']))) {
+            $isUsingChildTheme_data_valid	= true;
+        }
+        
+        //Is site_url available
+        $is_using_site_url_data_valid		= false;
+        if ((isset($footprint_temp['site_url'])) && (!empty($footprint_temp['site_url']))) {
+            $is_using_site_url_data_valid	= true;
+        }
+
+        //Is wp_root available
+        $is_using_wproot_data_valid		= false;
+        if ((isset($footprint_temp['wp_root'])) && (!empty($footprint_temp['wp_root']))) {
+            $is_using_wproot_data_valid	= true;
+        }
+        
+        //Do final checks
+        if ((true === $template_valid) && (true === $stylesheet_valid) &&
+        (true === $isUsingChildTheme_data_valid) && (true === $is_using_site_url_data_valid) && (true === $is_using_site_url_data_valid)) {
+            $data_validity_check	= true;
+        }
+        
+        if ((true === $data_validity_check) && (true === $structure_valid)) {
+            $overall_valid		= true;
+        }
+        
+        //Allow apps to override footprint data validity
+        $overall_valid = apply_filters('multisite_migration_validate_site_footprint_data', $overall_valid, $footprint_temp);
+        
+        return $overall_valid;
+    }
+    
+    /**
+     * Get detailed differences between source and target site configuration
+     * @param array $system_footprint_package_array
+     * @param array $system_footprint_target_site
+     * @compatible 5.6
+     */
+    public function getDetailedDifferencesBetweenFootprints($system_footprint_package_array = [], $system_footprint_target_site = [])
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        //Initialize
+        $differences	= [];
+        
+        //Compute plugin difference
+        $plugins_diff	= apply_filters('multisite_migration_get_plugin_differences', [], $system_footprint_package_array, $system_footprint_target_site);
+        
+        //Compute theme difference
+        $themes_diff	= apply_filters('multisite_migration_get_themeDifferences', [], $system_footprint_package_array, $system_footprint_target_site);
+        
+        //Return
+        $differences['plugins']	= $plugins_diff;
+        $differences['themes']	= $themes_diff;
+        
+        return $differences;
+    }
+    
+    /**
+     * Compute plugins differences
+     * Hooked to 'multisite_migration_get_plugin_differences'
+     * @param array $pluginsDifference
+     * @param array $system_footprint_package_array
+     * @param array $system_footprint_target_site
+     * @return string[]|array[]
+     * @compatible 5.6
+     */
+    public function pluginsDifference($pluginsDifference	= [], $system_footprint_package_array = [], $system_footprint_target_site = [])
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        /**
+         * Get source package plugins
+         * We need to check:
+         * ->Source plugins exist at target site
+         * ->Differences in between versions
+         */
+        if ((isset($system_footprint_package_array['plugins'])) && (isset($system_footprint_target_site['plugins']))) {
+            $source_plugins	= $system_footprint_package_array['plugins'];
+            $target_plugins	= $system_footprint_target_site['plugins'];
+            foreach ($source_plugins as $source_plugin_name => $source_version) {
+                if (array_key_exists($source_plugin_name, $target_plugins)) {
+                    /**
+                     * Handling case #2, case #3
+                     */
+                    $target_plugin_version	= $target_plugins[ $source_plugin_name ];
+                    if ($target_plugin_version !== $source_version) {
+                        $pluginsDifference[ $source_plugin_name ]	= array(
+                                'source' => $source_version,
+                                'target' => $target_plugin_version
+                        );
+                    }
+                } else {
+                    /**
+                     * Handling case #4, case #5 and case #6
+                     */
+                    $status = apply_filters('multsite_migration_targetplugin_status', '', $source_plugin_name, $source_version);
+                    if ($status) {
+                        $pluginsDifference[ $source_plugin_name ]	= array(
+                            'source' => $source_version,
+                            'target' => $status
+                        );
+                    }
+                }
+            }
+        }
+        
+        return $pluginsDifference;
+    }
+    
+    /**
+     * Computes theme difference
+     * @param array $themeDifference
+     * @param array $system_footprint_package_array
+     * @param array $system_footprint_target_site
+     * @compatible 5.6
+     */
+    public function themeDifference($themeDifference	= [], $system_footprint_package_array = [], $system_footprint_target_site = [])
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        //Initialize variables
+        $source_template	=	'';
+        $source_stylesheet	=	'';
+        $source_using_child	=	'';
+        $target_template	=	'';
+        $target_stylesheet	=	'';
+        $target_using_child	=	'';
+                
+        //Information about source site parent theme
+        if (isset($system_footprint_package_array['template'])) {
+            $source_template	= $system_footprint_package_array['template'];
+        }
+
+        //Information about source site child theme
+        if (isset($system_footprint_package_array['stylesheet'])) {
+            $source_stylesheet	= $system_footprint_package_array['stylesheet'];
+        }
+        
+        //Information if source is using child theme
+        if (isset($system_footprint_package_array['using_child_theme'])) {
+            $source_using_child	=	$system_footprint_package_array['using_child_theme'];
+        }
+        
+        //Information about target site parent theme
+        if (isset($system_footprint_target_site['template'])) {
+            $target_template	= $system_footprint_target_site['template'];
+        }
+        
+        //Information about target site child theme
+        if (isset($system_footprint_target_site['stylesheet'])) {
+            $target_stylesheet	= $system_footprint_target_site['stylesheet'];
+        }
+        
+        //Information if target is using child theme
+        if (isset($system_footprint_target_site['using_child_theme'])) {
+            $target_using_child	=	$system_footprint_target_site['using_child_theme'];
+        }
+        
+        //Source array
+        $source_array	= array(
+                'template'			=> $source_template,
+                'stylesheet'		=> $source_stylesheet,
+                'is_using_child'	=> $source_using_child
+        );
+        
+        //Target array
+        $target_array	= array(
+                'template'			=> $target_template,
+                'stylesheet'		=> $target_stylesheet,
+                'is_using_child'	=> $target_using_child
+        );
+
+        //Compare source and target array
+        if ($source_array !== $target_array) {
+            //Difference in theme setup detected
+
+            //Compose output
+            //Parent
+            $source_parent_theme			= key($source_template);
+            $source_parent_version			= reset($source_template);
+            $target_parent_theme			= key($target_template);
+            $target_parent_theme_version	= reset($target_template);
+            
+            $themeDifference['parent']	= array(
+                    'source_parent'		=> $source_parent_theme,
+                    'source_version'	=> $source_parent_version,
+                    'target_parent'		=> $target_parent_theme,
+                    'target_version'	=> $target_parent_theme_version
+            );
+            
+            //Compose output
+            //Child
+            $source_child_theme			= key($source_stylesheet);
+            $source_child_version		= reset($source_stylesheet);
+            $target_child_theme			= key($target_stylesheet);
+            $target_child_theme_version	= reset($target_stylesheet);
+                
+            $themeDifference['child']	= array(
+                    'source_child'		=> $source_child_theme,
+                    'source_version'	=> $source_child_version,
+                    'target_child'		=> $target_child_theme,
+                    'target_version'	=> $target_child_theme_version
+            );
+            
+            //Using child themes
+            $themeDifference['using_child_theme']['source'] = $source_using_child;
+            $themeDifference['using_child_theme']['target'] = $target_using_child;
+        }
+        
+        return apply_filters('multisite_migration_filter_theme_diff', $themeDifference);
+    }
+    /**
+     * Checks whether a sub-site in a multisite is using child theme
+     * @param number $blog_id
+     * @return string
+     * @compatible 5.6
+     */
+    public function isUsingChildTheme($blog_id = 0)
+    {
+        $ret	= 'no';
+        
+        //Switch to this blog
+        $this->switchToBlog($blog_id);
+        $template_path		= get_template_directory();
+        $stylesheet_path	= get_stylesheet_directory();
+        if ($template_path !== $stylesheet_path) {
+            //Using child theme
+            $ret	= 'yes';
+        }
+        
+        //restore current blog
+        $this->restoreCurrentBlog();
+        
+        //Return result
+        return $ret;
+    }
+    /**
+     * Converts an array diff to a user friendly messages
+     * @param array $diff
+     * @return string
+     * @compatible 5.6
+     */
+    public function printFriendlyDiffMessages($diff = [])
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        $msg	 = '';
+        $extra_space = false;
+        $msg	.= sprintf(esc_html__(
+            'Some dependencies required for the imported site is not meet. Please review and do %s proceed if this can adversely affect your site',
+            'prime-mover'
+        ) . ':' . PHP_EOL . PHP_EOL, '<strong>' . esc_html__('NOT', 'prime-mover') . '</strong>');
+        /**
+         * Deal with plugin differences first
+         */
+        if ((isset($diff['plugins'])) && (! empty($diff['plugins']))) {
+            //Plugin differences detected
+            //Loop over plugin differences
+            $msg .= '<h3 class="multisite_migration_diff_header">' . esc_html__('Plugin differences', 'prime-mover') . ' :' . '</h3>';
+            foreach ($diff['plugins'] as $plugin_path	=> $plugin_diff_details) {
+                $msg		.= esc_html__('Plugin', 'prime-mover') . ':' . ' ' . '<strong>' . $plugin_path . '</strong>' . PHP_EOL;
+                if (isset($plugin_diff_details['source'])) {
+                    //Deal with source
+                    $source_site_plugins	= $plugin_diff_details['source'];
+                    $source_info			= $source_site_plugins;
+                    
+                    //Check if this is valid versin number
+                    $valid_version			= $this->isValidVersionNumber($source_site_plugins);
+                    if (true === $valid_version) {
+                        //Valid version
+                        $source_info	= esc_html__('Version', 'prime-mover') . ' ' . $source_site_plugins;
+                    }
+                    $msg					.= esc_html__('Source site', 'prime-mover') . ':' . ' ' . '<em>' . $source_info . '</em>' . PHP_EOL ;
+                }
+                if (isset($plugin_diff_details['target'])) {
+                    //Deal with target
+                    $target_site_plugins	= $plugin_diff_details['target'];
+                    $target_info			= $target_site_plugins;
+                    
+                    //Check if this is valid versin number
+                    $valid_version			= $this->isValidVersionNumber($target_site_plugins);
+                    if (true === $valid_version) {
+                        //Valid version
+                        $target_info	= esc_html__('Version', 'prime-mover') . ' ' . $target_site_plugins;
+                    }
+                    $msg	.= esc_html__('Target site', 'prime-mover') . ':' . ' ' . '<em>' . $target_info . '</em>' . PHP_EOL . PHP_EOL;
+                }
+            }
+        }
+        /**
+         * Deal with theme differences next
+         */
+        if ((isset($diff['themes'])) && (! empty($diff['themes']))) {
+            //Theme differences detected
+            /**
+             * Deal with source theme differences first
+             */
+            $msg .= '<h3 class="multisite_migration_diff_header">' . esc_html__('Theme differences', 'prime-mover') . ' :' . '</h3>';
+            
+            //Whether to output any child diff sections
+            $output_child_sections			= false;
+            $source_using_child_theme		= '';
+            $target_using_child_theme		= '';
+            $no_child_theme_diff = false;
+            if (empty($diff['themes']['child'])) {
+                $no_child_theme_diff = true;
+            }
+            if (isset($diff['themes']['using_child_theme']['source'])) {
+                $source_using_child_theme	=  $diff['themes']['using_child_theme']['source'];
+            }
+            if (isset($diff['themes']['using_child_theme']['target'])) {
+                $target_using_child_theme	=  $diff['themes']['using_child_theme']['target'];
+            }
+            if (('yes' === $source_using_child_theme || 'yes' === $target_using_child_theme) && false ===  $no_child_theme_diff) {
+                //Either a source or target is using child, we output child sections for comparison.
+                $output_child_sections		= true;
+            }
+            //Get mandatory parent theme information of source site
+            if (isset($diff['themes']['parent']['source_parent'])) {
+                $source_parent_theme			= $diff['themes']['parent']['source_parent'];
+                $source_parent_theme_version	= $diff['themes']['parent']['source_version'];
+                $string_parent_output			= $source_parent_theme . ' ' . esc_html__('version', 'prime-mover') . ' '. $source_parent_theme_version;
+                $string_parent_label			= '';
+                if (true === $output_child_sections) {
+                    //We want to properly 'parent' theme for clarity.
+                    $string_parent_label		= esc_html__('Source site parent theme', 'prime-mover');
+                } else {
+                    $string_parent_label		= esc_html__('Source site theme', 'prime-mover');
+                }
+                $msg							.= $string_parent_label . ':' . ' ' . '<em>' . $string_parent_output . '</em>' . PHP_EOL ;
+            }
+            if ('yes' === $source_using_child_theme) {
+                //Source site is using child theme, mandatory display also.
+                if (isset($diff['themes']['child']['source_child'])) {
+                    $source_child_theme			= $diff['themes']['child']['source_child'];
+                    $source_child_theme_version	= $diff['themes']['child']['source_version'];
+                    $string_child_output		= $source_child_theme . ' ' . esc_html__('version', 'prime-mover') . ' ' . $source_child_theme_version;
+                    $msg						.= esc_html__('Source site child theme', 'prime-mover') . ':' . ' ' . '<em>' . $string_child_output . '</em>' . PHP_EOL ;
+                    $extra_space = true;
+                }
+            } else {
+                //Conditional display only if one of them is using child theme
+                if (true === $output_child_sections) {
+                    //Source site not using child theme
+                    $string_child_output			= esc_html__('Not using child theme.', 'prime-mover');
+                    $msg							.= esc_html__('Source site child theme', 'prime-mover') . ':' . ' ' . '<em>' . $string_child_output . '</em>' . PHP_EOL ;
+                    $extra_space = true;
+                }
+            }
+            /**
+             * Deal with target theme differences first
+             */
+            //Get mandatory parent theme information of target site
+            if (isset($diff['themes']['parent']['target_parent'])) {
+                if ($extra_space) {
+                    $msg .= PHP_EOL;
+                }
+                $target_parent_theme			= $diff['themes']['parent']['target_parent'];
+                $target_version_string = '';
+                if (isset($diff['themes']['parent']['target_version'])) {
+                    $target_parent_theme_version	= $diff['themes']['parent']['target_version'];
+                    $target_version_string = esc_html__('version', 'prime-mover') . ' ' . $target_parent_theme_version;
+                }
+                $string_parent_output			= $target_parent_theme . ' ' . $target_version_string;
+                $string_parent_label_target		= '';
+                if (true === $output_child_sections) {
+                    //Using child theme, we properly parent
+                    $string_parent_label_target	= esc_html__('Target site parent theme', 'prime-mover');
+                } else {
+                    //Not using child theme
+                    $string_parent_label_target	= esc_html__('Target site theme', 'prime-mover');
+                }
+                $msg							.= $string_parent_label_target . ':' . ' ' . '<em>' . $string_parent_output . '</em>' . PHP_EOL ;
+            }
+            if ('yes' === $target_using_child_theme) {
+                //Target site is using child theme, mandatory display also.
+                if (isset($diff['themes']['child']['target_child'])) {
+                    $target_child_theme			= $diff['themes']['child']['target_child'];
+                    $target_version_string_child = '';
+                    if (isset($diff['themes']['child']['target_version'])) {
+                        $target_child_theme_version	= $diff['themes']['child']['target_version'];
+                        $target_version_string_child = esc_html__('version', 'prime-mover') . ' ' . $target_child_theme_version;
+                    }
+                    $string_child_output_target	= $target_child_theme . ' ' . $target_version_string_child;
+                    $msg						.= esc_html__('Target site child theme', 'prime-mover') . ':' . ' ' . '<em>' . $string_child_output_target . '</em>' . PHP_EOL ;
+                }
+            } else {
+                //Conditional display only if one of them is using child theme
+                if (true === $output_child_sections) {
+                    //Target site not using child theme
+                    $string_child_output_target		= esc_html__('Not using child theme.', 'prime-mover');
+                    $string_child_output_target = apply_filters('multisite_migration_filter_target_childtheme_msg', $string_child_output_target, $diff);
+                    $msg							.= esc_html__('Target site child theme', 'prime-mover') . ':' . ' ' . '<em>' . $string_child_output_target . '</em>' . PHP_EOL ;
+                }
+            }
+        }
+        $msg .= PHP_EOL;
+        $msg .= esc_html__('Are you sure you want to proceed with the import?', 'prime-mover') . PHP_EOL;
+        $msg = wpautop($msg);
+        return $msg;
+    }
+    
+    /**
+     * Checks if a string is a valid version number
+     * @param string $str
+     * @return boolean
+     * @compatible 5.6
+     */
+    public function isValidVersionNumber($str = '')
+    {
+        $valid	= false;
+        if (preg_match('/[0-9]/', "$str")) {
+            $valid = true;
+        }
+        return $valid;
+    }
+    
+    /**
+     * Check if the system meets the minimum PHP version requirement.
+     * @return boolean
+     * @compatible 5.6
+     */
+    public function compliedMinimumRequirement()
+    {
+        $complied	= false;
+        if (version_compare(PHP_VERSION, '5.6.0') >= 0) {
+            $complied	= true;
+        }
+        return $complied;
+    }
+    /**
+     * Enable maintenance mode during import
+     * @compatible 5.6
+     */
+    public function enableMaintenanceDuringImport()
+    {
+        if ( ! is_multisite() ) {
+            return;
+        }
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        if (apply_filters('multisite_migration_bypass_maintenance_mode', false)) {
+            return;
+        }
+        global $wp_filesystem;
+        $file = $wp_filesystem->abspath() . '.maintenance';
+        $maintenance_string = '<?php $upgrading = ' . time() . '; ?>';
+        $wp_filesystem->delete($file);
+        $wp_filesystem->put_contents($file, $maintenance_string, FS_CHMOD_FILE);
+        do_action('multisite_migration_log_processed_events', "Maintenance mode successfully ENABLED", 0, 'common', 'enableMaintenanceDuringImport', $this);
+    }
+    /**
+     * Disable maintenance mode during import
+     * @compatible 5.6
+     */
+    public function disableMaintenanceDuringImport()
+    {
+        if ( ! is_multisite() ) {
+            return;
+        }
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        global $wp_filesystem;
+        $file = $wp_filesystem->abspath() . '.maintenance';
+        if ($wp_filesystem->exists($file)) {
+            $wp_filesystem->delete($file);
+            do_action('multisite_migration_log_processed_events', "Maintenance mode successfully DISABLED", 0, 'common', 'disableMaintenanceDuringImport', $this);
+        }
+    }
+    
+    /**
+     * Checks if maintenance mode is enabled
+     * @compatible 5.6
+     * @return boolean
+     */
+    public function isMaintenanceModeEnabled()
+    {
+        $ret = false;
+        global $wp_filesystem;
+        $file = $wp_filesystem->abspath() . '.maintenance';
+        if ($wp_filesystem->exists($file)) {
+            $ret = true;
+        }
+        return $ret;        
+    }
+    
+    /**
+     * Given the blog ID, retrieved the export subsite directory
+     * @compatible 5.6
+     * @param number $blog_id
+     * @return string
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itGetsExportPathofSubsite()
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itDoesNotGetExportPathIfNotAuthorized() 
+     */
+    public function getExportPathOfThisSubsite($blog_id = 0)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        $ret		= '';
+        $blog_id	= (int) $blog_id;
+        if ($blog_id > 0) {
+            $ret= $this->getSystemInitialization()->getMultisiteExportFolderPath() . $blog_id . DIRECTORY_SEPARATOR;
+        }
+        return $ret;
+    }
+    /**
+     * Check if directory is empty
+     * @param string $path
+     * @return boolean
+     * @compatible 5.6
+     */
+    public function checkIfDirectoryIsEmpty($path = '')
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        $empty = false;
+        if (!empty($path)) {
+            if (count(glob("$path*")) === 0) {
+                $empty	= true;
+            }
+        }
+        return $empty;
+    }
+    
+    /**
+     * Generate import replaceables
+     * @param array $ret
+     * @return array
+     * @compatible 5.6
+     */
+    public function generateImportReplaceables($ret = [])
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        $replaceables	= array();
+        /**
+         * Validate info
+         */
+        $valid_input_replaceables	= false;
+
+        if (!empty($ret['origin_site_url']) && !empty($ret['origin_wp_root']) && !empty($ret['target_site_url']) && !empty($ret['target_wp_root'])) {
+            $valid_input_replaceables	= true;
+        }
+        
+        if (false === $valid_input_replaceables) {
+            return $replaceables;
+        }
+        
+        //All data inputs is valid at this point
+        $origin_wp_root				= $ret['origin_wp_root'];
+        $target_wp_root				= $ret['target_wp_root'];
+        $rtrimmed_origin_wp_root		= rtrim($origin_wp_root, '/');
+        $rtrimmed_target_wp_root		= rtrim($target_wp_root, '/');
+        $add_slashed_origin_wp_root		= str_replace('/', '\/', $origin_wp_root);
+        $add_slashed_target_wp_root		= str_replace('/', '\/', $target_wp_root);
+        $add_slashed_origin_wp_root_trim	= str_replace('/', '\/', $rtrimmed_origin_wp_root);
+        $add_slashed_target_wp_root_trim	= str_replace('/', '\/', $rtrimmed_target_wp_root);
+        $original_host				= $ret['origin_site_url'];
+        $target_host				= $ret['target_site_url'];
+        
+        /**
+        * 1.) Trailing slash appended WordPress root paths
+        */
+        $replaceables['wproot_slash_appended']	= array(
+                'search'  	 => $origin_wp_root,
+                'replace'		 => $target_wp_root
+        );
+        /**
+        * 2.) Removed trailing slash WordPress root paths
+        */
+        $replaceables['removed_trailing_slash_wproot']	= array(
+                'search'  	 => $rtrimmed_origin_wp_root,
+                'replace'		 => $rtrimmed_target_wp_root
+        );
+        /**
+         * 3.) Add slashed version origin and target
+         */
+        $replaceables['slashed_version_origin_target']	= array(
+                'search'  	 => $add_slashed_origin_wp_root,
+                'replace'		 => $add_slashed_target_wp_root
+        );
+        /**
+         * 4.) Add slashed version origin and target - trimmed version
+         */
+        $replaceables['slashed_trimmed_version']	= array(
+                'search'  	 => $add_slashed_origin_wp_root_trim,
+                'replace'		 => $add_slashed_target_wp_root_trim
+        );
+        /**
+         * 5.) Lastly the domains
+         */
+        $replaceables['domain_replace']	= array(
+                'search'  	 => $original_host,
+                'replace'		 => $target_host
+        );
+        
+        return apply_filters('multisite_migration_filter_replaceables', $replaceables, $ret);
+    }
+    
+    /**
+     * Encapsulated method to retrieved post_max_size
+     * @return string
+     * @compatible 5.6
+     */
+    public function getPostMaxSizeCorePhpValue()
+    {
+        $post_max_size	= ini_get('post_max_size');
+        return $post_max_size;
+    }
+    
+    /**
+     * This method retrieves the actual post_max_size setting as it was set in php_ini
+     * The return value is in bytes
+     * @return number
+     * @compatible 5.6
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itGetRetrievesPostMaxSizeInPhpiniCorrectlyIfMbNotated()
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itRetrievesPostMaxSizeInPhpiniCorrectlyIfGbNotated()
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itRetrievesPostMaxSizeInPhpiniCorrectlyIfKbNotated()
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itRetrievesPostMaxSizeInPhpiniCorrectlyIfBytesNotated()
+     */
+    public function getPostMaxSizeInPhpini()
+    {
+        $bytes		= 0;
+        $post_max_size	= $this->getPostMaxSizeCorePhpValue();
+        
+        //Translate to bytes
+        $bytes	=	$this->getBytes($post_max_size);
+        return $bytes;
+    }
+    
+    /**
+     * Encapsulated method to retrieved upload_max_filesize
+     * Publicly overridable no auth check
+     * @return string
+     * @compatible 5.6
+     */
+    public function getUploadMaxFilesizeCorePhpValue()
+    {
+        $upload_max_size	= ini_get('upload_max_filesize');
+        return $upload_max_size;
+    }
+    
+    /**
+     * Checks if upload parameters in PHP setting is misconfigured
+     * Ideally, post_max_size should be large than upload_max_filesize
+     * @return boolean
+     */
+    public function maybeUploadParametersMisconfigured()
+    {
+        $post_max_size = $this->getPostMaxSizeInPhpini();
+        $upload_max_filesize = $this->getUploadmaxFilesizeInPhpini();
+        
+        return ($upload_max_filesize > $post_max_size);
+    }
+    
+    /**
+     * This method retrieves the actual upload max filesize setting as it was set in php_ini
+     * The return value is in Megabytes already.
+     * @return number
+     * @compatible 5.6
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itRetrievesUploadMaxsizeInPhpiniCorrectlyIfMbNotated()
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itRetrievesUploadMaxsizeInPhpiniCorrectlyIfGbNotated()
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itRetrievesUploadMaxsizeInPhpiniCorrectlyIfKbNotated() 
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itRetrievesUploadMaxsizeInPhpiniCorrectlyIfKbNotated()
+     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itRetrievesUploadMaxsizeInPhpiniCorrectlyIfBytesNotated()
+     */
+    public function getUploadmaxFilesizeInPhpini()
+    {
+        $bytes	= 0;
+        $upload_max_size	= $this->getUploadMaxFilesizeCorePhpValue();
+        
+        //Translate to bytes
+        $bytes	=	$this->getBytes($upload_max_size);
+        return $bytes;
+    }
+    
+    /**
+     * get Slice size that depends on the server uploads configuration
+     * @return number
+     * @compatible 5.6
+     */
+    public function getSliceSize($default = false)
+    {
+        global $is_nginx;        
+        $upload_max_filesize = $this->getUploadmaxFilesizeInPhpini();
+        if ($is_nginx) {
+            $upload_max_filesize = 1048576;
+        }
+        $slice_size = $upload_max_filesize * 0.95;
+        if ($default) {
+          return $slice_size;
+        } 
+        if (defined('PRIME_MOVER_SLICE_SIZE')) {
+            $override = (int) PRIME_MOVER_SLICE_SIZE;
+            $post_max_size = $this->getPostMaxSizeInPhpini();
+            if ($override > 0 && $post_max_size > $override) {
+                $slice_size = $override;
+            }
+        }
+
+        return apply_filters('multisite_migration_get_slice_size', $slice_size);                
+    }
+    /**
+     * Delete tmp import files
+     * @param array $ret
+     * @param number $blogid_to_import
+     * @param array $files_array
+     * @compatible 5.6
+     */
+    public function removeTmpImportFilesDir($ret = [], $blogid_to_import = 0, $files_array = [])
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        global $wp_filesystem;
+        if (isset($ret['unzipped_directory']) && $wp_filesystem->exists($ret['unzipped_directory'])) {
+            $wp_filesystem->rmdir($ret['unzipped_directory'], true);
+        }
+    }
+    
+    /**
+     * Publicly overridable no auth check
+     * Adopted from here:
+     * https://stackoverflow.com/questions/1336581/is-there-an-easy-way-in-php-to-convert-from-strings-like-256m-180k-4g-to
+     * @param string $byte_data
+     * @compatible 5.6
+     */
+    public function getBytes($str = '')
+    {
+        if (empty($str)) {
+            return 0;
+        }
+        $str = trim($str);
+        $last = strtolower($str[ strlen($str)-1]);
+        $val;
+        if (is_numeric($last)) {
+            $val = (int) $str;
+        } else {
+            $val = (int) substr($str, 0, -1);
+        }
+        switch ($last) {
+            case 'g': case 'G': $val *= 1024;
+            // no break
+            case 'm': case 'M': $val *= 1024;
+            // no break
+            case 'k': case 'K': $val *= 1024;
+        }
+        return $val;
+    }
+    
+    /**
+     * Publicly overridable no auth check
+     * @param string $zip_path
+     * @return string|string|mixed
+     * @compatible 5.6
+     */
+    public function getCorrectFolderNameFromZip($zip_path = '')
+    {
+        $dir_or_file = '';
+        $archive = new ZipArchive();
+        $archive->open($zip_path);
+        for ($i = 0; $i < $archive->numFiles; $i++) {
+            $data = $archive->statIndex($i);
+            if (isset($data['name']) && is_string($data['name']) & ! empty($data['name'])) {
+                $dir_or_file = $data['name'];
+                $ds_detection = substr($dir_or_file, -1);
+                if ('/' === $ds_detection || '\\' === $ds_detection) {
+                    return basename($dir_or_file);
+                }
+            }
+        }
+        return $dir_or_file;
+    }
+    
+    /**
+     * @param number $blog_id
+     * @return string
+     * @compatible 5.6
+     */
+    public function getDbPrefixOfSite($blog_id = 0)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        $prefix = '';
+        if (! $blog_id) {
+            return $prefix;
+        }
+        
+        //Switch to this blog
+        $this->switchToBlog($blog_id);
+        
+        global $wpdb;
+        if (isset($wpdb->prefix)) {
+            $prefix = $wpdb->prefix;
+        }
+        //restore current blog
+        $this->restoreCurrentBlog();
+        return $prefix;
+    }
+    
+    /**
+     * Clean dB tables for exporting
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itDumpsDbforExportWhenAllSet()
+     * @param array $inputs
+     * @param number $blog_id
+     * @param \wpdb $wpdb
+     * @param string $mode
+     * @return void|array|mixed[]
+     */
+    public function cleanDbTablesForExporting($inputs = [], $blog_id = 0, \wpdb $wpdb, $mode = 'export')
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        
+        $table_names = [];
+        $excluded = [];
+        $multisite = false;
+        $separator = '';
+        
+        if (is_multisite()) {
+            $multisite = true;            
+            $separator = '_';
+        } 
+        
+        if ('export' === $mode ) {
+            $db_prefix = $wpdb->prefix;
+            $match_prefix = $db_prefix;
+            if ($multisite) {
+                $match_prefix = $db_prefix . $blog_id;
+            }
+            
+            $users_table = $match_prefix . $separator . 'users';
+            $usermeta_table = $match_prefix . $separator . 'usermeta';
+            $excluded = [$users_table, $usermeta_table];
+        }
+        
+        if (empty($inputs) || ! is_array($inputs)) {
+            return $table_names;
+        }
+        foreach ($inputs as $k => $table_detail) {
+            if (is_array($table_detail)) {
+                $table_to_export = reset($table_detail);
+                if ( ! in_array($table_to_export, $excluded)) {
+                    $table_names[] = $table_to_export;
+                }                
+            }
+        }
+        return $table_names;
+    }
+    
+    /**
+     * 
+     * @param string $path
+     * @return boolean
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itRunsPrimeMoverImportProcessorIfAllClear()
+     */
+    public function file_exists($path = '')
+    {
+        $exist = false;
+        if ( ! $path ) {
+            return $exist;
+        }
+        global $wp_filesystem;
+        return $wp_filesystem->exists($path);
+    }
+    
+    /**
+     * Temporarily increase limits
+     */
+    public function temporarilyIncreaseMemoryLimits()
+    {
+        @set_time_limit(0);
+        @ini_set('memory_limit', '2048M');
+    }
+    
+    /**
+     * Non-cached file exist call
+     * @param string $given
+     * @return boolean
+     */
+    public function nonCachedFileExists($given = '')
+    {
+        if ( ! $given ) {
+            return false;
+        }
+        clearstatcache();
+        return @file_exists($given);
+    }
+  
+    /**
+     * Sha256 File
+     * @param string $results
+     * @return string
+     */
+    public function sha256File($results = '')
+    {
+        return hash_file('sha256', $results);
+    }
+    
+    /**
+     * Generate an SHA256 hash string from the contents of a directory or a file.
+     *
+     * @param string $input
+     * @return boolean|string
+     */
+    public function hashEntity($input = '')
+    {
+        clearstatcache();
+        if (is_file($input)) {
+            return $this->sha256File($input);
+        } elseif (is_dir($input ) ) {
+            $files = array();
+            $dir = dir($input);
+            while (false !== ($file = $dir->read())) {
+                if ($file != '.' and $file != '..') {
+                    if (is_dir($input . DIRECTORY_SEPARATOR . $file)) {
+                        $files[] = $this->hashEntity($input . DIRECTORY_SEPARATOR . $file);
+                    } else {
+                        $files[] = $this->sha256File($input . DIRECTORY_SEPARATOR . $file);
+                    }
+                }
+            }
+            $dir->close();
+            return hash('sha256', (implode('', $files)));
+        }
+        return false;
+    }
+    
+    /**
+     * Get file size
+     * @param string $path
+     * @return int
+     */
+    public function getFileSize($path = '')
+    {
+        clearstatcache();
+        return $this->fileSize64($path);
+    }
+    
+    /**
+     * Get version from string
+     * @param string $str
+     * @return string|boolean
+     */
+    public function getVersionFromString($str = '')
+    {        
+        if (preg_match('/\d+(?:\.\d+)+/', $str, $matches)) {
+            if ( ! empty($matches[0]) ) {
+                return $matches[0];
+            }
+            return false;
+        }       
+    }
+    
+    /**
+     * Single-site compatible switch to blog
+     * @param number $blog_id
+     */
+    public function switchToBlog($blog_id = 0)
+    {
+        if (is_multisite() && $blog_id) {
+            switch_to_blog($blog_id);
+        } else {
+            return;
+        }
+    }
+    
+    /**
+     * Single-site compatible restoreCurrentBlog
+     */
+    public function restoreCurrentBlog()
+    {
+        if (is_multisite()) {
+            restore_current_blog();
+        } else {
+            return;
+        }
+    }
+    
+    /**
+     * Single-site compatible getBlogOption
+     * @param number $blog_id
+     * @param string $option
+     */
+    public function getBlogOption($blog_id = 0, $option = '')
+    {
+        if (is_multisite()) {
+            return get_blog_option($blog_id, $option);
+        } else {
+            return get_option($option);
+        }
+    }
+    
+    /**
+     * Single-site compatible update blog option
+     * @param number $blog_id
+     * @param string $option
+     * @param mixed $value
+     */
+    public function updateBlogOption($blog_id = 0, $option = '', $value)
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        if (is_multisite()) {
+            update_blog_option($blog_id, $option, $value);
+        } else {
+            update_option($option, $value);
+        }
+    }
+    
+    /**
+     * Single-site compatible get site option 
+     * @param string $option
+     * @param boolean $default
+     * @param boolean $use_cache
+     * @return mixed
+     */
+    public function getSiteOption($option = '', $default = false, $use_cache = true)
+    {
+        if (is_multisite()) {
+            return get_site_option($option, $default, $use_cache);
+        } else {
+            return get_option($option);
+        }        
+    }
+    
+    /**
+     * Single-site compatible update site option 
+     * @param string $key
+     * @param mixed $value
+     */
+    public function updateSiteOption($key = '', $value) 
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        if (is_multisite()) {
+            update_site_option($key, $value);
+        } else {
+            update_option($key, $value);
+        }
+    }
+    
+    /**
+     * Checks if maybe we need to load menu assets
+     * @return boolean
+     */
+    public function maybeLoadMenuAssets()
+    {
+        if ( is_multisite() && is_network_admin() ) {
+            return true;
+        }
+        if ( ! is_multisite() && is_admin() ) {
+            return true;
+        }
+        return false;
+    }   
+    
+    /**
+     * Get activated plugins
+     * @param number $blogid_to_export
+     * @param array $activated_plugins_list
+     * @return array
+     */
+    public function getActivatedPlugins($blogid_to_export = 0, $activated_plugins_list = [])
+    {
+        //Get active plugins in this site
+        $active_plugins = $this->getBlogOption($blogid_to_export, 'active_plugins');
+        
+        //Get all network activated plugins
+        $active_sitewide_plugins = [];
+        if (is_multisite()) {
+            $active_sitewide_plugins = $this->getSiteOption('active_sitewide_plugins');
+        }
+        
+        //Loop over active plugins
+        if (is_array($active_plugins)) {
+            foreach ($active_plugins as $active_plugin) {
+                $activated_plugins_list[] = $active_plugin;
+            }
+        }
+        
+        //Loop over network activated plugins
+        if (is_array($active_sitewide_plugins)) {
+            $active_sitewide_plugins = array_keys($active_sitewide_plugins);
+            foreach ($active_sitewide_plugins as $network_active_plugin) {
+                $activated_plugins_list[] = $network_active_plugin;
+            }
+        }
+     
+        //Filter unique activated plugins list
+        return array_unique($activated_plugins_list);
+    }
+    
+    /**
+     * Memory efficient readfile() version
+     * @param string $filename
+     * @param boolean $retbytes
+     * @param boolean $flush_var
+     * @return boolean|number
+     */
+    public function readfileChunked($filename = '', $retbytes = true, $flush_var = false) 
+    {
+        if ( ! $filename ) {
+            return false;
+        }
+        $buffer = '';
+        $cnt    = 0;
+        $handle = fopen($filename, 'rb');
+        
+        if ($handle === false) {
+            return false;
+        }
+        
+        while (!feof($handle)) {
+            $buffer = fread($handle, 1024*1024);
+            echo $buffer;
+            
+            if ($flush_var) {
+                ob_flush();
+                flush();
+            }
+            
+            if ($retbytes) {
+                $cnt += strlen($buffer);
+            }
+        }
+        
+        $status = fclose($handle);
+        
+        if ($retbytes && $status) {
+            return $cnt;
+        }
+        
+        return $status;
+    }
+    
+    /**
+     * Unzip file , chunked method.
+     * @param string $file_path
+     * @param string $destination
+     * @param number $blog_id
+     */
+    public function unzipFileChunked($file_path = '', $destination = '', $blog_id = 0)
+    {
+        if ( ! $file_path || ! $destination ) {
+            return false;
+        }
+        $filename = $file_path;
+        if ( ! file_exists($filename) ) {
+            do_action('multisite_migration_log_processed_events', "File does not exist so it cannot be zip_open: $filename", $blog_id, 'import', 'unzipFileChunked', $this);
+            return false;
+        }
+        $archive = zip_open($filename);
+        if ( ! is_resource($archive) ) {
+            do_action('multisite_migration_log_processed_events', "Not a zip resource after being opened: $filename", $blog_id, 'import', 'unzipFileChunked', $this);
+            return false;
+        }
+        while($entry = zip_read($archive)){
+            $size = zip_entry_filesize($entry);
+            $name = zip_entry_name($entry);
+            clearstatcache();
+            $path = $destination . $name;
+            $directory = rtrim($name, '/');
+            if ($directory !== $name ) {
+                wp_mkdir_p($path);
+            } else {
+                $unzipped = @fopen($path, 'wb');
+                if ($unzipped) {
+                    while($size > 0){
+                        $this->temporarilyIncreaseMemoryLimits();
+                        $chunkSize = ($size > 33554432) ? 33554432 : $size;
+                        $size -= $chunkSize;
+                        $chunk = zip_entry_read($entry, $chunkSize);
+                        if($chunk !== false) fwrite($unzipped, $chunk);
+                    }
+                    fclose($unzipped);
+                } else {
+                    do_action('multisite_migration_log_processed_events', "Failed to open file for writing while unzipping: $path", $blog_id, 'import', 'unzipFileChunked', $this);
+                }
+            }
+        }
+        do_action('multisite_migration_log_processed_events', "Unzip success", $blog_id, 'import', 'unzipFileChunked', $this);
+        return true;
+    }
+    
+    /**
+     * Get libzip version
+     * @param array $phpinfo
+     * @return string
+     */
+    public function getLibZipversion($phpinfo = [])
+    {
+        $ret = '';
+        if ( ! is_array($phpinfo) || empty($phpinfo['zip'])) {
+            return $ret;
+        }
+        $server_zip_info = $phpinfo['zip'];
+        foreach ($server_zip_info as $zip_configuration => $setting) {
+            $zip_configuration = strtolower($zip_configuration);
+            if (false !== strpos($zip_configuration, 'libzip') && false !== strpos($zip_configuration, 'version') && false === strpos($zip_configuration, 'header') ) {
+                return $setting;
+            }
+        }
+        return $ret;       
+    }
+    
+    /**
+     * Check if we need to load asset on settings page
+     * @param WP_Screen $current_screen
+     * @return boolean
+     */
+    public function maybeLoadAssets(WP_Screen $current_screen)
+    {
+        $panel_identifier = 'prime-mover_page_migration-panel-basic-settings-network';
+        $advance_panel_identifier = 'prime-mover_page_migration-panel-advance-settings-network';
+        if ( ! is_multisite() ) {
+            $panel_identifier = 'prime-mover_page_migration-panel-basic-settings';
+            $advance_panel_identifier = 'prime-mover_page_migration-panel-advance-settings';
+        }
+        return ( $panel_identifier === $current_screen->id ||
+            $advance_panel_identifier === $current_screen->id );
+    }
+    
+    /**
+     * Check if we need to load asset on dashboard
+     * @param WP_Screen $current_screen
+     * @return boolean
+     */
+    public function maybeLoadAssetsOnDashboard(WP_Screen $current_screen)
+    {
+        $panel_identifier = 'toplevel_page_migration-panel-settings-network';
+        if ( ! is_multisite() ) {
+            $panel_identifier = 'toplevel_page_migration-panel-settings';
+        }
+        return ( $panel_identifier === $current_screen->id );
+    } 
+}

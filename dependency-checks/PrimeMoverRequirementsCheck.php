@@ -1,0 +1,135 @@
+<?php
+/**
+ *
+ * This is the overall requirements check class.
+ *
+ */
+class PrimeMoverRequirementsCheck
+{    
+    /**
+     * 
+     * @var PrimeMoverWPCoreDependencies
+     */
+    private $corewpdependencies;
+    
+    /**
+     * 
+     * @var PrimeMoverPHPVersionDependencies
+     */
+    private $phpversiondependencies;
+    
+    /**
+     * 
+     * @var PrimeMoverPHPCoreFunctionDependencies
+     */
+    private $phpfuncdependency;
+    
+    /**
+     * 
+     * @var PrimeMoverFileSystemDependencies
+     */
+    private $filesystem_dependency;
+    
+    /**
+     * 
+     * @param PrimeMoverPHPVersionDependencies $phpversiondependencies
+     * @param PrimeMoverWPCoreDependencies $corewpdependencies
+     * @param PrimeMoverPHPCoreFunctionDependencies $phpfuncdependency
+     * @param PrimeMoverFileSystemDependencies $filesystem_dependency
+     */
+    public function __construct( $phpversiondependencies, $corewpdependencies, $phpfuncdependency, $filesystem_dependency )
+    {
+        $this->phpversiondependencies = $phpversiondependencies;
+        $this->corewpdependencies = $corewpdependencies;
+        $this->phpfuncdependency = $phpfuncdependency;
+        $this->filesystem_dependency = $filesystem_dependency;
+    }
+
+    /**
+     * @compatible 5.6
+     * @return PrimeMoverPHPVersionDependencies
+     */
+    public function getPHPVersionDependencies()
+    {
+        return $this->phpversiondependencies;
+    }
+    
+    /**
+     * @compatible 5.6
+     * @return PrimeMoverWPCoreDependencies
+     */
+    public function getCoreWPDependencies() 
+    {
+        return $this->corewpdependencies;
+    }
+ 
+    /**
+     * @compatible 5.6
+     * @return PrimeMoverPHPCoreFunctionDependencies
+     */
+    public function getPHPCoreFunctionDependencies()
+    {
+        return $this->phpfuncdependency;
+    }
+    
+    /**
+     * @compatible 5.6
+     * @return PrimeMoverFileSystemDependencies
+     */
+    public function getFileSystemPermissionChecks() {
+        return $this->filesystem_dependency;
+    }
+    
+    /**
+     * Do an overall sanity checks if all dependencies required are meet
+     * @return boolean
+     * @compatible 5.6
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirements()
+     */
+    public function passes()
+    {
+        $passes = false;
+
+        $phpversion_check = $this->getPHPVersionDependencies()->phpPasses();
+        $wpversion_check = $this->getCoreWPDependencies()->wpPasses();        
+        $phpfunction_check = $this->getPHPCoreFunctionDependencies()->functionRequisiteCheck();
+        $filesystem_check = $this->getFileSystemPermissionChecks()->fileSystemPermissionsRequisiteCheck();
+        
+        if ( $phpversion_check && $wpversion_check && $phpfunction_check && $filesystem_check ) {
+            $passes = true;
+        }
+        
+        if (! $passes) {
+            add_action('admin_init', array( $this, 'deactivate' ));
+        }
+        
+        return $passes;
+    }
+    
+    /**
+     * Handle deactivate status
+     * @compatible 5.6
+     */
+    private function handleDeactivateStatus()
+    {
+        $input_get = filter_input_array(INPUT_GET, ['activate' => FILTER_VALIDATE_BOOLEAN]);
+        if (isset($input_get['activate'])) {
+            unset($_GET['activate']);
+            $_GET['deactivate'] = true;
+        }
+    }
+    
+    /**
+     * Deactivate plugin
+     * @compatible 5.6
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itDeactivatesPlugin()
+     */
+    public function deactivate()
+    {
+        if ( defined( 'PRIME_MOVER_MAINPLUGIN_FILE' ) ) {
+            $this->handleDeactivateStatus();
+            $plugin_basename = plugin_basename(PRIME_MOVER_MAINPLUGIN_FILE);
+            deactivate_plugins($plugin_basename);
+        }
+    }
+}

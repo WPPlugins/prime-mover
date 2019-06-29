@@ -1,0 +1,618 @@
+<?php
+namespace Codexonics\PrimeMoverFramework\utilities;
+
+/*
+ * This file is part of the Codexonics.PrimeMoverFramework package.
+ *
+ * (c) Codexonics Ltd
+ *
+ * This package is Open Source Software. For the full copyright and license
+ * information, please view the LICENSE file which was distributed with this
+ * source code.
+ */
+
+use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization;
+use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemChecks;
+use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions;
+use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization;
+use Codexonics\PrimeMoverFramework\classes\PrimeMoverProgressHandlers;
+
+if (! defined('ABSPATH')) {
+    exit;
+}
+
+/**
+ * Prime Mover Upload Utilities
+ * Helper functionality for Uploads
+ *
+ */
+class PrimeMoverUploadUtilities
+{
+    private $system_authorization;
+    private $system_initialization;
+    private $system_functions;
+    private $system_checks;
+    private $chunk;
+    private $progress_handlers;
+    
+    /**
+     *
+     * Constructor
+     */
+    public function __construct(
+        PrimeMoverSystemAuthorization $system_authorization,
+        PrimeMoverSystemInitialization $system_initialization,
+        PrimeMoverSystemFunctions $system_functions,
+        PrimeMoverSystemChecks $system_checks,
+        PrimeMoverProgressHandlers $progress_handlers
+    ) 
+    {
+        $this->system_authorization = $system_authorization;
+        $this->system_initialization = $system_initialization;
+        $this->system_functions = $system_functions;
+        $this->system_checks = $system_checks;
+        $this->chunk = 0;
+        $this->progress_handlers = $progress_handlers;
+    }
+    
+    /**
+     * Get progress handlers
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverProgressHandlers
+     */
+    public function getProgressHandlers()
+    {
+        return $this->progress_handlers;
+    }
+    
+    /**
+     * Init hooks
+     * @compatible 5.6
+     * @tested PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itAddsInitHooks()
+     */
+    public function initHooks() 
+    {
+        add_filter( 'multisite_migration_ajax_rendered_js_object', [$this, 'setRetryLimit'], 10, 1 );
+        add_filter( 'multisite_migration_ajax_rendered_js_object', [$this, 'setUploadErrorAnalysis'], 15, 1 );
+        
+        add_filter( 'multisite_migration_ajax_rendered_js_object', [$this, 'setRestoreAsDone'], 20, 1 );
+        add_filter( 'multisite_migration_ajax_rendered_js_object', [$this, 'setRestoreImageAsDone'], 25, 1 );
+        
+        add_filter( 'multisite_migration_ajax_rendered_js_object', [$this, 'setUploadError'], 30, 1 );
+        add_filter( 'multisite_migration_ajax_rendered_js_object', [$this, 'setUploadRefreshInterval'], 40, 1 );
+    }
+ 
+    /**
+     * Setup an upload refresh interval
+     * @param array $args
+     * @return array
+     */
+    public function setUploadRefreshInterval( array $args ) 
+    {
+        $args['multisite_migration_upload_refresh_interval'] = apply_filters('multisite_migration_filter_upload_refresh_interval', 
+            PRIME_MOVER_UPLOAD_REFRESH_INTERVAL);
+        return $args;
+    }
+    
+    /**
+     * Setup an upload error
+     * @param array $args
+     * @return array
+     */
+    public function setUploadError( array $args )
+    {
+        $args['multisite_migration_upload_error_message'] = esc_js(
+            sprintf(__('Upload fails for blog ID {{BLOGID}}. Retry is attempted but still fails. %s',
+                'prime-mover'), 
+                '<strong>' . esc_html__('Server Error : {{UPLOADSERVERERROR}}', 'prime-mover') . '</strong>'));
+        return $args;
+    }
+    
+    /**
+     * Set restore image as done
+     * @compatible 5.6
+     */
+    public function setRestoreImageAsDone( array $args ) 
+    {
+        $args['multisite_migration_complete_import_png'] = '<img src="' . esc_url_raw(plugins_url('res/img/done.png', dirname(__FILE__))) . '" />';
+        return $args;
+    }
+    
+    /**
+     * Set restore as done
+     * @compatible 5.6
+     * @tested PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itSetsRestoreAsDone()
+     */
+    public function setRestoreAsDone( array $args ) 
+    {
+        $args['multisite_migration_restore_done'] = esc_js(__('Import done.', 'prime-mover'));
+        return $args;
+    }
+    
+    /**
+     * Set upload error analysis
+     * @compatible 5.6
+     * @tested PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itSetsUploadErrorAnalysis()
+     */
+    public function setUploadErrorAnalysis( array $args ) 
+    {
+        $args['multisite_migration_upload_error_analysis'] = apply_filters('multisite_migration_enable_js_error_analysis', PRIME_MOVER_JS_ERROR_ANALYSIS);
+        return $args;
+    }
+    
+    /**
+     * Set Retry limit
+     * @compatible 5.6
+     */
+    public function setRetryLimit( array $args ) 
+    {        
+        $retry_limit = (int) PRIME_MOVER_UPLOADRETRY_LIMIT;
+        $args['multisite_migration_retry_limit'] = apply_filters('multisite_migration_filter_retry_limit', $retry_limit);
+        return $args;
+    }
+    
+    /**
+     *
+     * Get system authorization
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization
+     * @compatible 5.6
+     */
+    public function getSystemAuthorization()
+    {
+        return $this->system_authorization;
+    }
+    
+    /**
+     *
+     * Get system initialization
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization
+     * @compatible 5.6
+     */
+    public function getSystemInitialization()
+    {
+        return $this->system_initialization;
+    }
+    
+    /**
+     *
+     * Get system functions
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions
+     * @compatible 5.6
+     */
+    public function getSystemFunctions()
+    {
+        return $this->system_functions;
+    }
+    
+    /**
+     *
+     * Get system checks
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemChecks
+     * @compatible 5.6
+     */
+    public function getSystemChecks()
+    {
+        return $this->system_checks;
+    }
+    
+    /**
+     *
+     * Get uploaded chunk
+     * @return number
+     * @compatible 5.6
+     */
+    public function getChunk()
+    {
+        return $this->chunk;
+    }
+    
+    /**
+     *
+     * Set uploaded chunk
+     * @param int $chunk
+     * @compatible 5.6
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itProcessUploadsWhenAllSet()
+     */
+    public function setChunk($chunk = 0)
+    {
+        $this->chunk = $chunk;
+    }
+    
+    /**
+     *
+     * Hooks to `wp_unique_filename` WP filter to append chunk name.
+     * @param string $filename
+     * @return string
+     * @compatible 5.6
+     */
+    public function identifyChunk($filename = '')
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return $filename;
+        }
+        
+        if ( ! $filename) {
+            return $filename;
+        }
+        
+        if ( ! $this->getSystemInitialization()->isUploadingChunk()) {
+            return $filename;
+        }
+        $current_chunk = $this->getChunk();
+        if (! $current_chunk) {
+            return $filename;
+        }
+        
+        return $this->getChunkFilename($current_chunk, $filename);
+    }
+    
+    /**
+     *
+     * Get chunk filename
+     * @param int $current_chunk
+     * @param string $filename
+     * @return string
+     * @compatible 5.6
+     */
+    public function getChunkFilename($current_chunk = 0, $filename = '')
+    {
+        return $filename . '-'. $current_chunk . '.part';
+    }
+    
+    /**
+     *
+     * Verify chunk upload
+     * @param array $upload_params
+     * @param string $method
+     * @return array
+     * @compatible 5.6
+     */
+    public function verifyChunkUpload(array $upload_params, $method = '')
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            $upload_params['error'] = esc_js(__('Unauthorized upload.', 'prime-mover'));
+            return $upload_params;
+        }
+        
+        $upload_params['error'] = esc_js(__('Chunk upload error.', 'prime-mover'));
+        if ('upload' !== $method) {
+            return $upload_params;
+        }
+        
+        if (empty($upload_params['file'])) {
+            return $upload_params;
+        }
+        
+        if ( ! $this->getSystemInitialization()->isUploadingChunk()) {
+            return $upload_params;
+        }
+        
+        $ext = pathinfo($upload_params['file'], PATHINFO_EXTENSION);
+        if (! $ext) {
+            return $upload_params;
+        }
+        if ('part' === $ext) {
+            unset($upload_params['error']);
+        }
+        
+        return $upload_params;
+    }
+    
+    /**
+     * 
+     * @param string $tmp_name
+     * @return boolean
+     */
+    protected function isUploadedFile($tmp_name = '')
+    {
+        return is_uploaded_file($tmp_name);
+    }
+    
+    /**
+     * Validate chunk upload call
+     * @compatible 5.6
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itProcessUploadsWhenAllSet() 
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itDoesNotProcessUploadsWhenNonceFailed()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itDoesNotProcessUploadsIfNotReallyUploaded()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itDoesNotProcessUploadsIfNotCorrectMimeType()
+     * @param array $uploads_ajax_input
+     * @return boolean|array
+     */
+    public function validateChunkUploadCall(array $uploads_ajax_input, $blog_id = 0)
+    {
+        if ( ! $blog_id ) {
+            return false;
+        }
+        $files = $_FILES;
+        if (! $this->getSystemAuthorization()->isUserAuthorized() || ! isset($uploads_ajax_input['chunk'])) {
+            do_action('multisite_migration_log_processed_events', "Unauthorized chunk processing.", $blog_id, 'import', 'validateChunkUploadCall', $this); 
+            return false;
+        }        
+        if (empty($uploads_ajax_input)) { 
+            do_action('multisite_migration_log_processed_events', "Empty uploads ajax input.", $blog_id, 'import', 'validateChunkUploadCall', $this); 
+            return false;
+        }
+        $validated_chunk = $uploads_ajax_input['chunk'];  
+        if ( ! isset($uploads_ajax_input['multisite_migration_uploads_nonce']) ) {
+            do_action('multisite_migration_log_processed_events', "Nonce not set", $blog_id, 'import', 'validateChunkUploadCall', $this); 
+            return false;
+        }          
+        if (! wp_verify_nonce($uploads_ajax_input['multisite_migration_uploads_nonce'], 'multisite_migration_uploads_nonce')) {
+            do_action('multisite_migration_log_processed_events', "Nonce validation failed", $blog_id, 'import', 'validateChunkUploadCall', $this);
+            return false;
+        }               
+        if (false === $this->getSystemChecks()->multisiteMigrationEssentialRequisites()) {
+            do_action('multisite_migration_log_processed_events', "Essential requisites not set", $blog_id, 'import', 'validateChunkUploadCall', $this);
+            return false;
+        }                      
+        if ( empty($files['file']['tmp_name'] ) || empty($files['file']['name'] ) ) {
+            do_action('multisite_migration_log_processed_events', "Files tmp_name not set", $blog_id, 'import', 'validateChunkUploadCall', $this);
+            return false;
+        }            
+        if ( ! $this->isUploadedFile($files['file']['tmp_name']) ) { 
+            do_action('multisite_migration_log_processed_events', "This file is really not uploaded.", $blog_id, 'import', 'validateChunkUploadCall', $this);
+            return false;
+        }       
+        if (! isset($uploads_ajax_input['start']) || empty($uploads_ajax_input['end']) ||
+            empty($uploads_ajax_input['chunk']) || empty($uploads_ajax_input['chunks'])) {
+            do_action('multisite_migration_log_processed_events', "Incomplete chunk parameter error found on chunk $validated_chunk", $blog_id, 'import', 'validateChunkUploadCall', $this);  
+            return false;
+        }            
+        if ( ! $this->getSystemFunctions()->hasZipExtension($files['file']['name'])) {
+            do_action('multisite_migration_log_processed_events', "This file does not have zip file extension: $validated_chunk", $blog_id, 'import', 'validateChunkUploadCall', $this); 
+            return false;
+        }
+        do_action('multisite_migration_log_processed_events', "Successfully validated uploaded chunk $validated_chunk", $blog_id, 'import', 'validateChunkUploadCall', $this);
+        return $files;  
+    }
+    
+    public function maybePackageIsUnderAssemblyNow($blog_id = 0)
+    {
+        $process_id = $this->getProgressHandlers()->generateTrackerId($blog_id, 'import');
+        $assembly_option = '_assembly_' . $process_id;
+        wp_cache_delete('alloptions', 'options');
+        
+        return get_option($assembly_option);
+    }
+    
+    /**
+     * Move uploaded chunk to uploads directory
+     * @param array $uploadedfile
+     * @param array $upload_overrides
+     * @param string $fileName
+     * @return string
+     * @compatible 5.6
+     * @tested PrimeMoverFramework\classes\PrimeMoverSystemProcessors::multisiteMigrationTempfileDeleteProcessor()
+     */
+    public function moveUploadedChunkToUploads(array $uploadedfile, array $upload_overrides, $fileName = '')
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            $ret = [];
+            $ret['error'] = esc_js(__('Unauthorized upload.', 'prime-mover'));
+            return $ret;
+        }
+        $this->getSystemInitialization()->setUploaderIdentity(true);
+        add_filter('upload_dir', [ $this, 'setSpecificUploadPathForChunk' ], PHP_INT_MAX, 1);
+        
+        $uploads = wp_upload_dir();
+        $target_file_path = $uploads['path'] . DIRECTORY_SEPARATOR . $fileName;
+        global $wp_filesystem;
+        
+        $import_blog_id = $this->getSystemInitialization()->getImportBlogID();
+        do_action('multisite_migration_log_processed_events', "Moving chunk to uploads:", $import_blog_id, 'import', 'maybeReassembleImportPackageChunks', $this);
+        do_action('multisite_migration_log_processed_events', $uploadedfile, $import_blog_id, 'import', 'maybeReassembleImportPackageChunks', $this);
+        
+        $ongoing_assembly = $this->maybePackageIsUnderAssemblyNow($import_blog_id);
+        
+        if ($wp_filesystem->exists($target_file_path) && ! $ongoing_assembly) {
+            //we don't need the main file generated at this point. If it exists delete it.
+            do_action('multisite_migration_log_processed_events', "Main target path EXIST, deleting $target_file_path:", $import_blog_id, 'import', 'maybeReassembleImportPackageChunks', $this);
+            $this->getSystemFunctions()->multisiteMigrationDoDelete($target_file_path);
+        }
+        
+        add_filter('wp_unique_filename', [ $this, 'identifyChunk' ], PHP_INT_MAX, 1);
+        add_filter('wp_handle_upload', [ $this, 'verifyChunkUpload' ], PHP_INT_MAX, 2);
+        
+        $ret = wp_handle_upload($uploadedfile, $upload_overrides);
+        
+        remove_filter('wp_unique_filename', [ $this, 'identifyChunk' ], PHP_INT_MAX, 1);
+        remove_filter('wp_handle_upload', [ $this, 'verifyChunkUpload' ], PHP_INT_MAX, 2);
+        remove_filter('upload_dir', [ $this, 'setSpecificUploadPathForChunk' ], PHP_INT_MAX, 1);
+        
+        $this->getSystemInitialization()->setUploaderIdentity(false);        
+        
+        return $ret;
+    }
+    
+    /**
+     * Set specific upload path for chunk
+     * @param array $uploads
+     * @return array
+     */
+    public function setSpecificUploadPathForChunk($uploads = [])
+    {
+        if ( ! $this->getSystemInitialization()->isUploadingChunk() || empty($uploads['path']) || empty($uploads['basedir']) ) {
+            return $uploads;
+        }
+        
+        $basedir = $uploads['basedir'];
+        $upload_path_slug = $this->getSystemInitialization()->getUploadTmpPathSlug();
+        
+        $new_uploads_path = $basedir . DIRECTORY_SEPARATOR . $upload_path_slug;
+        $uploads['path'] = $new_uploads_path;
+        
+        return $uploads;
+    }
+    /**
+     *
+     * Retrieved uploads ajax input
+     * @return mixed
+     * @compatible 5.6
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itProcessUploadsWhenAllSet()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itDoesNotProcessUploadsWhenNonceFailed() 
+     */
+    public function getUploadsAjaxInput()
+    {
+        $args		= [
+            'multisite_migration_uploads_nonce' => FILTER_SANITIZE_STRING,
+            'multisite_blogid_to_import' => FILTER_SANITIZE_NUMBER_INT,
+            'start' => FILTER_SANITIZE_NUMBER_INT,
+            'end' => FILTER_SANITIZE_NUMBER_INT,
+            'chunk' => FILTER_SANITIZE_NUMBER_INT,
+            'chunks' => FILTER_SANITIZE_NUMBER_INT,
+            'missing_chunk_to_fix' => FILTER_SANITIZE_NUMBER_INT
+        ];
+
+        return $this->getSystemInitialization()->getUserInput('post', $args, 'chunk_upload_ajax', 'import');
+    }
+    
+    /**
+     * Checks if we are fixing missing chunk
+     * @param array $uploads_ajax_input
+     * @return boolean
+     * @compatible 5.6
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itProcessUploadsWhenAllSet()
+     */
+    public function isFixingMissingChunk(array $uploads_ajax_input)
+    {
+        $ret = false;
+        
+        if (empty($uploads_ajax_input) || ! isset($uploads_ajax_input['missing_chunk_to_fix'])) {
+            return $ret;
+        }
+        
+        $missing_chunk_to_fix = (int) $uploads_ajax_input['missing_chunk_to_fix'];
+        if ($missing_chunk_to_fix) {
+            $ret = true;
+        }
+        
+        return $ret;
+    }
+    /**
+     *
+     * Maybe reassemble import package chunks after uploading
+     * @param int $chunks
+     * @param int $chunk
+     * @param string $filePath
+     * @compatible 5.6
+     */
+    public function maybeReassembleImportPackageChunks($chunks = 0, $chunk = 0, $filePath = '', $isFixingMissingChunk = false)
+    {
+        $done = false;
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        $import_blog_id = $this->getSystemInitialization()->getImportBlogID();
+        if ($chunk === $chunks || $isFixingMissingChunk) {
+            
+            /**
+             * First we need to validate if ALL chunks indeed are "physically" present in the uploads directory
+             * We need to do this check before we re-assemble the zip, otherwise it will result to corrupted zip packages.
+             */
+            
+            sleep(1);
+            if ( ! $this->maybePackageIsUnderAssemblyNow($import_blog_id) ) {
+                for ($i = 1; $i <= $chunks; $i++) {
+                    $chunk_to_check = $filePath . '-' . $i . '.part';
+                    if (! file_exists($chunk_to_check) && ! file_exists($filePath)) {
+                        
+                        /**
+                         * A "chunk" is not detected to exist, let's attempt to re-upload this missing chunk
+                         */
+                        $i = (int) $i;
+                        return $i;
+                    }
+                }
+            }
+            if (file_exists($filePath)) {
+                
+                /**
+                 * A re-assembled zip package already exist, we don't need to re-process anymore.
+                 */
+                return true;
+            }            
+            
+            do_action('multisite_migration_log_processed_events', "Chunks all detected, READY TO ASSEMBLE", $import_blog_id, 'import', 'maybeReassembleImportPackageChunks', $this);
+            $process_id = $this->getProgressHandlers()->generateTrackerId($import_blog_id, 'import');
+            $this->markPackageAsUnderAssembly($process_id);
+            
+            $out = @fopen($filePath, 'wb');
+            for ($i = 0; $i <= $chunks; $i++) {
+                $in = @fopen($filePath . '-' . $i . '.part', 'rb');
+                if ($in) {
+                    stream_copy_to_stream($in, $out);
+                    @fclose($in);
+                    
+                    do_action('multisite_migration_log_processed_events', "Asssembled chunk $i back to the main zip", $import_blog_id, 'import', 'maybeReassembleImportPackageChunks', $this);
+                    unlink($filePath . '-' . $i . '.part');
+                }
+            }
+            
+            $done = true;
+            $this->getProgressHandlers()->primeMoverDeleteAssemblyOption($process_id);
+            @fclose($out);
+        }
+        
+        return $done;
+    }
+    
+    /**
+     * Mark package as under assembly
+     * @param number $import_blog_id
+     */
+    /**
+     * 
+     * @param string $process_id
+     */
+    protected function markPackageAsUnderAssembly($process_id = '')
+    {        
+        $assembly_option = '_assembly_' . $process_id;
+        update_option($assembly_option, 'yes');
+    }
+    
+    /**
+     * Checks if zip type by MIME check
+     * Uses finfo_open instead of relying on $_FILES['type']
+     * @param string $filePath
+     * @return boolean
+     */
+    public function isZipByMime($filePath = '')
+    {
+        clearstatcache();
+        if ( ! $filePath || ! is_readable($filePath)) {
+            do_action('multisite_migration_log_processed_events', "File is not readable", 0, '', 'isZipByMime', $this);
+            return false;
+        }
+        $fh = @fopen($filePath, "r");            
+        if ( ! $fh) {
+            do_action('multisite_migration_log_processed_events', "Cannot open file for checking", 0, '', 'isZipByMime', $this);
+            return false;
+        }         
+        $blob = fgets($fh, 5);            
+        fclose($fh);        
+        if (false !== strpos($blob, 'PK')) {
+            return true;
+        }        
+        do_action('multisite_migration_log_processed_events', "File is not zip.", 0, '', 'isZipByMime', $this);
+        return false;
+    }
+    
+    /**
+     * Do low-level checks if the file is really zip.
+     * Check if the uploaded file is really zip (no WP filters here to be sure)
+     * @param string $filePath
+     * @return boolean
+     * @compatible 5.6
+     */
+    public function isReallyZip($filePath = '')
+    {
+        $really_zip = false;        
+        if ($this->isZipByMime($filePath)) {
+            $zip = new \ZipArchive();
+            $res = $zip->open($filePath, \ZipArchive::CHECKCONS);
+            if (true === $res) {
+                $really_zip = true;
+            }
+        }
+        return $really_zip;
+    }
+}
