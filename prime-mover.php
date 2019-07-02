@@ -4,7 +4,7 @@
 Plugin Name: Prime Mover
 Plugin URI: https://codexonics.com/
 Description: The complete migration solution for moving single-site to multisite platform and vice versa. This can also be used to migrate single-site to another single-site install or multisite subsite to another multisite subsite install.
-Version: 1.0.0
+Version: 1.0.1
 Author: Codexonics
 Author URI: https://codexonics.com/
 Text Domain: prime-mover
@@ -106,7 +106,7 @@ if ( function_exists( 'pm_fs' ) ) {
     if ( !defined( 'PRIME_MOVER_UPLOAD_REFRESH_INTERVAL' ) ) {
         define( 'PRIME_MOVER_UPLOAD_REFRESH_INTERVAL', 1000 );
     }
-    define( 'PRIME_MOVER_VERSION', '1.0.0' );
+    define( 'PRIME_MOVER_VERSION', '1.0.1' );
     define( 'PRIME_MOVER_PLUGIN_CODENAME', 'Prime Mover' );
     define( 'PRIME_MOVER_MAINPLUGIN_FILE', __FILE__ );
     include dirname( __FILE__ ) . '/dependency-checks/PrimeMoverPHPVersionDependencies.php';

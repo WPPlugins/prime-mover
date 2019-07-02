@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.2.2
 Requires PHP: 5.6
-Stable tag: 1.0.0
+Stable tag: 1.0.1
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -202,6 +202,9 @@ This can be done using the contact form within the plugin admin settings.
 Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
+
+= 1.0.1 =
+* Fixed issues related to MySQLdump.
 
 = 1.0.0 =
 * Added maintenance mode control

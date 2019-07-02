@@ -350,13 +350,9 @@ class PrimeMoverExporter implements PrimeMoverExport
         }
         
         $this->getSystemInitialization()->setSlowProcess();        
-        $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Dumping database', 'prime-mover'), 'export' );        
-        
+        $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Dumping database', 'prime-mover'), 'export' );         
         $use_mysqldump_php = true;
-        if ($this->getSystemChecks()->hasSystem()) {
-            $use_mysqldump_php = false;
-        }
-        
+                
         $randomize_db_prefix = $this->handleRandomdBPrefix($ret);
         $encrypt = $this->maybeEncryptDatabaseDump($ret);
         $target_path = $this->getTargetDumpPath($ret, $blogid_to_export);
@@ -379,11 +375,7 @@ class PrimeMoverExporter implements PrimeMoverExport
             do_action('multisite_migration_log_processed_events', 'Starting MySQLdump using PHP', $blogid_to_export, 'export', 'multisiteDumpDbForExport', $this);
             $this->getSystemFunctions()->temporarilyIncreaseMemoryLimits();
             $dump_result = $this->executeDumpUsingPHP($filter_export_data, $target_path, $clean_tables);
-        } else {
-            do_action('multisite_migration_log_processed_events', 'Starting MySQLdump using native command.', $blogid_to_export, 'export', 'multisiteDumpDbForExport', $this);
-            $command = $this->generateMySQLDumpShellCommand($ret, $blogid_to_export, $clean_tables);
-            $dump_result = $this->executeDumpUsingShellFunctions($command, $filter_export_data, $target_path);
-        }
+        } 
         do_action('multisite_migration_after_db_dump_export', $blogid_to_export, $ret);
         if ( ! empty($dump_result['error']) ) {
             $ret['error'] = $dump_result['error'];
