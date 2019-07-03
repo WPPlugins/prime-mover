@@ -1847,4 +1847,37 @@ class PrimeMoverSystemFunctions
         }
         return ( $panel_identifier === $current_screen->id );
     } 
+    
+    /**
+     * Parse DB_HOST for PDO
+     * @return boolean|string[]|
+     */
+    public function parsedBHostForPDO()
+    {
+        global $wpdb;
+        $ret = [];
+        if ( ! is_object($wpdb) ) {
+            return false;
+        }
+        if ( ! method_exists($wpdb, 'parse_db_host') ) {
+            return false;
+        }
+        $host_array = $wpdb->parse_db_host(DB_HOST);
+        if ( ! $host_array ) {
+            return false;
+        }
+        if (empty($host_array[0])) {
+            return false;
+        }
+        $ret['host'] = $host_array[0];
+        $ret['port'] = '';
+        if ( ! empty( $host_array[1] ) ) {            
+            $ret['port'] = intval($host_array[1]);
+        }
+        $ret['socket'] = '';
+        if ( ! empty( $host_array[2] ) ) {
+            $ret['socket'] = $host_array[2];
+        }
+        return $ret;
+    }
 }

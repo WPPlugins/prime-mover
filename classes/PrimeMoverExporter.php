@@ -538,7 +538,36 @@ class PrimeMoverExporter implements PrimeMoverExport
         }
         try {
             $dumpSettings = $this->getMySQLDumpPHPParameters($clean_tables);
-            $mysql_server = 'mysql:host=' . DB_HOST . ';dbname=' . DB_NAME;
+            if ( ! defined('DB_HOST') ) {
+                $dump_ret['error'] = esc_html__('ERROR: DB_HOST constant is undefined in wp-config.php.', 'prime-mover');
+                return $dump_ret;
+            }
+            $db_host = $this->getSystemFunctions()->parsedBHostForPDO();
+            if ( ! $db_host ) {
+                $dump_ret['error'] = esc_html__('Unable to parse DB_HOST for PDO connection.', 'prime-mover');
+                return $dump_ret;
+            }
+            if (empty($db_host['host'])) {
+                $dump_ret['error'] = esc_html__('Error, no known DB host to connect.', 'prime-mover');
+                return $dump_ret;
+            }
+            $hostname = $db_host['host'];
+            $port = '';
+            if ( ! empty($db_host['port'] ) &&  $db_host['port'] > 0) {
+                $port = $db_host['port'];
+            }
+            $socket = '';
+            if ( ! empty($db_host['socket'] )) {
+                $socket = $db_host['socket'];
+            }
+            $mysql_server = 'mysql:host=' . $hostname . ';dbname=' . DB_NAME;
+            if ($port) {
+                $mysql_server = 'mysql:host=' . $hostname . ';port=' . $port . ';dbname=' . DB_NAME;
+            }
+            if ($socket) {
+                $mysql_server = 'mysql:unix_socket=' . $socket . ';dbname=' . DB_NAME;
+            }
+            do_action('multisite_migration_log_processed_events', $mysql_server, 0, 'export', 'executeDumpUsingPHP', $this);
             $dump = new IMysqldump\Mysqldump($mysql_server, DB_USER, DB_PASSWORD, $dumpSettings);
             
             if ($filter_export_data) {
