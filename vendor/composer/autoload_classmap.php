@@ -30,6 +30,7 @@ return array(
     'Codexonics\\PrimeMoverFramework\\classes\\PrimeMoverSystemInitialization' => $baseDir . '/classes/PrimeMoverSystemInitialization.php',
     'Codexonics\\PrimeMoverFramework\\classes\\PrimeMoverSystemProcessors' => $baseDir . '/classes/PrimeMoverSystemProcessors.php',
     'Codexonics\\PrimeMoverFramework\\classes\\PrimeMoverValidationHandlers' => $baseDir . '/classes/PrimeMoverValidationHandlers.php',
+    'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverCompatibility' => $baseDir . '/compatibility/PrimeMoverCompatibility.php',
     'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverBackupManagement' => $baseDir . '/engines/prime-mover-panel/helpers/PrimeMoverBackupManagement.php',
     'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverCustomExportDirectory' => $baseDir . '/engines/prime-mover-panel/helpers/PrimeMoverCustomExportDirectory.php',
     'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverDownloadAuthentication' => $baseDir . '/engines/prime-mover-panel/helpers/PrimeMoverDownloadAuthentication.php',
@@ -78,6 +79,7 @@ return array(
     'PrimeMoverFileSystemDependencies' => $baseDir . '/dependency-checks/PrimeMoverFileSystemDependencies.php',
     'PrimeMoverPHPCoreFunctionDependencies' => $baseDir . '/dependency-checks/PrimeMoverPHPCoreFunctionDependencies.php',
     'PrimeMoverPHPVersionDependencies' => $baseDir . '/dependency-checks/PrimeMoverPHPVersionDependencies.php',
+    'PrimeMoverPluginSlugDependencies' => $baseDir . '/dependency-checks/PrimeMoverPluginSlugDependencies.php',
     'PrimeMoverRequirementsCheck' => $baseDir . '/dependency-checks/PrimeMoverRequirementsCheck.php',
     'PrimeMoverWPCoreDependencies' => $baseDir . '/dependency-checks/PrimeMoverWPCoreDepedencies.php',
 );

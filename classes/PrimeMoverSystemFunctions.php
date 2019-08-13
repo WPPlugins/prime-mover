@@ -151,6 +151,9 @@ class PrimeMoverSystemFunctions
      * Check if has zip extension
      * @param string $filename
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsTrueIfFileHasZipExtension()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsFalseIfFileHasNoZipExtension() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsFalseIfNoFileIsProvided()
      */
     public function hasZipExtension($filename = '')
     {
@@ -201,7 +204,7 @@ class PrimeMoverSystemFunctions
     /**
      * System hooks
      * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itLoadsSystemhooks()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itLoadsSystemhooks() 
      */
     public function systemHooks()
     {
@@ -377,24 +380,28 @@ class PrimeMoverSystemFunctions
         $target_key = 'domain_replace';
         $target_site = $replaceables['domain_replace']['replace'];
         
-        if (isset($replaceables[ $target_key ])) {
-            //Define source site scheme
-            $source_scheme = $ret['imported_package_footprint']['scheme'] . $target_site;
-            
-            //Define target site scheme
+        if (isset($replaceables[ $target_key ])) {           
             if (is_ssl()) {
-                //SSL is used in this target site
+                
+                /**
+                 * SSL is used in this target site
+                 * We need to replace all instances of http:// with https:// for consistency
+                 */
+                
+                $source_scheme = PRIME_MOVER_NON_SECURE_PROTOCOL . $target_site;
                 $target_site_scheme = PRIME_MOVER_SECURE_PROTOCOL . $target_site;
+                
             } else {
-                //SSL is not used in this target site
+                
+                /**
+                 * SSL is not used in this target site
+                 * We need to replace all instances of https:// with http:// for consistency
+                 */
+                
+                $source_scheme = PRIME_MOVER_SECURE_PROTOCOL . $target_site;
                 $target_site_scheme = PRIME_MOVER_NON_SECURE_PROTOCOL . $target_site;
             }
-            
-            //If source and target is the same, there is nothing to search and replace, skip..
-            if ($target_site_scheme === $source_scheme) {
-                return $replaceables;
-            }
-            
+
             $offset = array_search($target_key, array_keys($replaceables)) + 1;
             $replaceables = array_slice($replaceables, 0, $offset, true) +
             array( 'scheme_replace' => array(
@@ -521,7 +528,10 @@ class PrimeMoverSystemFunctions
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        global $wp_filesystem;        
+        global $wp_filesystem;    
+        if ( ! $this->isWpFileSystemUsable($wp_filesystem)) {
+            return;
+        }
         if (empty($path_supplied)) {
             //Default to export folder
             $path_supplied	= $this->getSystemInitialization()->getMultisiteExportFolderPath();
@@ -1032,6 +1042,20 @@ class PrimeMoverSystemFunctions
         }
         return $complied;
     }
+    
+    /**
+     * Returns TRUE if wp_filesystem is usable, false otherwise
+     * @param $wp_filesystem
+     * @return boolean
+     */
+    public function isWpFileSystemUsable($wp_filesystem = null)
+    {
+        if ( ! is_object($wp_filesystem)) {
+            return false;
+        }
+        return true;
+    }
+    
     /**
      * Enable maintenance mode during import
      * @compatible 5.6
@@ -1048,6 +1072,9 @@ class PrimeMoverSystemFunctions
             return;
         }
         global $wp_filesystem;
+        if ( ! $this->isWpFileSystemUsable($wp_filesystem)) {
+            return;
+        }
         $file = $wp_filesystem->abspath() . '.maintenance';
         $maintenance_string = '<?php $upgrading = ' . time() . '; ?>';
         $wp_filesystem->delete($file);
@@ -1067,6 +1094,9 @@ class PrimeMoverSystemFunctions
             return;
         }
         global $wp_filesystem;
+        if ( ! $this->isWpFileSystemUsable($wp_filesystem)) {
+            return;
+        }
         $file = $wp_filesystem->abspath() . '.maintenance';
         if ($wp_filesystem->exists($file)) {
             $wp_filesystem->delete($file);
@@ -1083,6 +1113,9 @@ class PrimeMoverSystemFunctions
     {
         $ret = false;
         global $wp_filesystem;
+        if ( ! $this->isWpFileSystemUsable($wp_filesystem)) {
+            return $ret;
+        }
         $file = $wp_filesystem->abspath() . '.maintenance';
         if ($wp_filesystem->exists($file)) {
             $ret = true;
@@ -1095,8 +1128,8 @@ class PrimeMoverSystemFunctions
      * @compatible 5.6
      * @param number $blog_id
      * @return string
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itGetsExportPathofSubsite()
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itDoesNotGetExportPathIfNotAuthorized() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsExportPathofSubsite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotGetExportPathIfNotAuthorized() 
      */
     public function getExportPathOfThisSubsite($blog_id = 0)
     {
@@ -1222,10 +1255,10 @@ class PrimeMoverSystemFunctions
      * The return value is in bytes
      * @return number
      * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itGetRetrievesPostMaxSizeInPhpiniCorrectlyIfMbNotated()
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itRetrievesPostMaxSizeInPhpiniCorrectlyIfGbNotated()
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itRetrievesPostMaxSizeInPhpiniCorrectlyIfKbNotated()
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itRetrievesPostMaxSizeInPhpiniCorrectlyIfBytesNotated()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetRetrievesPostMaxSizeInPhpiniCorrectlyIfMbNotated()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itRetrievesPostMaxSizeInPhpiniCorrectlyIfGbNotated()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itRetrievesPostMaxSizeInPhpiniCorrectlyIfKbNotated()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itRetrievesPostMaxSizeInPhpiniCorrectlyIfBytesNotated()
      */
     public function getPostMaxSizeInPhpini()
     {
@@ -1267,11 +1300,11 @@ class PrimeMoverSystemFunctions
      * The return value is in Megabytes already.
      * @return number
      * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itRetrievesUploadMaxsizeInPhpiniCorrectlyIfMbNotated()
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itRetrievesUploadMaxsizeInPhpiniCorrectlyIfGbNotated()
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itRetrievesUploadMaxsizeInPhpiniCorrectlyIfKbNotated() 
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itRetrievesUploadMaxsizeInPhpiniCorrectlyIfKbNotated()
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemFunctions::itRetrievesUploadMaxsizeInPhpiniCorrectlyIfBytesNotated()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itRetrievesUploadMaxsizeInPhpiniCorrectlyIfMbNotated()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itRetrievesUploadMaxsizeInPhpiniCorrectlyIfGbNotated()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itRetrievesUploadMaxsizeInPhpiniCorrectlyIfKbNotated() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itRetrievesUploadMaxsizeInPhpiniCorrectlyIfKbNotated()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itRetrievesUploadMaxsizeInPhpiniCorrectlyIfBytesNotated()
      */
     public function getUploadmaxFilesizeInPhpini()
     {
@@ -1322,6 +1355,9 @@ class PrimeMoverSystemFunctions
             return;
         }
         global $wp_filesystem;
+        if ( ! $this->isWpFileSystemUsable($wp_filesystem)) {
+            return;
+        }
         if (isset($ret['unzipped_directory']) && $wp_filesystem->exists($ret['unzipped_directory'])) {
             $wp_filesystem->rmdir($ret['unzipped_directory'], true);
         }
@@ -1465,13 +1501,16 @@ class PrimeMoverSystemFunctions
      * @return boolean
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itRunsPrimeMoverImportProcessorIfAllClear()
      */
-    public function file_exists($path = '')
+    public function fileExists($path = '')
     {
         $exist = false;
         if ( ! $path ) {
             return $exist;
         }
         global $wp_filesystem;
+        if ( ! $this->isWpFileSystemUsable($wp_filesystem)) {
+            return;
+        }
         return $wp_filesystem->exists($path);
     }
     
@@ -1566,6 +1605,8 @@ class PrimeMoverSystemFunctions
     /**
      * Single-site compatible switch to blog
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itSwitchesToBlogWhenMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotSwitchBlogWhenSingleSite()
      */
     public function switchToBlog($blog_id = 0)
     {
@@ -1621,17 +1662,48 @@ class PrimeMoverSystemFunctions
     }
     
     /**
+     * Force delete option caches
+     * @param string $option
+     * @param boolean $force_delete_cache
+     * @param boolean $multisite
+     */
+    public function maybeForceDeleteOptionCaches($option = '', $force_delete_cache = false, $multisite = false )
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        $perform = false;        
+        if ($force_delete_cache && $option) {
+            $perform = true; 
+        }
+        if ( ! $perform ) {
+            return;
+        }
+        if ($multisite) {
+            $network_id = get_current_network_id();
+            $cache_key = "$network_id:$option";
+            wp_cache_delete( $cache_key, 'site-options' );
+        } else {
+            wp_cache_delete( $option, 'options' );
+            wp_cache_delete('alloptions', 'options');
+        }
+    }
+
+    /**
      * Single-site compatible get site option 
      * @param string $option
      * @param boolean $default
      * @param boolean $use_cache
+     * @param boolean $force_delete_cache
      * @return mixed
      */
-    public function getSiteOption($option = '', $default = false, $use_cache = true)
-    {
+    public function getSiteOption($option = '', $default = false, $use_cache = true, $force_delete_cache = false)
+    {        
         if (is_multisite()) {
+            $this->maybeForceDeleteOptionCaches($option, $force_delete_cache, true);
             return get_site_option($option, $default, $use_cache);
         } else {
+            $this->maybeForceDeleteOptionCaches($option, $force_delete_cache, false);            
             return get_option($option);
         }        
     }
@@ -1641,14 +1713,16 @@ class PrimeMoverSystemFunctions
      * @param string $key
      * @param mixed $value
      */
-    public function updateSiteOption($key = '', $value) 
+    public function updateSiteOption($key = '', $value, $force_delete_cache = false) 
     {
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
         if (is_multisite()) {
+            $this->maybeForceDeleteOptionCaches($key, $force_delete_cache, true);
             update_site_option($key, $value);
         } else {
+            $this->maybeForceDeleteOptionCaches($key, $force_delete_cache, false);
             update_option($key, $value);
         }
     }
@@ -1752,6 +1826,7 @@ class PrimeMoverSystemFunctions
      * @param string $file_path
      * @param string $destination
      * @param number $blog_id
+     * @etested skipped
      */
     public function unzipFileChunked($file_path = '', $destination = '', $blog_id = 0)
     {
@@ -1821,6 +1896,7 @@ class PrimeMoverSystemFunctions
      * Check if we need to load asset on settings page
      * @param WP_Screen $current_screen
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itLoadsAssetsProperlyOnBasicAndAdvancesettings() 
      */
     public function maybeLoadAssets(WP_Screen $current_screen)
     {
@@ -1838,6 +1914,7 @@ class PrimeMoverSystemFunctions
      * Check if we need to load asset on dashboard
      * @param WP_Screen $current_screen
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itLoadsAssetsOnDashboardIfItsPanelSettingsPage() 
      */
     public function maybeLoadAssetsOnDashboard(WP_Screen $current_screen)
     {
@@ -1879,5 +1956,91 @@ class PrimeMoverSystemFunctions
             $ret['socket'] = $host_array[2];
         }
         return $ret;
+    }
+    
+    /**
+     * Get plugin full path
+     * @param string $plugin
+     * @return string
+     * @compatible 5.6
+     */
+    public function getPluginFullPath($plugin = '', $exist_check = true)
+    {
+        $fullpath = '';
+        if (! $plugin) {
+            return $fullpath;
+        }
+        global $wp_filesystem;
+        if ( ! $this->isWpFileSystemUsable($wp_filesystem)) {
+            return $fullpath;
+        }
+        if ($exist_check && ! $wp_filesystem->exists(PRIME_MOVER_PLUGIN_CORE_PATH . $plugin)) {
+            return $fullpath;
+        }
+        
+        $fullpath = dirname(PRIME_MOVER_PLUGIN_CORE_PATH . $plugin) . DIRECTORY_SEPARATOR;
+        if ( $fullpath === PRIME_MOVER_PLUGIN_CORE_PATH ) {
+            return PRIME_MOVER_PLUGIN_CORE_PATH . $plugin;
+        }
+        return $fullpath;
+    }
+    
+    /**
+     * Activate Prime Mover Plugin Only (in cases when restoring a site and we are deactivating all plugins)
+     * @param number $blog_id
+     * @return void|boolean
+     */
+    public function activatePrimeMoverPluginOnly($blog_id = 0)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        
+        $active_plugins_option = 'active_plugins';
+        $active_plugins = [];
+        $this->switchToBlog($blog_id);
+        
+        $deactivated_plugins = delete_option($active_plugins_option);     
+        
+        if (is_multisite()) {                        
+            $this->restoreCurrentBlog();
+            return $deactivated_plugins;
+        }
+        
+        $this->maybeForceDeleteOptionCaches($active_plugins_option, true, false);        
+        
+        if ( $this->getPluginFullPath(PRIME_MOVER_DEFAULT_PRO_BASENAME, true) ) {   
+            $active_plugins[] = PRIME_MOVER_DEFAULT_PRO_BASENAME;
+            
+            
+        } elseif ( $this->getPluginFullPath(PRIME_MOVER_DEFAULT_FREE_BASENAME, true) ) {
+            $active_plugins[] = PRIME_MOVER_DEFAULT_FREE_BASENAME;
+        }
+              
+        do_action('prime_mover_before_only_activated', $blog_id);
+        
+        update_option($active_plugins_option, $active_plugins);
+        $this->restoreCurrentBlog();
+        
+
+        return $deactivated_plugins;
+    }
+    
+    /**
+     * Checks if zip package is encrypted
+     * @param string $tmp_path
+     * @return boolean
+     */
+    public function isZipPackageHasEntityEncrypted($tmp_path = '', $signature_file = 'signature.enc')
+    {
+        if ( ! $tmp_path ) {
+            return false;
+        }
+        $za = new \ZipArchive();
+        $zip = $za->open($tmp_path);
+        if (true === $zip && false !== $za->locateName($signature_file, \ZIPARCHIVE::FL_NODIR)) {
+            return true;
+        }
+        return false;
     }
 }

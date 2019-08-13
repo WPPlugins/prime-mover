@@ -87,8 +87,21 @@ class PrimeMoverValidationUtilities
         
         add_filter("multisite_migration_get_validation_id_maintenance_control_parameters", [$this, 'returnValidationMaintenanceControlParameters'], 10);
         add_filter("multisite_migration_get_validation_id_verify_contact_page", [$this, 'returnValidationContactPageParameters'], 10);
+        add_filter("multisite_migration_get_validation_id_disable_session", [$this, 'returnValidationAjaxActions'], 10);
     }
 
+    /**
+     * Return validation ajax actions
+     * @return string[][]
+     */
+    public function returnValidationAjaxActions()
+    {
+        $prime_mover_ajax_actions = array_keys($this->getPrimeMover()->getSystemInitialization()->getPrimeMoverAjaxActions());
+        return [
+            'action' => $prime_mover_ajax_actions
+        ];
+    }
+    
     /**
      * Return validation contact page redirect
      * @return string[][]
@@ -107,7 +120,8 @@ class PrimeMoverValidationUtilities
     {
         return [
             'prime_mover_maintenance' => ['off', 'on'],
-            'prime_mover_blogid' => 'positive_int'
+            'prime_mover_blogid' => 'positive_int',
+            'prime_mover_disable_wpnonce' => 'nonce'            
         ];
     }
     

@@ -327,7 +327,7 @@ class PrimeMoverErrorHandlers
             $this->getSystemFunctions()->readfileChunked($errorlogfile, false);
         }
         
-        wp_die(0);
+        wp_die('', '', 200);
     }
     
     /**
@@ -402,6 +402,9 @@ class PrimeMoverErrorHandlers
             return;
         }
         global $wp_filesystem;
+        if ( ! $this->getSystemFunctions()->isWpFileSystemUsable($wp_filesystem)) {
+            return;
+        }
         $error_log = $this->getSystemInitialization()->getErrorLogFile($blog_id);
         $error_log_file = $this->getShutDownUtilities()->getPrimeMoverErrorPath($blog_id, $error_log);
         $report_instructions = '### You can report this issue to https://codexonics.com/ for tips and bug fixing ###';
@@ -464,6 +467,9 @@ class PrimeMoverErrorHandlers
             return;
         }
         global $wp_filesystem;
+        if ( ! $this->getSystemFunctions()->isWpFileSystemUsable($wp_filesystem)) {
+            return;
+        }
         $processed_path = $this->getShutDownUtilities()->multisiteMigrationGetProcessedPath();
         $blog_id = $this->getShutDownUtilities()->multisiteMigrationGetProcessedID();
         if ( is_array( $processed_path ) ) {

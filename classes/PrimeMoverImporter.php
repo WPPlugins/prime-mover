@@ -457,7 +457,7 @@ class PrimeMoverImporter implements PrimeMoverImport
                 $system_footprint_package_array	= json_decode($json_string, true);
                 
                 //Store to $ret array
-                $ret['imported_package_footprint'] = $system_footprint_package_array;
+                $ret['imported_package_footprint'] = apply_filters('prime_mover_input_footprint_package_array', $system_footprint_package_array, $ret, $blogid_to_import);
                 
                 //Generate a system footprint of the target site
                 $system_footprint_target_site	= $this->getSystemChecks()->multisiteMigrationGenerateSystemFootprint($blogid_to_import);
@@ -844,17 +844,20 @@ class PrimeMoverImporter implements PrimeMoverImport
     }
     
     /**
-     *
+     * Rename db prefix helper
      * @param array $converted_table_names
-     * @compatible 5.6
+     * @param string $prefix
+     * @param number $blog_id
      */
-    private function renameDbPrefixHelper($converted_table_names = [])
+    private function renameDbPrefixHelper($converted_table_names = [], $target_prefix = '', $blog_id = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
         if (is_array($converted_table_names) && ! empty($converted_table_names)) {
             global $wpdb;
+            $options_table = $target_prefix . 'options';
+            $deactivated_plugins = false;
             foreach ($converted_table_names as $original_table_name => $new_table_name) {
                 
                 $drop_query = sprintf(
@@ -863,7 +866,7 @@ class PrimeMoverImporter implements PrimeMoverImport
                     );
                 
                 $wpdb->query($drop_query);                
-                
+                $this->getSystemInitialization()->setSlowProcess();
                 $rename_query = sprintf(
                         "RENAME TABLE `%s` TO `%s`;",
                         $original_table_name,
@@ -871,6 +874,15 @@ class PrimeMoverImporter implements PrimeMoverImport
                         );
                 
                 $wpdb->query($rename_query);
+                
+                if ($options_table === $new_table_name) {                     
+                    $deactivated_plugins = $this->getSystemFunctions()->activatePrimeMoverPluginOnly($blog_id);
+                    
+                    do_action('multisite_migration_log_processed_events', 'Successfully renamed new options table.', $blog_id, 'import', 'renameDbPrefixHelper', $this);
+                    do_action('multisite_migration_log_processed_events', "Re-deactivated plugins status is : $deactivated_plugins", $blog_id, 'import', 'renameDbPrefixHelper', $this);
+                }                    
+                
+                $this->getSystemInitialization()->setSlowProcess();
             }
         }
     }
@@ -917,8 +929,11 @@ class PrimeMoverImporter implements PrimeMoverImport
             return $ret;
         }
 
-        $converted_table_names = $this->convertOldTableNamesToNew($ret, $clean_tables);  
-        $this->renameDbPrefixHelper($converted_table_names);
+        $converted_table_names = $this->convertOldTableNamesToNew($ret, $clean_tables); 
+        
+        $this->getSystemInitialization()->setSlowProcess();
+        
+        $this->renameDbPrefixHelper($converted_table_names, $ret['target_db_prefix'], $blogid_to_import);
         $this->renameSomeOptions($ret, $blogid_to_import);
  
         do_action('multisite_migration_log_processed_events', $ret, $blogid_to_import, 'import', 'renameDbPrefix', $this);
@@ -939,8 +954,7 @@ class PrimeMoverImporter implements PrimeMoverImport
             return;
         }
         $this->getSystemInitialization()->setSlowProcess();
-        if ((isset($ret['error'])) || (isset($ret['diff']))) {
-            //Errors or diff still detected, bail out and inform user
+        if ((isset($ret['error'])) || (isset($ret['diff']))) {            
             $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Errors or diffs detected, alert user.', 'prime-mover'));
             return $ret;
         }
@@ -949,15 +963,20 @@ class PrimeMoverImporter implements PrimeMoverImport
         if (! isset($ret['imported_package_footprint']['plugins'])) {
             return $ret;
         }
-
-        //Get activated plugins in the source site
+        
         $source_site_active_plugins = $ret['imported_package_footprint']['plugins'];
         if (empty($source_site_active_plugins) || ! is_array($source_site_active_plugins)) {
             return $ret;
         }
-        //Switch to current blog
+
+        if (is_multisite()) {
+            $this->getSystemFunctions()->maybeForceDeleteOptionCaches('active_plugins', true, true);
+        }       
+        
         $this->getSystemFunctions()->switchToBlog($blogid_to_import);
-        wp_cache_delete('alloptions', 'options');
+        $this->getSystemFunctions()->maybeForceDeleteOptionCaches('active_plugins', true, false);
+        
+        $active_plugins = get_option('active_plugins', []);
         global $wp_filesystem;
         foreach ($source_site_active_plugins as $plugin => $version) {
             if (empty($plugin)) {
@@ -965,13 +984,17 @@ class PrimeMoverImporter implements PrimeMoverImport
             }
             if (! $wp_filesystem->exists(PRIME_MOVER_PLUGIN_CORE_PATH . $plugin)) {
                 continue;
-            }
-            if (is_plugin_inactive($plugin)) {
-                activate_plugin($plugin, '', false, true);
+            }            
+            do_action('multisite_migration_log_processed_events', "Activating plugin : $plugin", $blogid_to_import, 'import', 'activatePluginsIfNotActivated', $this);               
+            if (is_plugin_inactive($plugin)) {   
+                $active_plugins[] = $plugin;
+                do_action('multisite_migration_log_processed_events', "$plugin IS INACTIVE", $blogid_to_import, 'import', 'activatePluginsIfNotActivated', $this);
+            } else {
+                do_action('multisite_migration_log_processed_events', "$plugin IS ALREADY ACTIVE", $blogid_to_import, 'import', 'activatePluginsIfNotActivated', $this);
             }
         }
         
-        //Restore current blog
+        update_option('active_plugins', $active_plugins);
         $this->getSystemFunctions()->restoreCurrentBlog();
         
         do_action('multisite_migration_after_db_processing', $ret, $blogid_to_import);

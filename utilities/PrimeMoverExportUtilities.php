@@ -54,6 +54,17 @@ class PrimeMoverExportUtilities
     }
     
     /**
+     * Get plugin full path helper
+     * @param string $plugin
+     * @param boolean $exist_check
+     * @return string
+     */
+    public function getPluginFullPath($plugin = '', $exist_check = true)
+    {
+        return $this->getExporter()->getSystemFunctions()->getPluginFullPath($plugin, $exist_check);
+    }
+    
+    /**
      * Gets valid Export options
      * @return string[]
      * @compatible 5.6
@@ -568,30 +579,6 @@ class PrimeMoverExportUtilities
     public function getThemeFoldername()
     {
         return basename(PRIME_MOVER_THEME_CORE_PATH);
-    }
-    
-    /**
-     * Get plugin full path
-     * @param string $plugin
-     * @return string
-     * @compatible 5.6
-     */
-    public function getPluginFullPath($plugin = '', $exist_check = true)
-    {
-        $fullpath = '';
-        if (! $plugin) {
-            return $fullpath;
-        }
-        global $wp_filesystem;
-        if ($exist_check && ! $wp_filesystem->exists(PRIME_MOVER_PLUGIN_CORE_PATH . $plugin)) {
-            return $fullpath;
-        }
-        
-        $fullpath = dirname(PRIME_MOVER_PLUGIN_CORE_PATH . $plugin) . DIRECTORY_SEPARATOR;
-        if ( $fullpath === PRIME_MOVER_PLUGIN_CORE_PATH ) {
-            return PRIME_MOVER_PLUGIN_CORE_PATH . $plugin;
-        }
-        return $fullpath;
     }
     
     /**

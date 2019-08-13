@@ -302,7 +302,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         
         //Initialize response
         $response = [];
-        
+
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             $response['status']= false ;
             $response['error'] = esc_js(__('Unauthorized request.', 'prime-mover'));
@@ -315,6 +315,14 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             $this->getSystemInitialization()->setImportBlogID($uploads_ajax_input['multisite_blogid_to_import']);
         }
         $all_clear = $this->getUploadUtilities()->validateChunkUploadCall($uploads_ajax_input, $uploads_ajax_input['multisite_blogid_to_import']);
+        $assembled = $this->getUploadUtilities()->maybePackageIsNowAssembled($uploads_ajax_input['multisite_blogid_to_import']);        
+        
+        if ($assembled) {
+            $response['assembled']= true;
+            do_action('multisite_migration_log_processed_events', "Package already assembled, no more work needed", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'multisiteMigrationUploadsProcessor', $this);
+            return wp_send_json($response);
+        }
+        
         $isFixingMissingChunk = $this->getUploadUtilities()->isFixingMissingChunk($uploads_ajax_input);
         
         if (false === $all_clear) {
@@ -382,7 +390,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             $this->getSystemFunctions()->multisiteMigrationDoDelete($filePath);
             return wp_send_json($response);
         }
-        
+        $this->getSystemInitialization()->setSlowProcess();
         $response['status']= true ;
         $response['done'] = $done;
         
@@ -390,7 +398,11 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         $response['chunks']= $chunks;
         $response['filepath'] = $filePath;
         
+        $actual_progress = $this->getUploadUtilities()->getActualUploadProgress($uploads_ajax_input['multisite_blogid_to_import'], $chunk);
+        $response['actualprogress'] = $actual_progress;
+        
         do_action('multisite_migration_log_processed_events', "Returning response $chunk of $chunks of $filePath", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'multisiteMigrationUploadsProcessor', $this); 
+        do_action('multisite_migration_log_processed_events', "Returning actual upload progress of $actual_progress out of $chunks", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'multisiteMigrationUploadsProcessor', $this); 
         wp_send_json($response);
     }
     
@@ -495,7 +507,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
                         $blogid_to_import	= (int) $import_ajax_input[ 'multisite_blogid_to_import' ];
                         $import_package_path = $import_ajax_input[ 'multisite_import_package_uploaded_file' ];
                         if (($blogid_to_import > 0) && (true === $this->getSystemChecks()->multisiteMigrationEssentialRequisites()) && 
-                            $this->getSystemFunctions()->file_exists($import_package_path)) {
+                            $this->getSystemFunctions()->fileExists($import_package_path)) {
                             
                             do_action('multisite_migration_log_processed_events', 'Original handler cleared and validated, starting the import.', $blogid_to_import, 'import', 'multisiteMigrationImportProcessor', $this);
                             $all_clear	= true;
@@ -522,6 +534,14 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
                 if (isset($import_ajax_input)) {
                     do_action('multisite_migration_log_processed_events', $import_ajax_input, 0, 'import', 'importProcessorTriggeredStatus', $this);
                 }                
+            }
+            
+            if (defined('PRIME_MOVER_TEST_UPLOAD') && true === PRIME_MOVER_TEST_UPLOAD) {
+                $response['status'] = true ;
+                $response['import_successful'] = '<img src="' . esc_url_raw(plugins_url('res/img/done.png', dirname(__FILE__))) . '" />';
+                
+                $this->saveImportResultForOutput($response, 'stoptracking');
+                return wp_die();
             }
             
             $files_array = [];

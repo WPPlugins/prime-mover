@@ -52,7 +52,7 @@ class PrimeMoverUploadUtilities
         $this->system_functions = $system_functions;
         $this->system_checks = $system_checks;
         $this->chunk = 0;
-        $this->progress_handlers = $progress_handlers;
+        $this->progress_handlers = $progress_handlers;        
     }
     
     /**
@@ -79,8 +79,21 @@ class PrimeMoverUploadUtilities
         
         add_filter( 'multisite_migration_ajax_rendered_js_object', [$this, 'setUploadError'], 30, 1 );
         add_filter( 'multisite_migration_ajax_rendered_js_object', [$this, 'setUploadRefreshInterval'], 40, 1 );
+        add_filter( 'multisite_migration_ajax_rendered_js_object', [$this, 'setMinutesText'], 50, 1 );
     }
  
+    /**
+     * 
+     * @param array $args
+     * @return array
+     */
+    public function setMinutesText( array $args )
+    {
+        $args['prime_mover_minutes_text'] = esc_html__('minutes', 'prime-mover');
+        $args['prime_mover_minute_text'] = esc_html__('minute', 'prime-mover');
+        return $args;
+    }
+    
     /**
      * Setup an upload refresh interval
      * @param array $args
@@ -365,13 +378,63 @@ class PrimeMoverUploadUtilities
         return $files;  
     }
     
+    /**
+     * Checks if package is now under assembly status
+     * @param number $blog_id
+     * @return mixed
+     */
     public function maybePackageIsUnderAssemblyNow($blog_id = 0)
     {
         $process_id = $this->getProgressHandlers()->generateTrackerId($blog_id, 'import');
         $assembly_option = '_assembly_' . $process_id;
-        wp_cache_delete('alloptions', 'options');
         
-        return get_option($assembly_option);
+        return $this->getSystemFunctions()->getSiteOption($assembly_option, false, true, true);
+    }
+  
+    /**
+     * Checks if package is now assembled
+     * @param number $blog_id
+     * @return mixed
+     */
+    public function maybePackageIsNowAssembled($blog_id = 0)
+    {
+        $process_id = $this->getProgressHandlers()->generateTrackerId($blog_id, 'import');
+        $assembled_option = '_assembled_' . $process_id;
+        
+        return $this->getSystemFunctions()->getSiteOption($assembled_option, false, true, true);
+    }
+    
+    /**
+     * Get teh actual upload progress count
+     * @param number $blog_id
+     * @param number $chunk
+     * @return number
+     */
+    public function getActualUploadProgress($blog_id = 0, $chunk = 0)
+    {
+        if ( ! $blog_id &&  ! $chunk ) {
+            return $chunk;
+        }
+        
+        $progress = [];
+        $chunk = (int)$chunk;
+        
+        $process_id = $this->getProgressHandlers()->generateTrackerId($blog_id, 'import');
+        $uploadtracker_option = '_upload_progress_' . $process_id;        
+        
+        $last_progress = $this->getSystemFunctions()->getSiteOption($uploadtracker_option, false, true, true);
+        if (is_array($last_progress)) {            
+            $progress = $last_progress;
+        }         
+        
+        if ( ! in_array($chunk, $progress, true) ) {
+            $progress[] = $chunk;
+        }        
+        
+        $progress_counted = count($progress);
+        $last_progress = $this->getSystemFunctions()->updateSiteOption($uploadtracker_option, $progress, true); 
+
+        return $progress_counted;        
     }
     
     /**
@@ -401,7 +464,7 @@ class PrimeMoverUploadUtilities
         do_action('multisite_migration_log_processed_events', "Moving chunk to uploads:", $import_blog_id, 'import', 'maybeReassembleImportPackageChunks', $this);
         do_action('multisite_migration_log_processed_events', $uploadedfile, $import_blog_id, 'import', 'maybeReassembleImportPackageChunks', $this);
         
-        $ongoing_assembly = $this->maybePackageIsUnderAssemblyNow($import_blog_id);
+        $ongoing_assembly = $this->maybePackageIsUnderAssemblyNow($import_blog_id);        
         
         if ($wp_filesystem->exists($target_file_path) && ! $ongoing_assembly) {
             //we don't need the main file generated at this point. If it exists delete it.
@@ -548,6 +611,7 @@ class PrimeMoverUploadUtilities
             }
             
             $done = true;
+            $this->markPackageAsAssembled($process_id);
             $this->getProgressHandlers()->primeMoverDeleteAssemblyOption($process_id);
             @fclose($out);
         }
@@ -557,16 +621,22 @@ class PrimeMoverUploadUtilities
     
     /**
      * Mark package as under assembly
-     * @param number $import_blog_id
-     */
-    /**
-     * 
      * @param string $process_id
      */
     protected function markPackageAsUnderAssembly($process_id = '')
     {        
         $assembly_option = '_assembly_' . $process_id;
-        update_option($assembly_option, 'yes');
+        $this->getSystemFunctions()->updateSiteOption($assembly_option, 'yes', true); 
+    }
+    
+    /**
+     * Mark package as assembled
+     * @param string $process_id
+     */
+    protected function markPackageAsAssembled($process_id = '')
+    {
+        $assembled_option = '_assembled_' . $process_id;
+        $this->getSystemFunctions()->updateSiteOption($assembled_option, 'yes', true); 
     }
     
     /**

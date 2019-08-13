@@ -159,16 +159,10 @@ class PrimeMover
         if (is_multisite()) {
             $notice_hook = 'network_admin_notices';
         }
-        /** Enqueue scripts and AJAX processor*/        
-        add_action('wp_ajax_multisite_migration_process_export', [$this,'multisiteMigrationExportProcessor']);
-        add_action('wp_ajax_multisite_migration_process_uploads', [$this,'multisiteMigrationUploadsProcessor']);
-        add_action('wp_ajax_multisite_migration_process_import', [$this,'multisiteMigrationImportProcessor']);
-        add_action('wp_ajax_multisite_migration_monitor_import_progress', [$this,'multisiteMigrationImportProgressProcessor']);
-        add_action('wp_ajax_multisite_migration_monitor_export_progress', [$this,'multisiteMigrationExportProgressProcessor']);
-        add_action('wp_ajax_multisite_tempfile_cancel', [$this,'multisiteMigrationTempfileDeleteProcessor']);
-        add_action('wp_ajax_multisite_migration_shutdown_export_process', [$this,'multisiteMigrationShutdownExportProcessor']);
-        add_action('wp_ajax_multisite_migration_shutdown_import_process', [$this,'multisiteMigrationShutdownImportProcessor']);
-        add_action('wp_ajax_prime_mover_verify_encrypted_package', [$this,'primeMoverVerifyEncryptedPackage']);
+        /** Enqueue scripts and AJAX processor*/                
+        foreach ($this->getSystemInitialization()->getPrimeMoverAjaxActions() as $action_name => $action_processor) {
+            add_action("wp_ajax_{$action_name}", [$this,$action_processor]);
+        }
         
         /**
          * GUI hooks for export, import and delete section in Network -> Sites

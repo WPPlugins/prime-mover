@@ -38,6 +38,7 @@ use Codexonics\PrimeMoverFramework\streams\PrimeMoverStreamFilters;
 use Codexonics\PrimeMoverFramework\utilities\PrimeMoverConfigUtilities;
 use Codexonics\PrimeMoverFramework\utilities\PrimeMoverComponentAuxiliary;
 use Codexonics\PrimeMoverFramework\utilities\PrimeMoverFreemiusIntegration;
+use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCompatibility;
 
 /**
  *  Instantiate new plugin object
@@ -152,6 +153,9 @@ class PrimeMoverFactory
         
         $input_validator = new PrimeMoverValidationHandlers($multisite_migration, $utilities, $validation_utilities);
         $input_validator->initHooks();
+  
+        $compatibility = new PrimeMoverCompatibility($multisite_migration, $utilities);
+        $compatibility->initHooks();
         
         do_action( 'multisite_migration_load_module_apps', $multisite_migration, $utilities);        
     }

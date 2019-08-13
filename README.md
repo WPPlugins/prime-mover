@@ -1,2 +1,2 @@
 # Prime Mover
-The complete migration solution for moving single-site to multisite platform and vice versa. This can also be used to migrate single-site to another single-site install or multisite subsite to another multisite subsite install. 
+The simplest all-around WP migration and backup plugin. This is used for single-site / multisite migration and backup purposes.

@@ -30,21 +30,39 @@ class PrimeMoverRequirementsCheck
      */
     private $filesystem_dependency;
     
+
+    /**
+     *
+     * @var PrimeMoverPluginSlugDependencies
+     */
+    private $foldernamedependency;
+    
     /**
      * 
      * @param PrimeMoverPHPVersionDependencies $phpversiondependencies
      * @param PrimeMoverWPCoreDependencies $corewpdependencies
      * @param PrimeMoverPHPCoreFunctionDependencies $phpfuncdependency
      * @param PrimeMoverFileSystemDependencies $filesystem_dependency
+     * @param PrimeMoverPluginSlugDependencies $foldernamedependency
      */
-    public function __construct( $phpversiondependencies, $corewpdependencies, $phpfuncdependency, $filesystem_dependency )
+    public function __construct( $phpversiondependencies, $corewpdependencies, $phpfuncdependency, $filesystem_dependency, $foldernamedependency )
     {
         $this->phpversiondependencies = $phpversiondependencies;
         $this->corewpdependencies = $corewpdependencies;
         $this->phpfuncdependency = $phpfuncdependency;
         $this->filesystem_dependency = $filesystem_dependency;
+        $this->foldernamedependency = $foldernamedependency;
     }
 
+    /**
+     * 
+     * @return PrimeMoverPluginSlugDependencies
+     */
+    public function getPluginFolderNameDependency()
+    {
+        return $this->foldernamedependency;
+    }
+    
     /**
      * @compatible 5.6
      * @return PrimeMoverPHPVersionDependencies
@@ -94,12 +112,17 @@ class PrimeMoverRequirementsCheck
         $wpversion_check = $this->getCoreWPDependencies()->wpPasses();        
         $phpfunction_check = $this->getPHPCoreFunctionDependencies()->functionRequisiteCheck();
         $filesystem_check = $this->getFileSystemPermissionChecks()->fileSystemPermissionsRequisiteCheck();
+        $pluginfoldername_check = $this->getPluginFolderNameDependency()->slugPasses();
         
-        if ( $phpversion_check && $wpversion_check && $phpfunction_check && $filesystem_check ) {
+        if ( $phpversion_check && $wpversion_check && $phpfunction_check && $filesystem_check && $pluginfoldername_check) {
             $passes = true;
         }
         
         if (! $passes) {
+            global $pm_fs;
+            if (is_object($pm_fs)) {
+                remove_action( 'admin_init', array($pm_fs, '_admin_init_action' ));
+            }            
             add_action('admin_init', array( $this, 'deactivate' ));
         }
         

@@ -345,6 +345,9 @@ class PrimeMoverImportUtilities
         }
         ?>
         <div style="display:none;" id="js-multisite-migration-import-warning-confirm-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Heads Up!', 'prime-mover')?>"> 
+          <p class="js-prime-mover-upload-option-selected prime-mover-upload-option-selected">
+          <?php echo esc_html__('It will take around ', 'prime-mover') . ' ' . "<span id='js-prime-mover-computed-uploadtime'></span>" . ' ' . 
+          esc_html__('to upload this package based on your upload speed.', 'prime-mover'); ?></p>
     	  <p><?php esc_html_e('Import process deletes old site and will be replaced with the imported package.', 'prime-mover') ?></p>
     	  <p><?php esc_html_e('Please verify that the following restoration information is correct:', 'prime-mover') ?></p>
     	  
@@ -803,7 +806,7 @@ class PrimeMoverImportUtilities
      */
     public function isZipPackageDbEncrypted($tmp_path = '')
     {
-        return $this->isZipPackageHasEntityEncrypted($tmp_path, 'signature.enc');
+        return $this->getImporter()->getSystemFunctions()->isZipPackageHasEntityEncrypted($tmp_path, 'signature.enc');
     }
 
     /**
@@ -813,25 +816,7 @@ class PrimeMoverImportUtilities
      */
     public function isZipPackageMediaEncrypted($tmp_path = '')
     {
-        return $this->isZipPackageHasEntityEncrypted($tmp_path, 'media.enc');
-    }
-    
-    /**
-     * Checks if zip package is encrypted
-     * @param string $tmp_path
-     * @return boolean
-     */
-    protected function isZipPackageHasEntityEncrypted($tmp_path = '', $signature_file = 'signature.enc')
-    {
-        if ( ! $tmp_path ) {
-            return false;
-        }
-        $za = new \ZipArchive();
-        $zip = $za->open($tmp_path);
-        if (true === $zip && false !== $za->locateName($signature_file, \ZIPARCHIVE::FL_NODIR)) {
-            return true;
-        }
-        return false;
+        return $this->getImporter()->getSystemFunctions()->isZipPackageHasEntityEncrypted($tmp_path, 'media.enc');
     }
     
     /**

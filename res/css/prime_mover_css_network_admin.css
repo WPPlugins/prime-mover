@@ -56,3 +56,7 @@
 progress {
 	-moz-appearance : none;
 }
+.prime-mover-upload-option-selected {
+	display: none;
+	font-weight: bold;
+}

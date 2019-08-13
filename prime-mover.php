@@ -3,8 +3,8 @@
 /*
 Plugin Name: Prime Mover
 Plugin URI: https://codexonics.com/
-Description: The complete migration solution for moving single-site to multisite platform and vice versa. This can also be used to migrate single-site to another single-site install or multisite subsite to another multisite subsite install.
-Version: 1.0.2
+Description: The simplest all-around WP migration and backup plugin. This is used for single-site / multisite migration and backup purposes.
+Version: 1.0.3
 Author: Codexonics
 Author URI: https://codexonics.com/
 Text Domain: prime-mover
@@ -106,7 +106,13 @@ if ( function_exists( 'pm_fs' ) ) {
     if ( !defined( 'PRIME_MOVER_UPLOAD_REFRESH_INTERVAL' ) ) {
         define( 'PRIME_MOVER_UPLOAD_REFRESH_INTERVAL', 1000 );
     }
-    define( 'PRIME_MOVER_VERSION', '1.0.2' );
+    if ( !defined( 'PRIME_MOVER_DEFAULT_FREE_BASENAME' ) ) {
+        define( 'PRIME_MOVER_DEFAULT_FREE_BASENAME', 'prime-mover/prime-mover.php' );
+    }
+    if ( !defined( 'PRIME_MOVER_DEFAULT_PRO_BASENAME' ) ) {
+        define( 'PRIME_MOVER_DEFAULT_PRO_BASENAME', 'prime-mover-pro/prime-mover.php' );
+    }
+    define( 'PRIME_MOVER_VERSION', '1.0.3' );
     define( 'PRIME_MOVER_PLUGIN_CODENAME', 'Prime Mover' );
     define( 'PRIME_MOVER_MAINPLUGIN_FILE', __FILE__ );
     include dirname( __FILE__ ) . '/dependency-checks/PrimeMoverPHPVersionDependencies.php';
@@ -114,9 +120,11 @@ if ( function_exists( 'pm_fs' ) ) {
     include dirname( __FILE__ ) . '/dependency-checks/PrimeMoverRequirementsCheck.php';
     include dirname( __FILE__ ) . '/dependency-checks/PrimeMoverPHPCoreFunctionDependencies.php';
     include dirname( __FILE__ ) . '/dependency-checks/PrimeMoverFileSystemDependencies.php';
+    include dirname( __FILE__ ) . '/dependency-checks/PrimeMoverPluginSlugDependencies.php';
     $phpverdependency = new PrimeMoverPHPVersionDependencies( '5.6' );
     $wpcoredependency = new PrimeMoverWPCoreDependencies( '4.9.8' );
     $phpfuncdependency = new PrimeMoverPHPCoreFunctionDependencies();
+    $foldernamedependency = new PrimeMoverPluginSlugDependencies( array( PRIME_MOVER_DEFAULT_FREE_BASENAME, PRIME_MOVER_DEFAULT_PRO_BASENAME ) );
     $required_paths = array(
         ABSPATH,
         PRIME_MOVER_PLUGIN_CORE_PATH,
@@ -136,7 +144,8 @@ if ( function_exists( 'pm_fs' ) ) {
         $phpverdependency,
         $wpcoredependency,
         $phpfuncdependency,
-        $filesystem_dependency
+        $filesystem_dependency,
+        $foldernamedependency
     );
     if ( !$multisitemigrationcheck->passes() ) {
         return;

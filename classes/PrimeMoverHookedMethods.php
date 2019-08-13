@@ -392,7 +392,7 @@ class PrimeMoverHookedMethods
                         'multisite_migration_downloading_progress_text' => esc_js(__('Downloading package', 'prime-mover')),
                         'multisite_migration_dropbox_upload_progress_text' => esc_js(__('Uploading to Dropbox', 'prime-mover')),
                         'multisite_migration_unknown_js_error' => esc_js(__('Unknown error occurred, please try again.', 'prime-mover')),
-                        'multisite_migration_spinner_zipanalysis_text' => esc_js(__('Analyzing zip..', 'prime-mover')),
+                        'multisite_migration_spinner_zipanalysis_text' => esc_js(__('Analyzing resources..', 'prime-mover')),                        
                         'prime_mover_zipjs_workers' => esc_url_raw(plugins_url('res/js/zip-library/', dirname(__FILE__))),
                         'prime_mover_media_decryption_error' => $this->getSystemInitialization()->returnCommonMediaDecryptionError(),
                         'prime_mover_phpuploads_misconfigured' => $this->getSystemFunctions()->maybeUploadParametersMisconfigured(),
@@ -491,6 +491,9 @@ class PrimeMoverHookedMethods
                             <li><?php esc_html_e( 'Migrate single-site to a multisite subsite installation and vice versa', 'prime-mover' );?>.</li>
                             <li><?php esc_html_e( 'Backup single site so it can be restored anytime', 'prime-mover' );?>.</li>
                         </ul>
+                        <p><em><?php echo esc_html__( 'Please do not refresh or navigate away from this page while export is ongoing.', 
+                             'prime-mover' ); 
+                         ?></em></p>  
                      </div>                                      
                      <?php                        
                          do_action('multisite_migration_exporter_block');

@@ -107,6 +107,8 @@ class PrimeMoverProgressHandlers
         add_action('multisite_migration_shutdown', [$this,'multisiteMigrationDeleteUploadDropBoxSize'], 10, 2);
         add_action('multisite_migration_shutdown', [$this,'multisiteMigrationDeleteMaintenanceOption'], 10, 2);
         add_action('multisite_migration_shutdown', [$this,'primeMoverDeleteAssemblyOption'], 10, 2);
+        add_action('multisite_migration_shutdown', [$this,'primeMoverDeleteAssembledOption'], 10, 2);
+        add_action('multisite_migration_shutdown', [$this,'primeMoverDeleteUploadProgressOption'], 10, 2);
         
         /**
          * On boot-up progress hooks
@@ -122,6 +124,8 @@ class PrimeMoverProgressHandlers
         add_action('multisite_migration_bootup', [$this,'multisiteMigrationDeleteUploadDropBoxSize'], 10, 2);
         add_action('multisite_migration_bootup', [$this,'multisiteMigrationDeleteMaintenanceOption'], 10, 2);
         add_action('multisite_migration_bootup', [$this,'primeMoverDeleteAssemblyOption'], 10, 2);
+        add_action('multisite_migration_bootup', [$this,'primeMoverDeleteAssembledOption'], 10, 2);
+        add_action('multisite_migration_bootup', [$this,'primeMoverDeleteUploadProgressOption'], 10, 2);
         
         /**
          * Must be after all boot-up actions
@@ -147,6 +151,7 @@ class PrimeMoverProgressHandlers
         
         $this->getSystemFunctions()->switchToBlog(get_current_blog_id());
         $enabled = get_option(self::PRIMEMOVER_MAINTENANCE);
+
         $this->getSystemFunctions()->restoreCurrentBlog();
         
         if ($enabled) {
@@ -166,6 +171,7 @@ class PrimeMoverProgressHandlers
         $args = [
             'prime_mover_maintenance' => FILTER_SANITIZE_STRING,
             'prime_mover_blogid' => FILTER_SANITIZE_NUMBER_INT,
+            'prime_mover_disable_wpnonce' => FILTER_SANITIZE_STRING
         ];
         return $this->getSystemInitialization()->getUserInput('get', $args, 'maintenance_control_parameters', '', 0, false);  
     }
@@ -176,10 +182,10 @@ class PrimeMoverProgressHandlers
     public function maintenanceModeControl()
     {
         $params = $this->getParameters();
-        if (empty($params['prime_mover_maintenance']) || empty($params['prime_mover_blogid'])) {
+        if (empty($params['prime_mover_maintenance']) || empty($params['prime_mover_blogid']) || empty($params['prime_mover_disable_wpnonce'])) {
             return;
         }
-        
+        $nonce = $params['prime_mover_disable_wpnonce'];
         $maintenance = $params['prime_mover_maintenance'];
         $blog_id = (int)$params['prime_mover_blogid'];
         
@@ -189,6 +195,9 @@ class PrimeMoverProgressHandlers
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
+        if ( ! wp_verify_nonce( $nonce, 'prime-mover-disable-maintenance' ) ) {
+            return;
+        } 
         if ('off' === $maintenance) {
             $this->deleteMaintenanceOption($blog_id);
         }
@@ -201,13 +210,13 @@ class PrimeMoverProgressHandlers
      * Checks status of public maintenance
      * @return boolean
      */
-    public function isNowPublicMaintenance()
+    public function isNowPublicMaintenance($blog_id = 0)
     {
-        if (is_multisite()) {
+        if ( ! $blog_id && is_multisite()) {
             return false;
         }
         wp_cache_delete('alloptions', 'options');
-        $enabled = get_option(self::PRIMEMOVER_MAINTENANCE);
+        $enabled = $this->getSystemFunctions()->getBlogOption($blog_id, self::PRIMEMOVER_MAINTENANCE);
         if ($enabled) {
             return true;
         }
@@ -232,7 +241,29 @@ class PrimeMoverProgressHandlers
     public function primeMoverDeleteAssemblyOption($process_id = 0, $blog_id = 0)
     {
         $assembly_option = '_assembly_' . $process_id;
-        delete_option($assembly_option);
+        delete_site_option($assembly_option);
+    }
+    
+    /**
+     * Delete assembled option on boot
+     * @param number $process_id
+     * @param number $blog_id
+     */
+    public function primeMoverDeleteAssembledOption($process_id = 0, $blog_id = 0)
+    {
+        $assembled_option = '_assembled_' . $process_id;
+        delete_site_option($assembled_option);
+    }
+    
+    /**
+     * Delete upload progress option on boot
+     * @param number $process_id
+     * @param number $blog_id
+     */
+    public function primeMoverDeleteUploadProgressOption($process_id = 0, $blog_id = 0)
+    {
+        $uploadtracker_option = '_upload_progress_' . $process_id;
+        delete_site_option($uploadtracker_option);
     }
     
     /**
@@ -476,11 +507,32 @@ class PrimeMoverProgressHandlers
      */
     public function publicMaintenanceDuringRestore()
     {
-        if (defined('DOING_AJAX') && DOING_AJAX) {
+        if (wp_doing_ajax()) {
             return;
         }
+        $blog_id = 1;
+        if (is_multisite()) {
+            $blog_id = get_current_blog_id();
+        }
+        $nonce = wp_create_nonce( 'prime-mover-disable-maintenance' );
+        $arr_params = ['prime_mover_maintenance' => 'off', 'prime_mover_blogid' => $blog_id, 'prime_mover_disable_wpnonce' => $nonce];
+        $url = esc_url(add_query_arg($arr_params));
+        
+        $message = '';
+        
+        if ($this->isNowPublicMaintenance($blog_id)) {
+            $message .= '<p>' . esc_html__('Site is currently undergoing maintenance work. Please come back later.', 'prime-mover') . '</p>';
+            if ($this->getSystemAuthorization()->isUserAuthorized()) {
+                $message .= '<p><a href="' . $url . '">' .
+                    esc_html__('Administrators : Click this link if you want to DISABLE MAINTENANCE MODE NOW', 'prime-mover') .
+                    '</a>.</p>';
+            }
+        } else {            
+            $message .= '<p>' . esc_html__('Prime Mover Maintenance Mode is now disabled. PLEASE RELOAD THIS PAGE.', 'prime-mover') . '</p>';
+        }
+        
         wp_die(
-            esc_html__('Site is currently undergoing maintenance work. Please come back later.', 'prime-mover'), 
+            $message, 
             esc_html__('Maintenance Mode', 'prime-mover'),             
             ['response' => 503]
         );        
@@ -637,6 +689,8 @@ class PrimeMoverProgressHandlers
         $browser = $_SERVER['HTTP_USER_AGENT'];
         
         $string = $browser . $user_ip . $user_id . $blog_id . $mode;
+        
+        
         return hash('sha256', $string);
     }
     

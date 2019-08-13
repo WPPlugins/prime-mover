@@ -76,8 +76,7 @@
     			if ( ( parseInt( multisiteblog_id ) > 0 ) && ( parseInt( $(this)[0].files[0].size ) > 0 ) ) {
     				var uploaderror_selector = MultisiteMigrationCoreJSObject.getGenericFailSelector(multisiteblog_id);
     				MultisiteMigrationCoreJSObject.initializeDialogMonitor(uploaderror_selector, true);
-    				var ext = $(this).val().split('.').pop().toLowerCase();
-    				console.log(multisite_migration_js_ajax_renderer.prime_mover_phpuploads_misconfigured);
+    				var ext = $(this).val().split('.').pop().toLowerCase();    				
     				if($.inArray(ext, ['zip']) == -1) {
     					MultisiteMigrationCoreJSObject.user_notices( "#js-multisite-migration-wrong-filetype-" + multisiteblog_id, 0, '', false, multisite_migration_js_ajax_renderer.prime_mover_invalid_package); 
     				} else if (multisite_migration_js_ajax_renderer.prime_mover_phpuploads_misconfigured) {
@@ -128,6 +127,142 @@
 				});    		
     	},
     	/**
+    	 * Generate random string for upload speed testing
+    	 */
+    	getRandomString: function ( sizeInMb ) {
+    	    var chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789~!@#$%^&*()_+`-=[]\{}|;':,./<>?";
+    	    var iterations = sizeInMb * 1024 * 1024;
+    	    var result = '';
+    	    for( var index = 0; index < iterations; index++ ) {
+    	        result += chars.charAt( Math.floor( Math.random() * chars.length ) );
+    	    };     
+    	    return result;
+    	},
+    	/**
+    	 * Check upload speed method helper
+    	 */
+    	checkUploadSpeed: function () {
+    		return new Promise(function (resolve, reject) {    		   
+			   var xhr = new XMLHttpRequest();
+			   var url = '?cache=' + Math.floor( Math.random() * 10000 );
+			   var data = MultisiteMigrationCoreJSObject.getRandomString( 1 );
+			   var startTime;
+			   
+	    	   xhr.onreadystatechange = function ( event ) {
+	    	           if (xhr.readyState === 4) {  
+	    	               if (200 === xhr.status) {  
+	    	            	   uploadspeed = Math.round( 1024 / ( ( new Date() - startTime ) / 1000 ) ); 
+		    	           	   return resolve(uploadspeed);
+	    	               } else {  
+	    	            	   var uploadspeed = false;
+	    	            	   return resolve(uploadspeed);
+	    	               }  
+	    	           } 
+	    	   };
+	    	   xhr.open( 'POST', url, true );
+	    	   startTime = new Date();
+	    	   xhr.send(data);
+    		});
+    	}, 
+    	/**
+    	 * Calculate chunk size based on several factors
+    	 * particularly server limits and user upload speed
+    	 * Note that uploadspeed is in kb/s
+    	 */
+    	calculateChunkSizeBasedOnUploadSpeed: function(uploadspeed) {
+    		/**
+    		 * OK first we need to determine the upload max limits imposed by the server
+    		 * This is in bytes
+    		 */
+    		var maximum_slice = Number( multisite_migration_js_ajax_renderer.multisite_migration_slice_size );
+    		
+    		/**
+    		 * Then we set theoretical 16MB as optimal maximum possible chunk size that is universally accepted to work in all conditions.
+    		 * We need to convert this to pure bytes
+    		 */
+    		var theoretical_max = 16 * 1024 * 1024;
+    		
+    		
+    		/**
+    		 * Then we set practical max by default be equal to max limits imposed by server
+    		 */
+    		var practical_max = maximum_slice;
+    		
+    		/**
+    		 * We compare our theoretical max with the server actual limits
+    		 * If theoretical max is below maximum slice, theoretical max became the practical max
+    		 */
+    		if (theoretical_max < maximum_slice) {
+    			practical_max = theoretical_max;
+    		}
+    		
+    		/**
+    		 * Then we check if upload speed test data is available
+    		 */
+    		if ( ! uploadspeed ) {
+    		    /**
+    		     * No data available, we revert to slowest possible chunk size to be safe
+    		     */	     			
+    			return 98304;
+    		}
+    		
+    		/**
+    		 * Ideal chunk size is somewhat equal to uploadspeed x 3
+    		 * It takes 3 seconds to upload each chunk to the server
+    		 * This makes the upload progress more responsive
+    		 * And less prone to timeouts or network connection errors
+    		 * Since it takes less time to upload each chunk based on user connection speed.
+    		 * We need this converted to bytes
+    		 */
+    		uploadspeed = Number(uploadspeed);
+    		var ideal_chunk_based_on_uploadspeed = uploadspeed * 3 * 1024;
+    		
+    		
+    		/**
+    		 * Now we compare this ideal chunk size with the practical max
+    		 * If ideal chunk size is less than practical_max
+    		 * ideal chunk size becomes the practical max since the value is realistically possible
+    		 * Otherwise if ideal chunk size exceeds practical max it can cause problems.
+    		 * We revert to the original default practical max.
+    		 */
+    		if (ideal_chunk_based_on_uploadspeed < practical_max) {
+    			practical_max = ideal_chunk_based_on_uploadspeed;
+    		}
+    		
+    		/**
+    		 * Finally we are done with calculations
+    		 * We return the practical_max chunk size.
+    		 */
+    		return practical_max;
+    		
+    	},
+    	/**
+    	 * Calculate upload speed from client browser
+    	 * to the site server where the migration will take place
+    	 */
+    	calculateUploadSpeed: function (multisiteblog_id) {
+    		return new Promise(async function (resolve, reject) {
+	    		var uploadspeed = [];
+	    		let speeddata;
+	    		for (var i of [1,2]) {
+	    			speed_data = await MultisiteMigrationCoreJSObject.checkUploadSpeed();
+	    			if (speed_data) {
+	    				uploadspeed.push(speed_data);		
+	    			}
+	    			MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, 'Upload speed measurement data: ' + speed_data, 'import', 'calculateUploadSpeed');
+	    			
+	    		}
+	    		if (uploadspeed === undefined || uploadspeed.length == 0) {
+	    			return resolve(false);
+	    		}
+	
+	    		const nums = uploadspeed.filter(n => !isNaN(n)).map(Number)
+	    		const ave = nums.reduce((x, y) => x + y) / (nums.length || 1);
+	
+	    		return resolve(ave);	
+    		});
+    	},
+    	/**
     	 * Do after client package validation
     	 */
     	doAfterPackageClientValidation: function(the_import_package, entries, reader, zipfoldername, multisiteblog_id, encrypted, encrypted_media) {    		
@@ -135,7 +270,7 @@
 		    var footprint_path = zipfoldername + 'footprint.json';		    
 		    var footprint_key = MultisiteMigrationCoreJSObject.searchInObject(footprint_path, entries, 'key');	 
 		    if (footprint_key) {
-	            entries[footprint_key].getData(new zip.TextWriter(), function(text) { 
+	            entries[footprint_key].getData(new zip.TextWriter(), async function(text) { 
 	            var footprint_var = JSON.parse(text);
 				var site_title = footprint_var['site_title'];            							
 				
@@ -150,8 +285,12 @@
 				if (blogidimported !== correctBlogID) {					
 					MultisiteMigrationCoreJSObject.user_notices(wrongselector, multisiteblog_id, 'import', true);						
 				} else {					
-					MultisiteMigrationCoreJSObject.cleanProgressSpans(multisiteblog_id, 'import'); 
+					let uploadspeed = await MultisiteMigrationCoreJSObject.calculateUploadSpeed(multisiteblog_id);
+					var uploadspeed_identifier = MultisiteMigrationCoreJSObject.generateUniqueIdentifier('import', multisiteblog_id, '_uploadSpeedId_' );
+					MultisiteMigrationCoreJSObject[uploadspeed_identifier] = uploadspeed;
+					
 					/** exported_mode_texts is an array */
+					MultisiteMigrationCoreJSObject.cleanProgressSpans(multisiteblog_id, 'import'); 
 					MultisiteMigrationCoreJSObject.generalImportWarningDialog(multisiteblog_id, the_import_package, '', '', '', encrypted, 
 							exported_mode_texts, site_title, the_import_package.name, '', encrypted_media);    								
 				}				
@@ -161,7 +300,7 @@
 		    } else {
 		    	MultisiteMigrationCoreJSObject.user_notices( "#js-multisite-migration-wrong-filetype-" + multisiteblog_id, multisiteblog_id, 'import', true, multisite_migration_js_ajax_renderer.prime_mover_invalid_package); 
 		    }   		
-    	},
+    	}, 
     	/**
     	 * Handle encrypted package check
     	 */
@@ -236,9 +375,49 @@
     	    return bytes.toFixed(1)+' '+units[u];
     	},
     	/**
+    	 * Compute time to upload in minutes
+    	 * take note package_size is already in bytes
+    	 * upload_speed is still in kb
+    	 */
+    	computeTimeToUpload: function(upload_speed, package_size) {    		
+    		var speed_in_bytes = upload_speed * 1024;
+    		var minutes = (package_size/speed_in_bytes)/60;
+    		
+    		var margin = (0.02) * minutes;
+    		minutes = minutes + margin;
+    		
+    		var roundup = this.roundUp(minutes, 0);
+    		if (roundup < 2) {
+    			return roundup + ' ' + multisite_migration_js_ajax_renderer.prime_mover_minute_text;
+    		} else {
+    			return roundup + ' ' + multisite_migration_js_ajax_renderer.prime_mover_minutes_text;
+    		}
+    		
+    	},
+    	/**
+    	 * Round up helper
+    	 */
+    	roundUp: function(num, precision) {
+    		  precision = Math.pow(10, precision)
+    		  return Math.ceil(num * precision) / precision
+        },
+        /**
+         * Returns upload speed if set
+         * Otherwise false
+         */
+        measuredUploadSpeed : function(multisiteblog_id) {
+        	var uploadspeed_identifier = this.generateUniqueIdentifier('import', multisiteblog_id, '_uploadSpeedId_' );        	
+        	var uploadspeed = false;
+        	if (MultisiteMigrationCoreJSObject.isUniqueIdentifierSet(uploadspeed_identifier)) {
+        		uploadspeed = MultisiteMigrationCoreJSObject[uploadspeed_identifier];
+        	}
+        	
+        	return uploadspeed;        	
+        },
+    	/**
     	 * Set dialog restore warning info
     	 */
-    	setDialogWarningRestoreInfoText: function(target_selector, multisiteblog_id, restore_mode, encrypted, exported_mode_texts, site_title, source, packagesize, encrypted_media) {    		
+    	setDialogWarningRestoreInfoText: function(target_selector, multisiteblog_id, restore_mode, encrypted, exported_mode_texts, site_title, source, packagesize, encrypted_media, package_size_raw) {    		
     		var restoration_mode_selector = target_selector + ' .js-multisite-migration-warning-restoration-mode';
     		var restoration_blog_id = target_selector + ' .js-multisite-migration-warning-target-blog-id';
     		var restoration_site_title = target_selector + ' .js-multisite-migration-warning-target-site-title';
@@ -253,6 +432,17 @@
     		var restoration_packagesize_selector = target_selector + ' .js-prime-mover-package-size-dialog';
     		var encrypted_media_li = target_selector + ' #js-restoration-encrypted-mediafiles-prime-mover';
     			
+    		var prime_mover_uploadtime_selector = target_selector + ' .js-prime-mover-upload-option-selected';
+    		var prime_mover_uploadtime_span = target_selector + ' #js-prime-mover-computed-uploadtime';
+    		
+    		var uploadspeed = MultisiteMigrationCoreJSObject.measuredUploadSpeed(multisiteblog_id);            
+            var time_it_takes;
+    		if (uploadspeed) {    			
+    			time_it_takes = MultisiteMigrationCoreJSObject.computeTimeToUpload(uploadspeed, package_size_raw);
+    			$(prime_mover_uploadtime_span).text(time_it_takes);   		    
+    		    $(prime_mover_uploadtime_selector).show();
+    		}
+    		
     		$(restoration_encrypted_status).html(multisite_migration_js_ajax_renderer.multisite_migration_restore_noencryption_warning);
     		$(restoration_encrypted_media_status).html(multisite_migration_js_ajax_renderer.multisite_migration_restore_noencryption_warning);
     		var restore_mode_slug = '';
@@ -331,9 +521,11 @@
             var target_selector = "#js-multisite-migration-import-warning-confirm-" + multisiteblog_id;
             var dialog_selector = $(target_selector);
             var data = $(dialog_selector).data();            
-            
+
+            var packagesize_raw;
             if ( ! packagesize ) {            	
             	var packagesize = the_import_package.size;  
+            	packagesize_raw = packagesize;
             	packagesize = this.humanFileSize(packagesize, true);
             }             
             	
@@ -341,7 +533,7 @@
             data.restore_path = restore_path;
             data.restore_mode = restore_mode;
             
-            MultisiteMigrationCoreJSObject.setDialogWarningRestoreInfoText(target_selector, multisiteblog_id, restore_mode, encrypted, exported_mode_texts, site_title, source, packagesize, encrypted_media);            
+            MultisiteMigrationCoreJSObject.setDialogWarningRestoreInfoText(target_selector, multisiteblog_id, restore_mode, encrypted, exported_mode_texts, site_title, source, packagesize, encrypted_media, packagesize_raw);            
 			$(dialog_selector).dialog({
 	            resizable: false,
 	            height: "auto",
@@ -532,14 +724,17 @@
     	/**
     	 * Generate refresh ID
     	 */
-    	generateRefreshID: function ( mode, multisiteblog_id ) {
-    		var refreshid = mode + '_refreshID_' + multisiteblog_id;
+    	generateUniqueIdentifier: function ( mode, multisiteblog_id, identifier_string ) {
+            if (typeof(identifier_string) === 'undefined') {
+            	var identifier_string = '_refreshID_';
+            }
+    		var refreshid = mode + identifier_string + multisiteblog_id;
     		return refreshid;
     	},
     	/**
     	 * Checks if refresh ID is set
     	 */
-    	isRefreshIDSet: function(refreshid) {
+    	isUniqueIdentifierSet: function(refreshid) {
     		if(MultisiteMigrationCoreJSObject.hasOwnProperty(refreshid)){
     		    return true;
     		} else {
@@ -631,7 +826,7 @@
 	            error : function(xhr, textStatus, errorThrown ) {
 	            	MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, 'FetchFilesRestore failed detected, error thrown is ' + errorThrown, 'import', 'fetchFileToRestore');
 	            	
-		            var refreshid =  MultisiteMigrationCoreJSObject.generateRefreshID('import', multisiteblog_id);
+		            var refreshid =  MultisiteMigrationCoreJSObject.generateUniqueIdentifier('import', multisiteblog_id);
 		            var progress_identifier =  MultisiteMigrationCoreJSObject.generateProgressIdentifier(refreshid, 'import');	            
 		            var in_progress = false;
 		            var retry = false;
@@ -703,7 +898,7 @@
  	        		} 	           	    
     	 			if ('total_download_size' in response && 'ongoing_size' in response) {
     	 				var progress_span_selector = '#js-multisite_import_progress_span_'+ multisiteblog_id;
-    	 				$(progress_span_selector).html( multisite_migration_js_ajax_renderer.multisite_migration_downloading_progress_text + '..<progress></progress>' );     	 				;
+    	 				$(progress_span_selector).html( multisite_migration_js_ajax_renderer.multisite_migration_downloading_progress_text + '..<progress value="0"></progress>' );     	 				;
                         $(progress_span_selector + ' progress').attr({
                             value: response.ongoing_size,
                             max: response.total_download_size,
@@ -715,7 +910,7 @@
  	        		} 	           	    
     	 			if ('total_upload_size' in response && 'ongoing_size' in response) {
     	 				var progress_span_selector = '#js-multisite_export_progress_span_'+ multisiteblog_id;
-    	 				$(progress_span_selector).html( multisite_migration_js_ajax_renderer.multisite_migration_dropbox_upload_progress_text + '..<progress></progress>' );     	 				;
+    	 				$(progress_span_selector).html( multisite_migration_js_ajax_renderer.multisite_migration_dropbox_upload_progress_text + '..<progress value="0"></progress>' );     	 				;
                         $(progress_span_selector + ' progress').attr({
                             value: response.ongoing_size,
                             max: response.total_upload_size,
@@ -762,27 +957,32 @@
 	            	data.trackercount++; 
 	            	MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, 'Generic success response received for progress ajax.', mode, 'progressAjax');
 	            	MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, response, mode, 'progressAjax');
-	 	    	 	if ( 'import' === mode ) {
-	 	    	 		var status = response.import_status;
-	 	    	 	} else {
-	 	    	 		var status = response.export_status;
-	 	    	 	}	
-	 	    	 	MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, 'Progress identifier is: ' + progress_identifier , mode, 'progressAjax');
-	 	    	 	MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, 'Progress identifier status is: ' + status , mode, 'progressAjax');
-	 	    	 	MultisiteMigrationCoreJSObject[progress_identifier] = status;
-	 	    	 	var pulse = true;
-	 	    	 	
-	 	    	 	if ('bootup' in response && response.bootup) {
-	 	    	 		MultisiteMigrationCoreJSObject[progress_identifier] = 'boot';
-	 	    	 		MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, 'Bootup Response', mode, 'progressAjax');
-	 	    	 		MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, args, mode, 'progressAjax');	 	    	 		
-	 	    	 		MultisiteMigrationCoreJSObject.doBootActions(mode, multisiteblog_id, args);
-	 	    	 	} else {
-	 	    	 		pulse = MultisiteMigrationCoreJSObject.doStatusActions(status, refreshid, mode, response, multisiteblog_id, pulse);
-	 	    	 	}	 
-	 	    	 	if (pulse) {
-	 	    	 		MultisiteMigrationCoreJSObject[refreshid] = setTimeout(function() { MultisiteMigrationCoreJSObject.progressAjax(data, mode, multisiteblog_id, progress_identifier, refreshid); }, 2000);	 	    	 		
-	 	    	 	}
+	            	if (MultisiteMigrationCoreJSObject.multisite_migration_is_js_object(response)) {
+		 	    	 	if ( 'import' === mode ) {
+		 	    	 		var status = response.import_status;
+		 	    	 	} else {
+		 	    	 		var status = response.export_status;
+		 	    	 	}	
+		 	    	 	MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, 'Progress identifier is: ' + progress_identifier , mode, 'progressAjax');
+		 	    	 	MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, 'Progress identifier status is: ' + status , mode, 'progressAjax');
+		 	    	 	MultisiteMigrationCoreJSObject[progress_identifier] = status;
+		 	    	 	var pulse = true;
+		 	    	 	
+		 	    	 	if ('bootup' in response && response.bootup) {
+		 	    	 		MultisiteMigrationCoreJSObject[progress_identifier] = 'boot';
+		 	    	 		MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, 'Bootup Response', mode, 'progressAjax');
+		 	    	 		MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, args, mode, 'progressAjax');	 	    	 		
+		 	    	 		MultisiteMigrationCoreJSObject.doBootActions(mode, multisiteblog_id, args);
+		 	    	 	} else {
+		 	    	 		pulse = MultisiteMigrationCoreJSObject.doStatusActions(status, refreshid, mode, response, multisiteblog_id, pulse);
+		 	    	 	}	 
+		 	    	 	if (pulse) {
+		 	    	 		MultisiteMigrationCoreJSObject[refreshid] = setTimeout(function() { MultisiteMigrationCoreJSObject.progressAjax(data, mode, multisiteblog_id, progress_identifier, refreshid); }, 2000);	 	    	 		
+		 	    	 	}	            		
+	            	} else {
+		 	    	 	var pulse = true;
+		 	    	    MultisiteMigrationCoreJSObject[refreshid] = setTimeout(function() { MultisiteMigrationCoreJSObject.progressAjax(data, mode, multisiteblog_id, progress_identifier, refreshid); }, 2000);	 	    	 			            		
+	            	}
 	            },
 	            error : function(xhr, textStatus, errorThrown ) {
 	            	MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, 'Error detected on ajax track progress request, error thrown is ' + errorThrown , mode, 'progressAjax'); 
@@ -836,7 +1036,7 @@
             if (typeof(args) === 'undefined') {
             	var args = {};
             }
-            var refreshid = this.generateRefreshID(mode, multisiteblog_id);
+            var refreshid = this.generateUniqueIdentifier(mode, multisiteblog_id);
             var progress_identifier = this.generateProgressIdentifier(refreshid, mode);          			
             
             MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, 'Progress tracking requested with the following parameters', mode, 'multisite_migration_track_progress');
@@ -1462,7 +1662,7 @@
 			$('#js-multisite_import_span_'+ multisiteblog_id ).html( html_ajax_loader );
 			
 			//Add progress text
-			$('#js-multisite_import_progress_span_'+ multisiteblog_id ).html( spinner_text + '..<progress></progress>' );   		
+			$('#js-multisite_import_progress_span_'+ multisiteblog_id ).html( spinner_text + '..<progress value="0"></progress>' );   		
     	},
     	/**
     	 * User confirms to proceed to the import
@@ -1563,12 +1763,12 @@
             if (typeof( clear_spinner ) === 'undefined') {
             	clear_spinner = false;
             }
-            var refreshid = this.generateRefreshID( mode, multisiteblog_id );
+            var refreshid = this.generateUniqueIdentifier( mode, multisiteblog_id );
         	if ( parseInt( multisiteblog_id ) > 0 ) {
         		if ( cleartext ) {
         			$('#js-multisite_' + mode + '_progress_span_'+ multisiteblog_id ).text('');
         		}	   
-        		if ( this.isRefreshIDSet(refreshid) ) {
+        		if ( this.isUniqueIdentifierSet(refreshid) ) {
         			clearTimeout(MultisiteMigrationCoreJSObject[refreshid]); 
         			MultisiteMigrationCoreJSObject[refreshid] = false;
         		}
@@ -1616,14 +1816,18 @@
         processFile: function ( file, multisiteblog_id) {    	
           
     	  var size = file.size;
-    	  var sliceSize = Number( multisite_migration_js_ajax_renderer.multisite_migration_slice_size ); 	  
+    	  
+    	  var uploadspeed = MultisiteMigrationCoreJSObject.measuredUploadSpeed(multisiteblog_id);	      
+    	  var sliceSize = this.calculateChunkSizeBasedOnUploadSpeed(uploadspeed);  
     	  
     	  var start = 0;
     	  var chunks = this.compute_canonical_total_chunks( size, sliceSize );
     	  var uploadId = this.generateUploadId(multisiteblog_id);
     	  MultisiteMigrationCoreJSObject[uploadId] = {};
     	  
-    	  setTimeout(loop, multisite_migration_js_ajax_renderer.multisite_migration_upload_refresh_interval);
+    	  var uploadrefreshid = this.generateUniqueIdentifier('upload', multisiteblog_id);
+    	  
+    	  MultisiteMigrationCoreJSObject[uploadrefreshid] = setTimeout(loop, multisite_migration_js_ajax_renderer.multisite_migration_upload_refresh_interval);
     	  var slice_part = 1;
     	  function loop() {
 	        
@@ -1634,23 +1838,23 @@
     	    }
     	    
     	    var s = MultisiteMigrationCoreJSObject.slice(file, start, end );
-    	    MultisiteMigrationCoreJSObject.outputProcessFileDebugLog( start, end, slice_part, chunks, sliceSize, size );
+    	    MultisiteMigrationCoreJSObject.outputProcessFileDebugLog( start, end, slice_part, chunks, sliceSize, size, uploadspeed );
     	    
     	    MultisiteMigrationCoreJSObject[uploadId][slice_part] = {slice_start:start, slice_end:end};    
-    	    MultisiteMigrationCoreJSObject.send(s, start, end, slice_part, chunks, multisiteblog_id, file, sliceSize );
+    	    MultisiteMigrationCoreJSObject.send(s, start, end, slice_part, chunks, multisiteblog_id, file, sliceSize, uploadrefreshid );
 
     	    slice_part++;
     	    
     	    if (end < size) {
     	      start += sliceSize;      
-    	      setTimeout(loop, multisite_migration_js_ajax_renderer.multisite_migration_upload_refresh_interval);
+    	      MultisiteMigrationCoreJSObject[uploadrefreshid] = setTimeout(loop, multisite_migration_js_ajax_renderer.multisite_migration_upload_refresh_interval);
     	    }
     	  }
         },
         /**
          * Process file debug logs
          */
-        outputProcessFileDebugLog: function( start, end, slice_part, chunks, sliceSize, size ) { 
+        outputProcessFileDebugLog: function( start, end, slice_part, chunks, sliceSize, size, uploadspeed ) { 
         	if ( multisite_migration_js_ajax_renderer.multisite_migration_debug_uploads ) {
         	    console.log( '******************************' );
         	    console.log( 'start: ' + start );
@@ -1659,6 +1863,7 @@
         	    console.log( 'chunks: ' + chunks );
         	    console.log( 'sliceSize: ' + sliceSize );
         	    console.log( 'size: ' + size );
+        	    console.log( 'upload: ' + uploadspeed);
         	    console.log( '******************************' );        		
         	}    	    
         },
@@ -1672,7 +1877,7 @@
         /**
          * Sends chunks of package to server
          */
-        send: function( piece, start, end, chunk, chunks, multisiteblog_id, file, sliceSize, missing_chunk_to_fix ) {
+        send: function( piece, start, end, chunk, chunks, multisiteblog_id, file, sliceSize, uploadrefreshid, missing_chunk_to_fix ) {
             
         	if (typeof( missing_chunk_to_fix ) === 'undefined') {
         		missing_chunk_to_fix = 0;
@@ -1703,16 +1908,26 @@
 	            clearprogressspans: true,
 	            retryLimit : multisite_migration_js_ajax_renderer.multisite_migration_retry_limit,
 	            success: function( response ) {					            	
-	 	    	 	var myObj_multisite_migration_upload_status = response;			 	    	 				 	    	 	
-		 	    	if ( ( 'status' in myObj_multisite_migration_upload_status && true  === myObj_multisite_migration_upload_status.status ) && 
-		 	    		 ( 'done' in myObj_multisite_migration_upload_status && false ===  myObj_multisite_migration_upload_status.done ) ) {	
+	 	    	 	var myObj_multisite_migration_upload_status = response;		
+	 	    	 	if ('assembled' in myObj_multisite_migration_upload_status && true === myObj_multisite_migration_upload_status.assembled) {
+	 	    	 		//Package is assembled, no JS work needed
+	 	    	 		MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, 'Stopping upload intervals for ID: ' + uploadrefreshid, 'import', 'send');
+	 	        		if (MultisiteMigrationCoreJSObject.isUniqueIdentifierSet(uploadrefreshid)) {
+	 	        			MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, 'Package assembled, stopping upload intervals', 'import', 'send');
+	 	        			clearTimeout(MultisiteMigrationCoreJSObject[uploadrefreshid]); 	 	        			
+	 	        		}	 	        		
+	 	    	 	} else if ( ( 'status' in myObj_multisite_migration_upload_status && true  === myObj_multisite_migration_upload_status.status ) && 
+		 	    		 ( 'done' in myObj_multisite_migration_upload_status && false ===  myObj_multisite_migration_upload_status.done ) &&
+		 	    		 ( 'actualprogress' in myObj_multisite_migration_upload_status )   
+		 	    	    ) {	
 		 	    		
 		 	    		//No error status but the uploading is not yet done.
 		 	    		var chunk = myObj_multisite_migration_upload_status.chunk;
 		 	    		var chunks = myObj_multisite_migration_upload_status.chunks;
+		 	    		var actualprogress = myObj_multisite_migration_upload_status.actualprogress;
 		 	    		
                         $('#js-multisite_import_progress_span_' + multisiteblog_id + ' progress').attr({
-                            value: chunk,
+                            value: actualprogress,
                             max: chunks,
                         });                        
 		 	    		
@@ -1754,8 +1969,8 @@
 	                    
 	                    MultisiteMigrationCoreJSObject.outputMissingChunkDebugLog( missing_chunk, filesize_under_process, filename_test, sliceSize, chunks, missing_chunk_start, missing_chunk_end );
 	                    
-	                    setTimeout(function() { MultisiteMigrationCoreJSObject.send( piece_missing_chunk, missing_chunk_start, missing_chunk_end, missing_chunk, 
-	                    		chunks, multisiteblog_id, file, sliceSize, missing_chunk_to_fix ); }, multisite_migration_js_ajax_renderer.multisite_migration_upload_refresh_interval);
+	                    MultisiteMigrationCoreJSObject[uploadrefreshid] = setTimeout(function() { MultisiteMigrationCoreJSObject.send( piece_missing_chunk, missing_chunk_start, missing_chunk_end, missing_chunk, 
+	                    		chunks, multisiteblog_id, file, sliceSize, uploadrefreshid, missing_chunk_to_fix ); }, multisite_migration_js_ajax_renderer.multisite_migration_upload_refresh_interval);
 	                    
 		 	    	} else if ( 'error' in myObj_multisite_migration_upload_status && myObj_multisite_migration_upload_status.error ) {		 	    		
 		 	    		
@@ -1945,7 +2160,7 @@
 	            	MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, 'Error found on import_handler() ajax request, starting error handling and retrying..', 'import', 'import_handler');	            	
 	            	
 	            	var retry = false;
-	            	var refreshid =  MultisiteMigrationCoreJSObject.generateRefreshID('import', multisiteblog_id);
+	            	var refreshid =  MultisiteMigrationCoreJSObject.generateUniqueIdentifier('import', multisiteblog_id);
 		            
 	            	var progress_identifier =  MultisiteMigrationCoreJSObject.generateProgressIdentifier(refreshid, 'import');	            
 		            MultisiteMigrationCoreJSObject.logProcessingErrorAnalysis(multisiteblog_id, 'Progress identifier at import_handler error handler: ' + progress_identifier, 'import', 'import_handler');

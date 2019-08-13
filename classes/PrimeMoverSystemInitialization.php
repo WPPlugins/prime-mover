@@ -131,6 +131,9 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /** @var string */
     private $multisite_migration_current_settings;
     
+    /** @var array */
+    private $prime_mover_ajax_actions;
+    
     /**
      * Constructor
      * @param PrimeMoverSystemAuthorization $system_authorization
@@ -182,6 +185,28 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->error_log_file = 'prime_mover_error.log';  
         $this->current_gearbox_packages = 'multisite_migration_current_gearbox_packages';
         $this->multisite_migration_current_settings = 'multisite_migration_current_settings';
+        
+        $this->prime_mover_ajax_actions = [
+            'multisite_migration_process_export' => 'multisiteMigrationExportProcessor',
+            'multisite_migration_process_uploads' => 'multisiteMigrationUploadsProcessor',
+            'multisite_migration_process_import' => 'multisiteMigrationImportProcessor',
+            'multisite_migration_monitor_import_progress' => 'multisiteMigrationImportProgressProcessor',
+            'multisite_migration_monitor_export_progress' => 'multisiteMigrationExportProgressProcessor',
+            'multisite_tempfile_cancel' => 'multisiteMigrationTempfileDeleteProcessor',
+            'multisite_migration_shutdown_export_process' => 'multisiteMigrationShutdownExportProcessor',
+            'multisite_migration_shutdown_import_process' => 'multisiteMigrationShutdownImportProcessor',
+            'prime_mover_verify_encrypted_package' => 'primeMoverVerifyEncryptedPackage'       
+            
+            ];
+    }
+    
+    /**
+     * Get Prime Mover ajax actions
+     * @return array|string[]
+     */
+    public function getPrimeMoverAjaxActions()
+    {
+        return $this->prime_mover_ajax_actions;
     }
     
     /**
@@ -1043,7 +1068,8 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     private function coreLoggingMode()
     {
-        if ( defined('PRIME_MOVER_PANEL_VERSION') && PRIME_MOVER_PANEL_VERSION ) {
+        $customer = apply_filters('prime_mover_is_loggedin_customer', false);
+        if ($customer) {
             return false;
         } else {
             return true;
