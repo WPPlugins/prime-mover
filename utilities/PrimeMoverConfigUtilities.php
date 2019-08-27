@@ -58,18 +58,66 @@ class PrimeMoverConfigUtilities
      */
     public function initHooks()
     {
-        add_filter('multisite_migration_skip_search_replace', [$this, 'maybeRestoringDevPackage'], 10, 3);
-        add_action('multisite_migration_skipped_search_replace', [$this, 'updateHomeAndSiteURLConfig'], 10, 2);        
-        add_filter('multisite_migration_filter_other_information', [$this, 'setSiteAndHomeURL'], 10, 2);
+        add_filter('prime_mover_skip_search_replace', [$this, 'maybeRestoringDevPackage'], 10, 3);
+        add_action('prime_mover_skipped_search_replace', [$this, 'updateHomeAndSiteURLConfig'], 10, 2);        
+        add_filter('prime_mover_filter_other_information', [$this, 'setSiteAndHomeURL'], 10, 2);
         
-        add_action('multisite_migration_skipped_search_replace', [$this, 'markedOldAttachments'], 15, 3);        
+        add_action('prime_mover_skipped_search_replace', [$this, 'markedOldAttachments'], 15, 3);        
         add_filter('wp_get_attachment_url', [$this, 'autoAdjustOldAttachments'], 10, 2);
         add_filter('wp_get_attachment_thumb_url', [$this, 'autoAdjustOldAttachments'], 10, 2);
         
         add_filter('wp_get_attachment_image_attributes', [$this, 'autoAdjustmentOldImageAttributes'], 10, 2);
         add_filter('wp_calculate_image_srcset', [$this, 'autoAdjustmentOldSrcSets'], 10, 5);
-        add_filter('multisite_migration_skip_search_replace', [$this, 'maybeRestoringCompletePackageWhichIsDev'], 15, 3);
+        add_filter('prime_mover_skip_search_replace', [$this, 'maybeRestoringCompletePackageWhichIsDev'], 15, 3);
+        
+        add_action('prime_mover_before_doing_import', [$this, 'appendSiteURLToWPConfigSiteRestore'], 10, 2);
     }    
+    
+    /**
+     * Append site URL and home URL to WP Config to avoid breaking ajax requests during restoration dB processing.
+     * @param number $blog_id
+     * @param boolean $import_initiated
+     */
+    public function appendSiteURLToWPConfigSiteRestore($blog_id = 0, $import_initiated = false)
+    {
+        if (is_multisite()) {
+            return;
+        }
+        if ($import_initiated) {
+            return;
+        }
+        
+        $site_url = get_site_url();
+        $home_url = get_home_url();
+        $this->updateSiteAndHomeUrLWpConfigHelper($site_url, $home_url);
+    }
+    
+    /**
+     * Update site and home URL in wp-config.php helper method
+     * @param string $site_url
+     * @param string $home_url
+     */
+    protected function updateSiteAndHomeUrLWpConfigHelper($site_url = '', $home_url = '')
+    {
+        if ( ! $site_url || ! $home_url) {
+            return;
+        }
+        $config_transformer = $this->getConfigTransformer();
+        if ( ! $config_transformer ) {
+            return;
+        }
+        if ( $config_transformer->exists( 'constant', 'WP_SITEURL' ) ) {
+            $config_transformer->update( 'constant', 'WP_SITEURL', $site_url);
+        } else {
+            $config_transformer->add( 'constant', 'WP_SITEURL', $home_url);
+        }
+        
+        if ( $config_transformer->exists( 'constant', 'WP_HOME' ) ) {
+            $config_transformer->update( 'constant', 'WP_HOME', $home_url);
+        } else {
+            $config_transformer->add( 'constant', 'WP_HOME', $home_url);
+        }
+    }
     
     /**
      * Restoring a complete package with a dev package db
@@ -291,7 +339,7 @@ class PrimeMoverConfigUtilities
         $time_end = microtime(true);
         $execution_time = $time_end - $time_start;
 
-        do_action('multisite_migration_log_processed_events', "It took $execution_time seconds to mark all attachments", 0, 'import', 'markedOldAttachments', $this);
+        do_action('prime_mover_log_processed_events', "It took $execution_time seconds to mark all attachments", 0, 'import', 'markedOldAttachments', $this);
         
         $replaceable_attachments = $replaceables['wpupload_url'];        
         wp_cache_delete('alloptions', 'options');
@@ -372,25 +420,9 @@ class PrimeMoverConfigUtilities
             return;
         }
         
-        $config_transformer = $this->getConfigTransformer();
-        if ( ! $config_transformer ) {
-            return;
-        }
-        
         $site_url = $ret['dev_site_url'];
-        $home_url = $ret['dev_home_url'];
- 
-        if ( $config_transformer->exists( 'constant', 'WP_SITEURL' ) ) {
-            $config_transformer->update( 'constant', 'WP_SITEURL', $site_url);
-        } else {
-            $config_transformer->add( 'constant', 'WP_SITEURL', $home_url);
-        }
-        
-        if ( $config_transformer->exists( 'constant', 'WP_HOME' ) ) {
-            $config_transformer->update( 'constant', 'WP_HOME', $home_url);
-        } else {
-            $config_transformer->add( 'constant', 'WP_HOME', $home_url);
-        }
+        $home_url = $ret['dev_home_url']; 
+        $this->updateSiteAndHomeUrLWpConfigHelper($site_url, $home_url);
     }
 
     /**
@@ -476,26 +508,10 @@ class PrimeMoverConfigUtilities
         if ( ! $this->getSystemAuthorization()->isUserAuthorized() ) {
             return $instance;    
         }
-        if ( ! $this->getConfigurationPath() ) {
+        if ( ! primeMoverGetConfigurationPath() ) {
             return $instance; 
         }
-        $configuration_path = $this->getConfigurationPath();
+        $configuration_path = primeMoverGetConfigurationPath();
         return new \WPConfigTransformer($configuration_path);
-    }
-    
-    /**
-     * Get Wordpress configuration path
-     * @return string
-     */
-    private function getConfigurationPath()
-    {
-        clearstatcache();
-        if ( file_exists( ABSPATH . 'wp-config.php' ) ) {
-            return ABSPATH . 'wp-config.php';
-        } elseif ( @file_exists( dirname( ABSPATH ) . '/wp-config.php' ) && ! @file_exists( dirname( ABSPATH ) . '/wp-settings.php' ) ) {
-            return dirname( ABSPATH ) . '/wp-config.php';            
-        } else {
-            return '';
-        }
-    }    
+    }   
 }

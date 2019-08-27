@@ -88,15 +88,15 @@ class PrimeMoverSystemCheckUtilities
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        add_filter('multisite_migration_footprint_keys', [ $this, 'addLegacyBaseURLtoFootPrint' ], 25, 2);        
-        add_filter('multisite_migration_validate_site_footprint_data', [ $this, 'validateLegacySiteIfBaseURLSet' ], 25, 2);
-        add_filter('multisite_migration_filter_replaceables', [ $this, 'replaceLegacyBaseUrls' ], 75, 2);   
+        add_filter('prime_mover_footprint_keys', [ $this, 'addLegacyBaseURLtoFootPrint' ], 25, 2);        
+        add_filter('prime_mover_validate_site_footprint_data', [ $this, 'validateLegacySiteIfBaseURLSet' ], 25, 2);
+        add_filter('prime_mover_filter_replaceables', [ $this, 'replaceLegacyBaseUrls' ], 75, 2);   
         
-        add_filter('multisite_migration_filter_site_footprint', [ $this, 'addVersionToFootPrint' ], 25, 2);
-        add_filter('multisite_migration_footprint_keys', [ $this, 'addVersionKeysToFootPrint' ], 30, 2); 
-        add_filter('multisite_migration_validate_site_footprint_data', [ $this, 'validateVersionIfSet' ], 35, 2);
+        add_filter('prime_mover_filter_site_footprint', [ $this, 'addVersionToFootPrint' ], 25, 2);
+        add_filter('prime_mover_footprint_keys', [ $this, 'addVersionKeysToFootPrint' ], 30, 2); 
+        add_filter('prime_mover_validate_site_footprint_data', [ $this, 'validateVersionIfSet' ], 35, 2);
         
-        add_action('multisite_migration_after_actual_import', [$this, 'maybeDeactivateSomePlugins'], 10, 2);
+        add_action('prime_mover_after_actual_import', [$this, 'maybeDeactivateSomePlugins'], 10, 2);
     }
     
     /**
@@ -152,7 +152,7 @@ class PrimeMoverSystemCheckUtilities
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return $overall_valid;
         }
-        if (! isset($footprint_temp['multisite_migration_plugin_version'])) {
+        if (! isset($footprint_temp['prime_mover_plugin_version'])) {
             $overall_valid = false;
         }        
         return $overall_valid;
@@ -170,7 +170,7 @@ class PrimeMoverSystemCheckUtilities
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             $footprint;
         }
-        $footprint['multisite_migration_plugin_version'] = PRIME_MOVER_VERSION;        
+        $footprint['prime_mover_plugin_version'] = PRIME_MOVER_VERSION;        
         
         return $footprint;        
     }
@@ -187,14 +187,14 @@ class PrimeMoverSystemCheckUtilities
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return $footprint_keys;
         }
-        if ( ! isset( $footprint['multisite_migration_plugin_version'] ) ) {
+        if ( ! isset( $footprint['prime_mover_plugin_version'] ) ) {
             return $footprint_keys;
         }
-        if (in_array( 'multisite_migration_plugin_version', $footprint_keys )) {
+        if (in_array( 'prime_mover_plugin_version', $footprint_keys )) {
             return $footprint_keys;
         }
         
-        $footprint_keys[] = 'multisite_migration_plugin_version';
+        $footprint_keys[] = 'prime_mover_plugin_version';
         return $footprint_keys;
     }
     

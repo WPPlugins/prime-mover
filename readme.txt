@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.2.2
 Requires PHP: 5.6
-Stable tag: 1.0.3
+Stable tag: 1.0.4
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -86,6 +86,15 @@ For more common questions, please read the [plugin FAQ listed in the developer s
 Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
+
+= 1.0.4 =
+* Fixed: Long running exporter ajax issue causing process hang-up.
+* Fixed: Branding names to Prime Mover.
+* Fixed: Not enough throttle on AJAX upload chunk causing errors on large uploads.
+* Fixed: Issue on server timeout for long running import requests.
+* Fixed: User is not notified on stalled export and import processes.
+* Fixed: Temporary export or import directory is not deleted on stalled or terminated processes.
+* Fixed: No error logging on footprint checks.
 
 = 1.0.3 =
 * Fixed: Deactivation error handling not properly executed in non-compliant environments.

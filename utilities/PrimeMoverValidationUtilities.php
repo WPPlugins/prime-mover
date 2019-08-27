@@ -24,17 +24,17 @@ if (! defined('ABSPATH')) {
  */
 class PrimeMoverValidationUtilities
 {     
-    private $multisite_migration;
+    private $prime_mover;
     private $import_utilities;
     
     /**
      * Construct
-     * @param PrimeMover $multisite_migration
+     * @param PrimeMover $prime_mover
      * @param array $utilities
      */
-    public function __construct(PrimeMover $multisite_migration, $utilities = [])
+    public function __construct(PrimeMover $prime_mover, $utilities = [])
     {
-        $this->multisite_migration = $multisite_migration;
+        $this->prime_mover = $prime_mover;
         $this->import_utilities = $utilities['import_utilities'];
     }
     
@@ -44,7 +44,7 @@ class PrimeMoverValidationUtilities
      */
     public function getPrimeMover()
     {
-        return $this->multisite_migration;
+        return $this->prime_mover;
     }
     
     /**
@@ -69,25 +69,27 @@ class PrimeMoverValidationUtilities
     */
     public function initHooks()
     {
-        add_filter("multisite_migration_get_validation_id_export_processor_ajax", [$this, 'returnValidationProtocolExportProcessor'], 10); 
-        add_filter("multisite_migration_get_validation_id_import_processor_ajax", [$this, 'returnValidationProtocolImportProcessor'], 10);        
-        add_filter("multisite_migration_get_validation_id_diff_import_processor_ajax", [$this, 'returnValidationProtocolDiffImportProcessor'], 10);
-        add_filter("multisite_migration_get_validation_id_delete_tmp_dir", [$this, 'returnValidationProtocolDeleteTmpFile'], 10);        
-        add_filter("multisite_migration_get_validation_id_shutdown_error_log", [$this, 'returnValidationShutdownErrorLog'], 10);
+        add_filter("prime_mover_get_validation_id_export_processor_ajax", [$this, 'returnValidationProtocolExportProcessor'], 10); 
+        add_filter("prime_mover_get_validation_id_import_processor_ajax", [$this, 'returnValidationProtocolImportProcessor'], 10);        
+        add_filter("prime_mover_get_validation_id_diff_import_processor_ajax", [$this, 'returnValidationProtocolDiffImportProcessor'], 10);
+        add_filter("prime_mover_get_validation_id_delete_tmp_dir", [$this, 'returnValidationProtocolDeleteTmpFile'], 10);        
+        add_filter("prime_mover_get_validation_id_shutdown_error_log", [$this, 'returnValidationShutdownErrorLog'], 10);
         
-        add_filter("multisite_migration_get_validation_id_download_stream_parameters", [$this, 'returnValidationDownloadStream'], 10);        
-        add_filter("multisite_migration_get_validation_id_chunk_upload_ajax", [$this, 'returnValidationChunkUpload'], 10);
-        add_filter("multisite_migration_get_validation_id_common_shutdown_processor", [$this, 'returnValidationCommonShutDown'], 10);
-        add_filter("multisite_migration_get_validation_id_common_progress_processor", [$this, 'returnValidationCommonProgress'], 10);
+        add_filter("prime_mover_get_validation_id_download_stream_parameters", [$this, 'returnValidationDownloadStream'], 10);        
+        add_filter("prime_mover_get_validation_id_chunk_upload_ajax", [$this, 'returnValidationChunkUpload'], 10);
+        add_filter("prime_mover_get_validation_id_common_shutdown_processor", [$this, 'returnValidationCommonShutDown'], 10);
+        add_filter("prime_mover_get_validation_id_common_progress_processor", [$this, 'returnValidationCommonProgress'], 10);
         
-        add_filter("multisite_migration_get_validation_id_errorlog_exist_check", [$this, 'returnValidationErrorLogExist'], 10);
-        add_filter("multisite_migration_filter_error_log", [$this, 'sanitizeLog'], 10, 2);
-        add_filter("multisite_migration_get_validation_id_download_authorization_parameters", [$this, 'returnValidationAuthorizationHeaders'], 10);
-        add_filter("multisite_migration_get_validation_id_verify_encrypted_package", [$this, 'returnValidationProtocolDecryptVerify'], 10);
+        add_filter("prime_mover_get_validation_id_errorlog_exist_check", [$this, 'returnValidationErrorLogExist'], 10);
+        add_filter("prime_mover_filter_error_log", [$this, 'sanitizeLog'], 10, 2);
+        add_filter("prime_mover_get_validation_id_download_authorization_parameters", [$this, 'returnValidationAuthorizationHeaders'], 10);
+        add_filter("prime_mover_get_validation_id_verify_encrypted_package", [$this, 'returnValidationProtocolDecryptVerify'], 10);
         
-        add_filter("multisite_migration_get_validation_id_maintenance_control_parameters", [$this, 'returnValidationMaintenanceControlParameters'], 10);
-        add_filter("multisite_migration_get_validation_id_verify_contact_page", [$this, 'returnValidationContactPageParameters'], 10);
-        add_filter("multisite_migration_get_validation_id_disable_session", [$this, 'returnValidationAjaxActions'], 10);
+        add_filter("prime_mover_get_validation_id_maintenance_control_parameters", [$this, 'returnValidationMaintenanceControlParameters'], 10);
+        add_filter("prime_mover_get_validation_id_verify_contact_page", [$this, 'returnValidationContactPageParameters'], 10);
+        add_filter("prime_mover_get_validation_id_disable_session", [$this, 'returnValidationAjaxActions'], 10);
+        
+        add_filter("prime_mover_get_validation_id_delete_tmp_file", [$this, 'returnValidationProtocolDeleteZipInTmpDir'], 10);
     }
 
     /**
@@ -135,7 +137,7 @@ class PrimeMoverValidationUtilities
         return [
             'prime_mover_decryption_check_nonce' => 'nonce',
             'stringtocheck' => 'prime_mover_signature',
-            'multisiteblog_id' => 'positive_int',
+            'blog_id' => 'positive_int',
             'encrypted_media' => ['true', 'false']
         ];
     }
@@ -163,7 +165,7 @@ class PrimeMoverValidationUtilities
         if ( ! $log || ! $source ) {
             return $log;
         }
-        if ($source === 'multisiteDumpDbForExport') {
+        if ($source === 'dumpDbForExport') {
             global $wpdb;
             $log = str_replace($wpdb->dbuser, 'XXXXXXX', $log);
             $log = str_replace($wpdb->dbpassword, 'XXXXXXX', $log);
@@ -181,7 +183,7 @@ class PrimeMoverValidationUtilities
     public function returnValidationErrorLogExist()
     {
         return [
-            'multisite_migration_errorlog_nonce' => 'nonce',
+            'prime_mover_errorlog_nonce' => 'nonce',
             'error_blog_id' => 'positive_int'
         ];
     }
@@ -194,8 +196,8 @@ class PrimeMoverValidationUtilities
     public function returnValidationCommonProgress()
     {
         return [
-            'multisite_migration_import_progress_nonce' => 'nonce',
-            'multisite_migration_export_progress_nonce' => 'nonce',
+            'prime_mover_import_progress_nonce' => 'nonce',
+            'prime_mover_export_progress_nonce' => 'nonce',
             'blog_id' => 'positive_int',
             'trackercount' => 'positive_int',
             'diffmode' => 'boolean'
@@ -209,8 +211,8 @@ class PrimeMoverValidationUtilities
     public function returnValidationCommonShutDown()
     {
         return [
-            'multisite_migration_import_shutdown_nonce' => 'nonce',
-            'multisite_migration_export_shutdown_nonce' => 'nonce',
+            'prime_mover_import_shutdown_nonce' => 'nonce',
+            'prime_mover_export_shutdown_nonce' => 'nonce',
             'process_id' => 'sha256',
             'blog_id' => 'positive_int'
         ];        
@@ -223,7 +225,7 @@ class PrimeMoverValidationUtilities
     public function returnValidationChunkUpload()
     {
         return [
-            'multisite_migration_uploads_nonce' => 'nonce',
+            'prime_mover_uploads_nonce' => 'nonce',
             'multisite_blogid_to_import' => 'positive_int',
             'start' => 'float',
             'end' => 'float',
@@ -240,7 +242,7 @@ class PrimeMoverValidationUtilities
     public function returnValidationDownloadStream()
     {
         return [
-            'multisite_migration_download_nonce' => 'nonce',
+            'prime_mover_download_nonce' => 'nonce',
             'prime_mover_export_hash' => 'sha256',
             'prime_mover_blogid' => 'positive_int',
         ];
@@ -253,7 +255,7 @@ class PrimeMoverValidationUtilities
     public function returnValidationShutdownErrorLog()
     {
         return [
-            'multisite_migration_errornonce' => 'nonce',
+            'prime_mover_errornonce' => 'nonce',
             'prime_mover_blogid' => 'positive_int',
         ];        
     }
@@ -266,9 +268,28 @@ class PrimeMoverValidationUtilities
     public function returnValidationProtocolDeleteTmpFile()
     {
         return [
-            'multisite_migration_deletetmpfile_nonce' => 'nonce',
+            'prime_mover_deletetmpfile_nonce' => 'nonce',
             'temp_file_to_delete' => 'migration_dir',
-            'diff_reject' => ['true', 'false']
+            'diff_reject' => ['true', 'false'],
+            'blog_id' => 'positive_int',
+            'mode' => ['export', 'import'],
+            'tmp_file_mode' => ['no', 'yes']
+        ];
+    }
+    
+    /**
+     * Delete fragment of zip file being download at tmp dir but corrupted
+     * @return string[]|string[][]
+     */
+    public function returnValidationProtocolDeleteZipInTmpDir()
+    {
+        return [
+            'prime_mover_deletetmpfile_nonce' => 'nonce',
+            'temp_file_to_delete' => 'tmp_dir_file',
+            'diff_reject' => ['true', 'false'],
+            'blog_id' => 'positive_int',
+            'mode' => ['export', 'import'],
+            'tmp_file_mode' => ['no', 'yes']
         ];
     }
  
@@ -282,7 +303,9 @@ class PrimeMoverValidationUtilities
         return [
             'nonce_to_continue' => 'nonce',
             'data_to_continue' => 'diff_json',
-            'diff_blog_id' => 'positive_int'
+            'diff_blog_id' => 'positive_int',
+            'prime_mover_next_import_method' => $this->getPrimeMover()->getSystemInitialization()->getPrimeMoverImportMethods(),
+            'prime_mover_current_import_method' => $this->getPrimeMover()->getSystemInitialization()->getPrimeMoverImportMethods()
         ];
     }
     
@@ -294,9 +317,11 @@ class PrimeMoverValidationUtilities
     public function returnValidationProtocolImportProcessor()
     {
         return [
-            'multisite_migration_import_nonce' => 'nonce',
+            'prime_mover_import_nonce' => 'nonce',
             'multisite_blogid_to_import' => 'positive_int',
             'multisite_import_package_uploaded_file' => 'migration_package',
+            'prime_mover_next_import_method' => $this->getPrimeMover()->getSystemInitialization()->getPrimeMoverImportMethods(),
+            'prime_mover_current_import_method' => $this->getPrimeMover()->getSystemInitialization()->getPrimeMoverImportMethods()
         ];
     }
     
@@ -308,13 +333,15 @@ class PrimeMoverValidationUtilities
     public function returnValidationProtocolExportProcessor()
     {
         $args = [
-            'multisite_migration_export_nonce' => 'nonce',
+            'prime_mover_export_nonce' => 'nonce',
             'multisite_blogid_to_export' => 'positive_int',
             'multisite_export_options' => $this->getExportUtilities()->getValidExportOptions(),
             'multisite_export_location' => ['export_directory', 'default'],
-            'multisite_migration_encrypt_db' => ['true', 'false'],
-            'multisite_migration_dropbox_upload' => ['true', 'false'],
-            'multisite_migration_export_targetid' => 'positive_int'
+            'prime_mover_encrypt_db' => ['true', 'false'],
+            'prime_mover_dropbox_upload' => ['true', 'false'],
+            'prime_mover_export_targetid' => 'positive_int',
+            'prime_mover_next_export_method' => $this->getPrimeMover()->getSystemInitialization()->getPrimeMoverExportMethods(),
+            'prime_mover_current_export_method' => $this->getPrimeMover()->getSystemInitialization()->getPrimeMoverExportMethods()
         ]; 
         
         return $args;

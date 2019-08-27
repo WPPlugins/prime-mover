@@ -150,7 +150,7 @@ class PrimeMover
      * @compatible 5.6
      * @tested PrimeMoverFramework\Tests\TestPrimeMover::testInithooks() 
      */
-    public function multisiteMigrationLoadHooks()
+    public function primeMoverLoadHooks()
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -168,15 +168,15 @@ class PrimeMover
          * GUI hooks for export, import and delete section in Network -> Sites
          * Hooked methods class: PrimeMoverHookedMethods
          */
-        add_filter('manage_sites-network_columns', [$this, 'multisiteMigrationAddNetworkColumn'], 10, 1);
-        add_action('manage_sites_custom_column', [$this, 'multisiteMigrationExportSection'], 10, 2);
-        add_action('manage_sites_custom_column', [$this, 'multisiteMigrationImportSection'], 10, 2);
+        add_filter('manage_sites-network_columns', [$this, 'primeMoverAddNetworkColumn'], 10, 1);
+        add_action('manage_sites_custom_column', [$this, 'primeMoverExportSection'], 10, 2);
+        add_action('manage_sites_custom_column', [$this, 'primeMoverImportSection'], 10, 2);
         
-        add_action('admin_enqueue_scripts', [$this, 'multisiteMigrationEnqueueScripts'], 10, 1);        
+        add_action('admin_enqueue_scripts', [$this, 'primeMoverEnqueueScripts'], 10, 1);        
         add_action($notice_hook, [$this, 'multisiteShowNetworkAdminNotice'] );
         
         /** System Initialization hooks */
-        add_action('init', [$this, 'multisiteMigrationCreateFolder'], 1);
+        add_action('init', [$this, 'primeMoverCreateFolder'], 1);
         add_action('admin_init', [$this, 'multisiteInitializeWpFilesystemApi']);
         add_action('admin_init', [$this, 'initializeExportDirectoryProtection'], 11);
         add_action('admin_init', [$this, 'initializeTroubleShootingLog'], 12);
@@ -201,8 +201,8 @@ class PrimeMover
         add_filter('admin_body_class', [$this, 'addJsBodyClassOnNetworkSitesPage'], 10, 1);
         
         /** Single site support */        
-        add_action('multisite_migration_exporter_block', [$this, 'multisiteMigrationExportSection']);
-        add_action('multisite_migration_importer_block', [$this, 'multisiteMigrationImportSection']);
+        add_action('prime_mover_exporter_block', [$this, 'primeMoverExportSection']);
+        add_action('prime_mover_importer_block', [$this, 'primeMoverImportSection']);
         add_action('admin_menu', [$this, 'addExportImportOptionsSingleSite']);
         
         /** Basic menu related hooks */ 
@@ -266,9 +266,9 @@ class PrimeMover
      * @return array|void|string
      * @compatible 5.6
      */
-    public function multisiteMigrationAddNetworkColumn($column_headers = [])
+    public function primeMoverAddNetworkColumn($column_headers = [])
     {
-        return $this->getHookedMethods()->multisiteMigrationAddNetworkColumn($column_headers);
+        return $this->getHookedMethods()->primeMoverAddNetworkColumn($column_headers);
     }
     
     /**
@@ -288,9 +288,9 @@ class PrimeMover
      * @param number $blog_id
      * @compatible 5.6
      */
-    public function multisiteMigrationExportSection($column_name = '', $blog_id = 0)
+    public function primeMoverExportSection($column_name = '', $blog_id = 0)
     {
-        $this->getHookedMethods()->multisiteMigrationExportSection($column_name, $blog_id);
+        $this->getHookedMethods()->primeMoverExportSection($column_name, $blog_id);
     }
     
     /**
@@ -299,9 +299,9 @@ class PrimeMover
      * @param number $blog_id
      * @compatible 5.6
      */
-    public function multisiteMigrationImportSection($column_name = '', $blog_id = 0)
+    public function primeMoverImportSection($column_name = '', $blog_id = 0)
     {
-        $this->getHookedMethods()->multisiteMigrationImportSection($column_name, $blog_id);
+        $this->getHookedMethods()->primeMoverImportSection($column_name, $blog_id);
     }
 
     /**
@@ -309,9 +309,9 @@ class PrimeMover
      * @param string $hook
      * @compatible 5.6
      */
-    public function multisiteMigrationEnqueueScripts($hook = '')
+    public function primeMoverEnqueueScripts($hook = '')
     {
-        $this->getHookedMethods()->multisiteMigrationEnqueueScripts($hook);
+        $this->getHookedMethods()->primeMoverEnqueueScripts($hook);
     }
 
     /**
@@ -328,37 +328,37 @@ class PrimeMover
      * *******************
      * @compatible 5.6
      */
-    public function multisiteMigrationExportProcessor()
+    public function primeMoverExportProcessor()
     {
-        $this->getSystemProcessors()->multisiteMigrationExportProcessor();
+        $this->getSystemProcessors()->primeMoverExportProcessor();
     }
-    public function multisiteMigrationImportProcessor()
+    public function primeMoverImportProcessor()
     {
-        $this->getSystemProcessors()->multisiteMigrationImportProcessor();
+        $this->getSystemProcessors()->primeMoverImportProcessor();
     }
-    public function multisiteMigrationImportProgressProcessor()
+    public function primeMoverImportProgressProcessor()
     {
-        $this->getSystemProcessors()->multisiteMigrationImportProgressProcessor();
+        $this->getSystemProcessors()->primeMoverImportProgressProcessor();
     }
-    public function multisiteMigrationTempfileDeleteProcessor()
+    public function primeMoverTempfileDeleteProcessor()
     {
-        $this->getSystemProcessors()->multisiteMigrationTempfileDeleteProcessor();
+        $this->getSystemProcessors()->primeMoverTempfileDeleteProcessor();
     }
-    public function multisiteMigrationUploadsProcessor()
+    public function primeMoverUploadsProcessor()
     {
-        $this->getSystemProcessors()->multisiteMigrationUploadsProcessor();
+        $this->getSystemProcessors()->primeMoverUploadsProcessor();
     }
-    public function multisiteMigrationExportProgressProcessor()
+    public function primeMoverExportProgressProcessor()
     {
-        $this->getSystemProcessors()->multisiteMigrationExportProgressProcessor();
+        $this->getSystemProcessors()->primeMoverExportProgressProcessor();
     }
-    public function multisiteMigrationShutdownExportProcessor()
+    public function primeMoverShutdownExportProcessor()
     {
-        $this->getSystemProcessors()->multisiteMigrationShutdownExportProcessor();
+        $this->getSystemProcessors()->primeMoverShutdownExportProcessor();
     }
-    public function multisiteMigrationShutdownImportProcessor()
+    public function primeMoverShutdownImportProcessor()
     {
-        $this->getSystemProcessors()->multisiteMigrationShutdownImportProcessor();
+        $this->getSystemProcessors()->primeMoverShutdownImportProcessor();
     }
     public function primeMoverVerifyEncryptedPackage()
     {
@@ -369,9 +369,9 @@ class PrimeMover
      * ****************************
      * @compatible 5.6
      */
-    public function multisiteMigrationCreateFolder()
+    public function primeMoverCreateFolder()
     {
-        $this->getSystemInitialization()->multisiteMigrationCreateFolder();
+        $this->getSystemInitialization()->primeMoverCreateFolder();
     }
     public function multisiteInitializeWpFilesystemApi()
     {

@@ -18,5 +18,5 @@ if (! defined('ABSPATH')) {
 interface PrimeMoverSystemInitialize
 {
     public function multisiteInitializeWpFilesystemApi();
-    public function multisiteMigrationCreateFolder();
+    public function primeMoverCreateFolder();
 }

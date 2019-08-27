@@ -17,12 +17,12 @@ if (! defined('ABSPATH')) {
 
 interface PrimeMoverExport
 {
-    public function multisiteCreateTempfolderForThisSiteExport($blogid_to_export);
+    public function createTempfolderForThisSiteExport($blogid_to_export);
     public function multisiteCreateFoldername($blogid_to_export);
-    public function multisiteDumpDbForExport($blogid_to_export, $tmp_folderpath);
-    public function multisiteCopyBlogsdirFilesToTempfolder($blogid_to_export, $tmp_folderpath);
-    public function multisiteGenerateExportFootprintConfig($blogid_to_export, $tmp_folderpath);
-    public function multisiteZippedFolder($tmp_folderpath);
-    public function multisiteDeleteTemporaryFolder($tmp_folderpath);
-    public function multisiteGenerateDownloadUrl($results);
+    public function dumpDbForExport($blogid_to_export, $tmp_folderpath);
+    public function copyBlogsdirFilesToTempfolder($blogid_to_export, $tmp_folderpath);
+    public function generateExportFootprintConfig($blogid_to_export, $tmp_folderpath);
+    public function zippedFolder($tmp_folderpath);
+    public function deleteTemporaryFolder($tmp_folderpath);
+    public function generateDownloadUrl($results);
 }

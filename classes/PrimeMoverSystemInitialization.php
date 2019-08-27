@@ -129,11 +129,16 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     private $current_gearbox_packages;
     
     /** @var string */
-    private $multisite_migration_current_settings;
+    private $prime_mover_current_settings;
     
     /** @var array */
     private $prime_mover_ajax_actions;
     
+    /** @var array */
+    private $prime_mover_export_methods;
+    
+    /** @var array */
+    private $prime_mover_import_methods;
     /**
      * Constructor
      * @param PrimeMoverSystemAuthorization $system_authorization
@@ -166,7 +171,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->coresystem_functions = ['escapeshellarg', 'shell_exec', 'extension_loaded', 'popen'];
         $this->download_url = '';
         
-        $this->js_body_class = 'js-multisite-migration-sites-page';
+        $this->js_body_class = 'js-prime-mover-sites-page';
         $this->is_network_sites = false;
         $this->using_dev_args = false;
         $this->uploaderidentity = '';
@@ -175,29 +180,76 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->dev_args = [];
         $this->dev_args['reject_unsafe_urls'] = false;
         $this->dev_args['sslverify'] = false;
-        $this->dev_args['redirection'] = apply_filters('multisite_migration_filter_redirection_times', 10);
-        $this->dev_args['timeout'] = apply_filters('multisite_migration_filter_request_timeout', 18000);
+        $this->dev_args['redirection'] = apply_filters('prime_mover_filter_redirection_times', 10);
+        $this->dev_args['timeout'] = apply_filters('prime_mover_filter_request_timeout', 18000);
         
-        $this->backupsites_optionname = 'multisite_migration_backup_sites';
+        $this->backupsites_optionname = 'prime_mover_backup_sites';
         $this->encrypted_db = false;
         $this->basedirectorypath = 'basedir_backup_path';
         $this->controlpanelsettings = 'prime_mover_control_panel_settings';
         $this->error_log_file = 'prime_mover_error.log';  
-        $this->current_gearbox_packages = 'multisite_migration_current_gearbox_packages';
-        $this->multisite_migration_current_settings = 'multisite_migration_current_settings';
+        $this->current_gearbox_packages = 'prime_mover_current_gearbox_packages';
+        $this->prime_mover_current_settings = 'prime_mover_current_settings';
         
         $this->prime_mover_ajax_actions = [
-            'multisite_migration_process_export' => 'multisiteMigrationExportProcessor',
-            'multisite_migration_process_uploads' => 'multisiteMigrationUploadsProcessor',
-            'multisite_migration_process_import' => 'multisiteMigrationImportProcessor',
-            'multisite_migration_monitor_import_progress' => 'multisiteMigrationImportProgressProcessor',
-            'multisite_migration_monitor_export_progress' => 'multisiteMigrationExportProgressProcessor',
-            'multisite_tempfile_cancel' => 'multisiteMigrationTempfileDeleteProcessor',
-            'multisite_migration_shutdown_export_process' => 'multisiteMigrationShutdownExportProcessor',
-            'multisite_migration_shutdown_import_process' => 'multisiteMigrationShutdownImportProcessor',
+            'prime_mover_process_export' => 'primeMoverExportProcessor',
+            'prime_mover_process_uploads' => 'primeMoverUploadsProcessor',
+            'prime_mover_process_import' => 'primeMoverImportProcessor',
+            'prime_mover_monitor_import_progress' => 'primeMoverImportProgressProcessor',
+            'prime_mover_monitor_export_progress' => 'primeMoverExportProgressProcessor',
+            'multisite_tempfile_cancel' => 'primeMoverTempfileDeleteProcessor',
+            'prime_mover_shutdown_export_process' => 'primeMoverShutdownExportProcessor',
+            'prime_mover_shutdown_import_process' => 'primeMoverShutdownImportProcessor',
             'prime_mover_verify_encrypted_package' => 'primeMoverVerifyEncryptedPackage'       
             
             ];
+        
+        $this->prime_mover_export_methods = [
+            'createTempfolderForThisSiteExport',
+            'dumpDbForExport',
+            'copyBlogsdirFilesToTempfolder',
+            'generateExportFootprintConfig',
+            'optionallyExportPluginsThemes',
+            'optionallyRenameToTargetIds',
+            'zippedFolder',
+            'deleteTemporaryFolder',
+            'generateDownloadUrl',
+            'doPostExportProcessing'
+        ];
+        
+        $this->prime_mover_import_methods = [
+            'moveImportedFilesToUploads',
+            'unzipImportedZipPackageMigration',
+            'validateImportedSiteVsPackage',
+            'compareSystemFootprintImport',
+            'updateTargetMediaFilesWithNew',
+            'markTargetSiteUploadsInformation',
+            'multisiteOptionallyImportPluginsThemes',
+            'importDb',
+            'renameDbPrefix',
+            'searchAndReplace',
+            'activatePluginsIfNotActivated',
+            'restoreCurrentUploadsInformation',
+            'markImportSuccess'            
+        ];        
+    }
+    
+    /**
+     * Get Prime Mover import methods
+     * @return array|string[]
+     */
+    public function getPrimeMoverImportMethods()
+    {
+        return $this->prime_mover_import_methods;
+    }
+    
+    /**
+     * Get Prime Mover export methods
+     * @return array|string[]
+     */
+    public function getPrimeMoverExportMethods()
+    {
+        return $this->prime_mover_export_methods;
     }
     
     /**
@@ -215,7 +267,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getMigrationCurrentSettings()
     {
-        return $this->multisite_migration_current_settings;
+        return $this->prime_mover_current_settings;
     }
     
     /**
@@ -263,8 +315,32 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             $time = (int)PRIME_MOVER_SLOW_SECONDS;
         }
         if (defined('PRIME_MOVER_TEST_SLOW_PROCESSES') && PRIME_MOVER_TEST_SLOW_PROCESSES && $time) {
-            sleep($time);
+            $this->setProcessingDelay($time);
         }
+    }
+  
+    /**
+     * Set PHP-fpm request_terminate_timeout to 30 seconds
+     * In export process, this function is called in db export, copying media and copying plugins
+     * In import process, this function is called in restoring media, plugins and database
+     * Set the terminate timeout in such a way it exceeds request_terminate_timeout to reproduce issue
+     */
+    public function testRequestTerminateTimeout()
+    {
+        if (defined('PRIME_MOVER_TEST_REQUEST_TERMINATE_TIMEOUT') && PRIME_MOVER_TEST_REQUEST_TERMINATE_TIMEOUT) {
+            $seconds = (int)PRIME_MOVER_TEST_REQUEST_TERMINATE_TIMEOUT;            
+            $this->setProcessingDelay($seconds);
+        }
+    }
+ 
+    /**
+     * Set processing delay
+     * @param number $sleep
+     */
+    public function setProcessingDelay($sleep = 0)
+    {
+        $sleep = (int)$sleep;
+        sleep($sleep);
     }
     
     /**
@@ -343,7 +419,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getDevArgs()
     {
-        return apply_filters( 'multisite_migration_filter_request_dev_args', $this->dev_args);
+        return apply_filters( 'prime_mover_filter_request_dev_args', $this->dev_args);
     }
     
     /**
@@ -427,13 +503,13 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     public function getUserInput($method = 'post', $args, $validation_id = '', $mode = '', $blog_id = 0, $return_data = false, $return_error = false)
     {
         if ('post' === $method) {
-            return apply_filters('multisite_migration_validate_user_input_data', filter_input_array(INPUT_POST, $args), $validation_id, $mode, $blog_id, $return_data, $return_error);
+            return apply_filters('prime_mover_validate_user_input_data', filter_input_array(INPUT_POST, $args), $validation_id, $mode, $blog_id, $return_data, $return_error);
         }
         if ('get' === $method) {
-            return apply_filters('multisite_migration_validate_user_input_data', filter_input_array(INPUT_GET, $args), $validation_id, $mode, $blog_id, $return_data, $return_error);
+            return apply_filters('prime_mover_validate_user_input_data', filter_input_array(INPUT_GET, $args), $validation_id, $mode, $blog_id, $return_data, $return_error);
         }
         if ('server' === $method) {
-            return apply_filters('multisite_migration_validate_user_input_data', filter_input_array(INPUT_SERVER, $args), $validation_id, $mode, $blog_id, $return_data, $return_error);
+            return apply_filters('prime_mover_validate_user_input_data', filter_input_array(INPUT_SERVER, $args), $validation_id, $mode, $blog_id, $return_data, $return_error);
         }
         return [];
     }
@@ -596,12 +672,12 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Creates folder for storing exported sites
      * {@inheritDoc}
-     * @see PrimeMoverSystemInitialization::multisiteMigrationCreateFolder()
+     * @see PrimeMoverSystemInitialization::primeMoverCreateFolder()
      * Hooked to `init`
      * @compatible 5.6
      * @tested TestMigrationSystemInitialization::itCreatesPrimeMoverFolder()
      */
-    public function multisiteMigrationCreateFolder()
+    public function primeMoverCreateFolder()
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -652,7 +728,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         if (empty($upload_dir['basedir'])) {
             return $ret;
         }
-        $basedir = apply_filters( 'multisite_migration_filter_basebackup_dir', $upload_dir['basedir']);
+        $basedir = apply_filters( 'prime_mover_filter_basebackup_dir', $upload_dir['basedir']);
         $this->basebackupdir = $basedir;
         $realpath = realpath($basedir);
         
@@ -749,12 +825,16 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         
     /**
      * Get Multisite_export_folder_created
-     * @return boolean
      * @compatible 5.6
      * @tested TestMigrationSystemInitialization::itCreatesPrimeMoverFolder()
+     * @param boolean $doing_import
+     * @return boolean
      */
-    public function getMultisiteExportFolderCreated()
+    public function getMultisiteExportFolderCreated($doing_import = false)
     {
+        if ($doing_import) {
+            return true;
+        }
         return $this->multisite_export_folder_created;
     }
     
@@ -852,8 +932,17 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * Gets temporary import package path
      * @compatible 5.6
      */
-    public function getTemporaryImportPackagePath() 
-    {
+    public function getTemporaryImportPackagePath($import_blogid = 0) 
+    {        
+        if ( ! $import_blogid ) {
+            $import_blogid = $this->getImportBlogID();
+        }        
+        if ( ! $this->currentimportpackagepath && $import_blogid) {
+            $ret = apply_filters('prime_mover_get_import_progress', [], $import_blogid);
+            if ( ! empty($ret['unzipped_directory']) ) {
+                return $ret['unzipped_directory'];
+            }
+        }
         return $this->currentimportpackagepath;       
     }
     
@@ -861,8 +950,17 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * Gets temporary export package path
      * @compatible 5.6
      */
-    public function getTemporaryExportPackagePath() 
+    public function getTemporaryExportPackagePath($export_blogid = 0) 
     {
+        if ( ! $export_blogid ) {
+            $export_blogid = $this->getExportBlogID(); 
+        }               
+        if ( ! $this->currentexportpackagepath && $export_blogid) {
+            $ret = apply_filters('prime_mover_get_export_progress', [], $export_blogid);
+            if ( ! empty($ret['temp_folder_path']) ) {
+                return $ret['temp_folder_path'];
+            }
+        }
         return $this->currentexportpackagepath;
     }
     
@@ -1000,7 +1098,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getErrorLogOptionOfBlog($blog_id = 0)
     {
-        return 'multisite_migration_error_hash_' .  $blog_id;
+        return 'prime_mover_error_hash_' .  $blog_id;
     }
     
     /**
@@ -1123,7 +1221,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getErrorHashOption()
     {
-        return 'multisite_migration_error_hash_';
+        return 'prime_mover_error_hash_';
     }
     
     /**
@@ -1178,7 +1276,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             return $corecomponents;
         }         
         $corecomponents[] = plugin_basename(PRIME_MOVER_MAINPLUGIN_FILE);
-        return apply_filters('multisite_migration_get_core_components', $corecomponents);
+        return apply_filters('prime_mover_get_core_components', $corecomponents);
     }
     
     /**
@@ -1199,6 +1297,13 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getMaybeEncryptExportData()
     {
+        $blog_id = $this->getExportBlogID();
+        if ($blog_id && ! $this->encrypt_export_data) {
+            $ret = apply_filters('prime_mover_get_export_progress', [], $blog_id);
+            if (isset($ret['enable_encryption'])) {
+                return $ret['enable_encryption'];
+            }
+        }
         return $this->encrypt_export_data;        
     }
     
@@ -1219,6 +1324,13 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getMaybeRandomizeDbPrefix()
     {
+        $blog_id = $this->getExportBlogID();
+        if ( ! $this->randomize_db_prefix && $blog_id) {
+            $ret = apply_filters('prime_mover_get_export_progress', [], $blog_id);
+            if (isset($ret['mayberandomizedbprefix'])) {
+                return $ret['mayberandomizedbprefix'];
+            }
+        }       
         return $this->randomize_db_prefix;
     }
     
@@ -1237,6 +1349,13 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getRandomPrefix()
     {
+        $blog_id = $this->getExportBlogID();
+        if ( ! $this->random_db_prefix && $blog_id) {
+            $ret = apply_filters('prime_mover_get_export_progress', [], $blog_id);
+            if (isset($ret['randomizedbprefixstring'])) {
+                return $ret['randomizedbprefixstring'];
+            }
+        }  
         return $this->random_db_prefix;
     }
     

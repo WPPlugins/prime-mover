@@ -52,7 +52,7 @@ class PrimeMoverSystemUtilities
                 continue;
             }
             $filepath = $backup['filepath'];
-            $delete_result = $this->getSystemFunctions()->multisiteMigrationDoDelete($filepath);
+            $delete_result = $this->getSystemFunctions()->primeMoverDoDelete($filepath);
             if ($delete_result) {
                 $this->cleanOptionsRelatedToThisBackup($filepath, $blog_id);
             }
@@ -63,9 +63,9 @@ class PrimeMoverSystemUtilities
         
         if ($clean_all) {
             $dir_path = $this->getSystemInitialization()->getExportDirectoryPath($blog_id);
-            $this->getSystemFunctions()->multisiteMigrationDoDelete($dir_path); 
+            $this->getSystemFunctions()->primeMoverDoDelete($dir_path); 
         }
-        do_action('multisite_migration_after_allzipfiles_delete', $blog_id);
+        do_action('prime_mover_after_allzipfiles_delete', $blog_id);
     }
     
     /**
@@ -113,8 +113,8 @@ class PrimeMoverSystemUtilities
     public function initHooks()
     {
         add_filter('multsite_migration_targetplugin_status', [ $this, 'computeTargetPluginStatus'], 10, 3);
-        add_filter('multisite_migration_filter_theme_diff', [ $this, 'analyzeThemeDiff' ], 10, 1);
-        add_filter('multisite_migration_filter_target_childtheme_msg', [ $this, 'ifNotUsingChildDoesItExist'], 10, 2);
+        add_filter('prime_mover_filter_theme_diff', [ $this, 'analyzeThemeDiff' ], 10, 1);
+        add_filter('prime_mover_filter_target_childtheme_msg', [ $this, 'ifNotUsingChildDoesItExist'], 10, 2);
     }
     
     /**

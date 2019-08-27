@@ -48,10 +48,11 @@ class PrimeMoverShutdownUtilities
     
     /**
      * Delete error log before starting any processes
-     * @param int $blog_id
+     * @param number $blog_id
+     * @param boolean $process_initiated
      * @compatible 5.6
      */
-    public function multisiteMigrationDeleteErrorLog($blog_id = 0)
+    public function primeMoverDeleteErrorLog($blog_id = 0, $process_initiated = true)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -59,11 +60,14 @@ class PrimeMoverShutdownUtilities
         if ( ! $blog_id ) {
             return;
         }
+        if ($process_initiated) {
+            return;
+        }
         global $wp_filesystem;
         $error_log_file = $this->getSystemInitialization()->getErrorLogFile($blog_id);
         $error_log_path = $this->getPrimeMoverErrorPath($blog_id, $error_log_file);
         if ($wp_filesystem->exists($error_log_path)) {
-            $this->getSystemFunctions()->multisiteMigrationDoDelete($error_log_path);
+            $this->getSystemFunctions()->primeMoverDoDelete($error_log_path);
         }
         $error_hash_option = $this->getSystemInitialization()->getErrorHashOption();
         $log_option = $error_hash_option . $blog_id;
@@ -78,7 +82,7 @@ class PrimeMoverShutdownUtilities
     public function getParameters()
     {
         $args = [
-            'multisite_migration_errornonce' => FILTER_SANITIZE_STRING,            
+            'prime_mover_errornonce' => FILTER_SANITIZE_STRING,            
             'prime_mover_blogid' => FILTER_SANITIZE_NUMBER_INT,
         ];
         return $this->getSystemInitialization()->getUserInput('get', $args, 'shutdown_error_log', '', 0, true);        
@@ -111,10 +115,10 @@ class PrimeMoverShutdownUtilities
         if ( ! $blogid_having_error ) {
             return '';
         }
-        $error_nonce = wp_create_nonce('multisite_migration_errornonce' . $blogid_having_error);      
+        $error_nonce = wp_create_nonce('prime_mover_errornonce' . $blogid_having_error);      
         
         $errorlog_url = add_query_arg([
-            'multisite_migration_errornonce' => $error_nonce,            
+            'prime_mover_errornonce' => $error_nonce,            
             'prime_mover_blogid' => $blogid_having_error
         ], network_site_url());
 
@@ -128,11 +132,11 @@ class PrimeMoverShutdownUtilities
      * @return boolean
      * @compatibility 5.6
      */
-    public function multisiteMigrationErrorLogExist( $ret = false, $blogid = 0, $errorfilename = '' ) 
+    public function primeMoverErrorLogExist( $ret = false, $blogid = 0, $errorfilename = '' ) 
     {
         global $wp_filesystem;        
         if ( ! $blogid ) {
-            $blogid = $this->multisiteMigrationGetProcessedID();
+            $blogid = $this->primeMoverGetProcessedID();
         }        
         $error_log_file = $this->getPrimeMoverErrorPath($blogid, $errorfilename);          
         if ( $wp_filesystem->exists($error_log_file)) {
@@ -148,7 +152,7 @@ class PrimeMoverShutdownUtilities
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDeletesPackageOnFatalError() 
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDoesNotDeletePackageUserCreatedPackage()
      */
-    public function multisiteMigrationGetProcessedID() 
+    public function primeMoverGetProcessedID() 
     {
         $import_blogid = $this->getSystemInitialization()->getImportBlogID();
         $export_blogid = $this->getSystemInitialization()->getExportBlogID();
@@ -190,18 +194,19 @@ class PrimeMoverShutdownUtilities
     
     /**
      * Get Processed path
-     * @return string
-     * @compatibility 5.6
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDeletesPackageOnFatalError() 
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDoesNotDeletePackageUserCreatedPackage()
+     * @param number $blog_id
+     * @return string[]|mixed[]
+     * @compatibility 5.6
      */
-    public function multisiteMigrationGetProcessedPath() 
+    public function primeMoverGetProcessedPath($blog_id = 0) 
     {        
         $processed_paths = [];
         
-        $processed_paths[] = $this->getSystemInitialization()->getTemporaryImportPackagePath();
+        $processed_paths[] = $this->getSystemInitialization()->getTemporaryImportPackagePath($blog_id);
         $processed_paths[] = $this->getSystemInitialization()->getImportZipPath();
-        $processed_paths[] = $this->getSystemInitialization()->getTemporaryExportPackagePath();
+        $processed_paths[] = $this->getSystemInitialization()->getTemporaryExportPackagePath($blog_id);
         $processed_paths[] = $this->getSystemInitialization()->getExportZipPath();
         
         return $processed_paths;

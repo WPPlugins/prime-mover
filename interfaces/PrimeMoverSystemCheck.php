@@ -17,7 +17,7 @@ if (! defined('ABSPATH')) {
 
 interface PrimeMoverSystemCheck
 {
-    public function multisiteMigrationEssentialRequisites();
-    public function multisiteMigrationGenerateSystemFootprint();
-    public function multisiteMigrationZipDirectory($source, $destination);
+    public function primeMoverEssentialRequisites();
+    public function primeMoverGenerateSystemFootprint();
+    public function primeMoverZipDirectory($source, $destination);
 }

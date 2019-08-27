@@ -89,14 +89,14 @@ class PrimeMoverComponentAuxiliary
      */
     public function initHooks()
     {
-        add_action('multisite_migration_before_db_dump_export', [$this, 'backupControlPanelSettings'], 15);
-        add_action('multisite_migration_before_db_dump_export', [$this, 'backupGearBoxPackages'], 20);
-        add_action('multisite_migration_before_db_dump_export', [$this, 'sanitizePrimeMoverSetting'], 25);
+        add_action('prime_mover_before_db_dump_export', [$this, 'backupControlPanelSettings'], 15);
+        add_action('prime_mover_before_db_dump_export', [$this, 'backupGearBoxPackages'], 20);
+        add_action('prime_mover_before_db_dump_export', [$this, 'sanitizePrimeMoverSetting'], 25);
 
-        add_action('multisite_migration_after_db_dump_export', [$this, 'restoreControlPanelSettings'], 15);  
-        add_action('multisite_migration_after_db_dump_export', [$this, 'restoreGearBoxPackages'], 20);         
-        add_action('multisite_migration_shutdown_actions', [$this, 'restoreControlPanelSettings']);
-        add_action('multisite_migration_shutdown_actions', [$this, 'restoreGearBoxPackages']);
+        add_action('prime_mover_after_db_dump_export', [$this, 'restoreControlPanelSettings'], 15);  
+        add_action('prime_mover_after_db_dump_export', [$this, 'restoreGearBoxPackages'], 20);         
+        add_action('prime_mover_shutdown_actions', [$this, 'restoreControlPanelSettings']);
+        add_action('prime_mover_shutdown_actions', [$this, 'restoreGearBoxPackages']);
     }
     
     /**
@@ -328,7 +328,7 @@ class PrimeMoverComponentAuxiliary
         
         $delete = false;
         $current_filter = current_filter();
-        if ('multisite_migration_before_db_dump_export' === $current_filter) {
+        if ('prime_mover_before_db_dump_export' === $current_filter) {
             $delete = true;
         }
         $backups = $this->generateBackupFilesArray($blog_id, $delete);        

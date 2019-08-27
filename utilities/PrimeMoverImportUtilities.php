@@ -90,27 +90,49 @@ class PrimeMoverImportUtilities
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        add_action('multisite_migration_render_import_button', [$this, 'showCoreImportButton'], 10, 1);
-        add_action('multisite_migration_import_plugins', [ $this, 'multisiteMigrationImportPluginsFunc' ], 10, 2);
-        add_action('multisite_migration_import_themes', [ $this, 'multisiteMigrationImportThemesFunc' ], 10, 2);
+        add_action('prime_mover_render_import_button', [$this, 'showCoreImportButton'], 10, 1);
+        add_action('prime_mover_import_plugins', [ $this, 'primeMoverImportPluginsFunc' ], 10, 2);
+        add_action('prime_mover_import_themes', [ $this, 'primeMoverImportThemesFunc' ], 10, 2);
         
-        add_action('multisite_migration_do_after_import_button', [ $this, 'importWarnMismatchSite'], 3, 1);
-        add_action('multisite_migration_do_after_import_button', [ $this, 'importWrongFileType'], 4, 1);
-        add_action('multisite_migration_do_after_import_button', [ $this, 'importWarning'], 5, 1);
-        add_action('multisite_migration_do_after_import_button', [ $this, 'importDiffDialog'], 10, 1);
+        add_action('prime_mover_do_after_import_button', [ $this, 'importWarnMismatchSite'], 3, 1);
+        add_action('prime_mover_do_after_import_button', [ $this, 'importWrongFileType'], 4, 1);
+        add_action('prime_mover_do_after_import_button', [ $this, 'importWarning'], 5, 1);
+        add_action('prime_mover_do_after_import_button', [ $this, 'importDiffDialog'], 10, 1);
         
-        add_action('multisite_migration_do_after_import_button', [ $this, 'importCancelSuccess'], 15, 1);
-        add_action('multisite_migration_do_after_import_button', [ $this, 'importCancelFail'], 20, 1);
-        add_action('multisite_migration_do_after_import_button', [ $this, 'genericFailNotice'], 25, 1);
+        add_action('prime_mover_do_after_import_button', [ $this, 'importCancelSuccess'], 15, 1);
+        add_action('prime_mover_do_after_import_button', [ $this, 'importCancelFail'], 20, 1);
+        add_action('prime_mover_do_after_import_button', [ $this, 'genericFailNotice'], 25, 1);
         
-        add_filter('multisite_migration_filter_config_after_diff_check', [ $this, 'verifyPluginsThemesIncluded'], 15, 1);
-        add_filter('multisite_migration_filter_config_after_diff_check', [ $this, 'filterDiff'], 10, 1);    
+        add_filter('prime_mover_filter_config_after_diff_check', [ $this, 'verifyPluginsThemesIncluded'], 15, 1);
+        add_filter('prime_mover_filter_config_after_diff_check', [ $this, 'filterDiff'], 10, 1);    
         
-        add_action('multisite_migration_after_actual_import', [ $this, 'markedUpdateTrackerCompleted'], PHP_INT_MAX );
-        add_filter('multisite_migration_ajax_rendered_js_object', [$this, 'setRestoreModeDialogTexts'], 100, 1 );
-        add_filter('multisite_migration_filter_upload_phrase', [$this, 'singleSiteUploadInfoCompat'], 10, 3);
+        add_action('prime_mover_after_actual_import', [ $this, 'markedUpdateTrackerCompleted'], PHP_INT_MAX );
+        add_filter('prime_mover_ajax_rendered_js_object', [$this, 'setRestoreModeDialogTexts'], 100, 1 );
+        add_filter('prime_mover_filter_upload_phrase', [$this, 'singleSiteUploadInfoCompat'], 10, 3);
+        
+        add_filter('prime_mover_ajax_rendered_js_object', [$this, 'setImportProcessError'], 110, 1 );
     }    
 
+    /**
+     * Setup ongoing import process error
+     * @param array $args
+     * @return array
+     */
+    public function setImportProcessError( array $args )
+    {       
+        $args['prime_mover_importprocess_error_message'] = esc_js(
+            "<p>" . sprintf(__('Import process fails for site ID : {{BLOGID}}. Retry is attempted but still fails after %s seconds.', 'prime-mover'), '<strong>{{RETRYSECONDS}}</strong>') . "</p>" .
+            "<p>" . '<strong>' . __('Server Error : {{PROGRESSSERVERERROR}}', 'prime-mover') . '</strong>' . "</p>" .
+            "<p>" . __('Error occurs while processing', 'prime-mover') . ' ' . "<strong>{{IMPORTMETHODWITHERROR}}</strong>" . ' ' . __('method.', 'prime-mover') . "</p>" .
+            "<p><strong>" . sprintf(__('Can you try increasing the web server timeout beyond %s', 'prime-mover'), '<strong>{{FIXEDSECONDS}}</strong>') . ' ' . __('seconds', 'prime-mover') ."?</strong></p>" .
+            "<p>" . __('This might help resolve this issue when restoring/importing large sites.', 'prime-mover') . "</p>"
+            );        
+        
+        $args['prime_mover_unknown_import_process_error'] = esc_js(__('unknown', 'prime-mover'));
+        
+        return $args;
+    }
+    
     /**
      * Single site alternative upload URL replace
      * @param array $upload_phrase
@@ -157,13 +179,13 @@ class PrimeMoverImportUtilities
     public function setRestoreModeDialogTexts( array $args ) 
     {
         
-        $args['multisite_migration_upload_package_mode'] = esc_js(__('Upload package', 'prime-mover'));
-        $args['multisite_migration_restorewithinserver_mode'] = esc_js(__('Restore within server backup', 'prime-mover'));
-        $args['multisite_migration_encrypted_note'] = apply_filters('prime_mover_encryption_note_text', '');
+        $args['prime_mover_upload_package_mode'] = esc_js(__('Upload package', 'prime-mover'));
+        $args['prime_mover_restorewithinserver_mode'] = esc_js(__('Restore within server backup', 'prime-mover'));
+        $args['prime_mover_encrypted_note'] = apply_filters('prime_mover_encryption_note_text', '');
         
-        $args['multisite_migration_restore_remote_url_mode'] = esc_js(__('Restore from a remote URL package', 'prime-mover'));
-        $args['multisite_migration_restore_encrypted_package_warning'] = esc_js(__('Yes', 'prime-mover'));
-        $args['multisite_migration_restore_noencryption_warning'] = esc_js(__('No', 'prime-mover'));
+        $args['prime_mover_restore_remote_url_mode'] = esc_js(__('Restore from a remote URL package', 'prime-mover'));
+        $args['prime_mover_restore_encrypted_package_warning'] = esc_js(__('Yes', 'prime-mover'));
+        $args['prime_mover_restore_noencryption_warning'] = esc_js(__('No', 'prime-mover'));
         
         return $args;
     }
@@ -182,21 +204,21 @@ class PrimeMoverImportUtilities
         $mobile_class = '';
         $button_text = sprintf( esc_html__('Restore blog ID: %d', 'prime-mover'), $blog_id );
         if (wp_is_mobile()) {
-            $mobile_class = 'multisite_migration_is_mobile';
+            $mobile_class = 'prime_mover_is_mobile';
             $button_text = esc_html__('Restore', 'prime-mover');
         }
         if ( ! is_multisite() ) {
             $button_text = esc_html__('Import', 'prime-mover');
         }
     ?>
-       <label for="js-multisite_migration_importing_blog_<?php echo esc_attr($blog_id) ; ?>" id="js-multisite-migration-browseupload-label-<?php echo esc_attr($blog_id) ; ?>" class="button-primary multisite-migration-fileupload-label">
+       <label for="js-prime_mover_importing_blog_<?php echo esc_attr($blog_id) ; ?>" id="js-prime-mover-browseupload-label-<?php echo esc_attr($blog_id) ; ?>" class="button-primary prime-mover-fileupload-label">
            <?php echo $button_text; ?>
        </label>
-	    	<input name ="multisite_migration_importbrowsefile" 
+	    	<input name ="prime_mover_importbrowsefile" 
 	    			type ="file"
-	    			class = "multisite_migration_importbrowsefile js-multisite_migration_importbrowsefile <?php echo esc_attr($mobile_class);?>"
+	    			class = "prime_mover_importbrowsefile js-prime_mover_importbrowsefile <?php echo esc_attr($mobile_class);?>"
 	    			accept ="<?php echo esc_attr(implode(",", $this->getImporter()->getSystemInitialization()->getZipMimeTypes())); ?>"
-	    			id ="js-multisite_migration_importing_blog_<?php echo esc_attr($blog_id) ; ?>"
+	    			id ="js-prime_mover_importing_blog_<?php echo esc_attr($blog_id) ; ?>"
 	    			data-multisiteblogid = "<?php echo esc_attr($blog_id); ?>" />    
     <?php       
     }
@@ -207,8 +229,8 @@ class PrimeMoverImportUtilities
      */
     public function markedUpdateTrackerCompleted() 
     {        
-        $this->getImporter()->getProgressHandlers()->updateTrackerProgress(esc_html__('Import done.', 'prime-mover'));  
-        sleep(3);
+        $this->getImporter()->getProgressHandlers()->updateTrackerProgress(esc_html__('Import done.', 'prime-mover'));         
+        $this->getImporter()->getSystemInitialization()->setProcessingDelay(3);
     }
     
     /**
@@ -258,7 +280,7 @@ class PrimeMoverImportUtilities
             return;
         }
         ?>
-        <div style="display:none;" id="js-multisite-migration-cancel-import-diff-fail-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Import Cancelled!', 'prime-mover')?>"> 
+        <div style="display:none;" id="js-prime-mover-cancel-import-diff-fail-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Import Cancelled!', 'prime-mover')?>"> 
 			<p><?php esc_html_e('You cancel the import. Nothing is changed on the server.', 'prime-mover'); ?></p>  	  	
         </div>
     <?php
@@ -276,7 +298,7 @@ class PrimeMoverImportUtilities
             return;   
         }
         ?>
-        <div style="display:none;" id="js-multisite-migration-import-generic-fail-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Error!', 'prime-mover')?>"> 
+        <div style="display:none;" id="js-prime-mover-import-generic-fail-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Error!', 'prime-mover')?>"> 
 			<p></p>  	  	
         </div>
     <?php
@@ -293,7 +315,7 @@ class PrimeMoverImportUtilities
             return;   
         }
         ?>
-        <div style="display:none;" id="js-multisite-migration-cancel-import-diff-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Import Cancelled!', 'prime-mover')?>"> 
+        <div style="display:none;" id="js-prime-mover-cancel-import-diff-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Import Cancelled!', 'prime-mover')?>"> 
 			<p><?php esc_html_e('You cancel the import and temp file deleted. Nothing is changed on the server.', 'prime-mover')  ?></p>  	  	
         </div>
     <?php
@@ -310,7 +332,7 @@ class PrimeMoverImportUtilities
             return;   
         }
         ?>
-        <div style="display:none;" id="js-multisite-migration-wrong-importedsite-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Error!', 'prime-mover')?>"> 
+        <div style="display:none;" id="js-prime-mover-wrong-importedsite-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Error!', 'prime-mover')?>"> 
 			<p><?php echo $this->getImporter()->getSystemInitialization()->returnCommonWrongTargetSiteError(); ?></p>  	  	
         </div>
     <?php
@@ -327,7 +349,7 @@ class PrimeMoverImportUtilities
             return;   
         }
         ?>
-        <div style="display:none;" id="js-multisite-migration-wrong-filetype-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Error!', 'prime-mover')?>"> 
+        <div style="display:none;" id="js-prime-mover-wrong-filetype-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Error!', 'prime-mover')?>"> 
 			<p><?php esc_html_e('Invalid file type or corrupted zip file.', 'prime-mover'); ?></p>  	  	
         </div>
     <?php
@@ -344,7 +366,7 @@ class PrimeMoverImportUtilities
             return;   
         }
         ?>
-        <div style="display:none;" id="js-multisite-migration-import-warning-confirm-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Heads Up!', 'prime-mover')?>"> 
+        <div style="display:none;" id="js-prime-mover-import-warning-confirm-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Heads Up!', 'prime-mover')?>"> 
           <p class="js-prime-mover-upload-option-selected prime-mover-upload-option-selected">
           <?php echo esc_html__('It will take around ', 'prime-mover') . ' ' . "<span id='js-prime-mover-computed-uploadtime'></span>" . ' ' . 
           esc_html__('to upload this package based on your upload speed.', 'prime-mover'); ?></p>
@@ -352,18 +374,18 @@ class PrimeMoverImportUtilities
     	  <p><?php esc_html_e('Please verify that the following restoration information is correct:', 'prime-mover') ?></p>
     	  
     	  <ul>
-    	      <li class="restoration-mode-prime-mover-li" id="js-restoration-mode-prime-mover"><strong><?php esc_html_e('Restoration mode', 'prime-mover');?></strong>: <span class="js-multisite-migration-warning-restoration-mode"></span></li> 
-    	      <li class="restoration-source-prime-mover-li" id="js-restoration-source-prime-mover"><strong><?php esc_html_e('Source', 'prime-mover');?></strong>: <span class="js-multisite-migration-warning-source-of-origin"></span></li>
+    	      <li class="restoration-mode-prime-mover-li" id="js-restoration-mode-prime-mover"><strong><?php esc_html_e('Restoration mode', 'prime-mover');?></strong>: <span class="js-prime-mover-warning-restoration-mode"></span></li> 
+    	      <li class="restoration-source-prime-mover-li" id="js-restoration-source-prime-mover"><strong><?php esc_html_e('Source', 'prime-mover');?></strong>: <span class="js-prime-mover-warning-source-of-origin"></span></li>
     	      <li class="restoration-package-size-prime-mover-li" id="js-restoration-package-size-prime-mover"><strong><?php esc_html_e('Package size', 'prime-mover');?></strong>: <span class="js-prime-mover-package-size-dialog"></span></li> 
     	      <?php if (is_multisite() ) { ?>   	      
-    	      <li class="restoration-blog-id-prime-mover" id="js-restoration-blog-id-prime-mover"><strong><?php esc_html_e('Target blog ID', 'prime-mover');?></strong>: <span class="js-multisite-migration-warning-target-blog-id"></span></li>
+    	      <li class="restoration-blog-id-prime-mover" id="js-restoration-blog-id-prime-mover"><strong><?php esc_html_e('Target blog ID', 'prime-mover');?></strong>: <span class="js-prime-mover-warning-target-blog-id"></span></li>
     	      <?php } ?>
-    	      <li class="restoration-site-title-prime-mover-li" id="js-restoration-site-title-prime-mover"><strong><?php esc_html_e('Site title', 'prime-mover');?></strong>: <span class="js-multisite-migration-warning-target-site-title"></span></li>
-    	      <li class="restoration-encrypted-database-prime-mover-li" id="js-restoration-encrypted-database-prime-mover"><strong><?php esc_html_e('Encrypted database', 'prime-mover');?></strong>: <span class="js-multisite-migration-warning-restoring-encrypted"></span></li>
+    	      <li class="restoration-site-title-prime-mover-li" id="js-restoration-site-title-prime-mover"><strong><?php esc_html_e('Site title', 'prime-mover');?></strong>: <span class="js-prime-mover-warning-target-site-title"></span></li>
+    	      <li class="restoration-encrypted-database-prime-mover-li" id="js-restoration-encrypted-database-prime-mover"><strong><?php esc_html_e('Encrypted database', 'prime-mover');?></strong>: <span class="js-prime-mover-warning-restoring-encrypted"></span></li>
     	      <li class="restoration-encrypted-mediafiles-prime-mover-li" id="js-restoration-encrypted-mediafiles-prime-mover"><strong><?php esc_html_e('Encrypted media files', 'prime-mover');?></strong>: <span class="js-prime-mover-encrypted-media"></span></li>
-    	      <li class="restoration-description-prime-mover-li" id="js-restoration-description-prime-mover"><strong><?php esc_html_e('Description', 'prime-mover');?></strong>: <span class="js-multisite-migration-warning-scope-mode"></span></li>
+    	      <li class="restoration-description-prime-mover-li" id="js-restoration-description-prime-mover"><strong><?php esc_html_e('Description', 'prime-mover');?></strong>: <span class="js-prime-mover-warning-scope-mode"></span></li>
     	  </ul>    	  
-    	  <p><span class="js-multisite-migration-encrypted-package-note multisite-migration-encrypted-package-note"></span> <?php esc_html_e('To be safe, make sure you have backups ready.', 'prime-mover'); ?> <strong><?php  esc_html_e('Are you sure you want to do this?', 'prime-mover'); ?></strong></p>   	  	
+    	  <p><span class="js-prime-mover-encrypted-package-note prime-mover-encrypted-package-note"></span> <?php esc_html_e('To be safe, make sure you have backups ready.', 'prime-mover'); ?> <strong><?php  esc_html_e('Are you sure you want to do this?', 'prime-mover'); ?></strong></p>   	  	
         </div>
     <?php
     }
@@ -379,7 +401,7 @@ class PrimeMoverImportUtilities
             return;   
         }
         ?>
-        <div style="display:none;" id="js-multisite-migration-import-diff-confirm-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Warning', 'prime-mover')?>!"></div>
+        <div style="display:none;" id="js-prime-mover-import-diff-confirm-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Warning', 'prime-mover')?>!"></div>
     <?php
     }
     
@@ -389,7 +411,7 @@ class PrimeMoverImportUtilities
      * @param array $import_data
      * @param number $blog_id
      */
-    public function multisiteMigrationImportThemesFunc($import_data = [], $blog_id = 0)
+    public function primeMoverImportThemesFunc($import_data = [], $blog_id = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -445,12 +467,12 @@ class PrimeMoverImportUtilities
         $source_hash = $this->getImporter()->getSystemFunctions()->hashEntity($template_path_package);
         $target_hash = $this->getImporter()->getSystemFunctions()->hashEntity($template_path_wpcontent);
         if ($source_hash === $target_hash) {
-            do_action('multisite_migration_log_processed_events', "THEME HASHES MATCHED, NO NEED TO COPY: $template_path_package TO: $template_path_wpcontent", $blog_id, 'import', 'handleThemeImport', $this);
+            do_action('prime_mover_log_processed_events', "THEME HASHES MATCHED, NO NEED TO COPY: $template_path_package TO: $template_path_wpcontent", $blog_id, 'import', 'handleThemeImport', $this);
             return;
         }
         
         $this->getImporter()->getSystemFunctions()->enableMaintenanceDuringImport();        
-        $this->getImporter()->getSystemFunctions()->multisiteMigrationDoDelete($template_path_wpcontent);
+        $this->getImporter()->getSystemFunctions()->primeMoverDoDelete($template_path_wpcontent);
         
         //Re-create blank theme directory
         $theme_make_directory_result = $wp_filesystem->mkdir($template_path_wpcontent);
@@ -459,7 +481,7 @@ class PrimeMoverImportUtilities
         }
         
         //Copy theme files from import package to themes dir
-        do_action('multisite_migration_log_processed_events', "COPYING THEME: $template_path_package TO: $template_path_wpcontent", $blog_id, 'import', 'handleThemeImport', $this);
+        do_action('prime_mover_log_processed_events', "COPYING THEME: $template_path_package TO: $template_path_wpcontent", $blog_id, 'import', 'handleThemeImport', $this);
         $copy_directory_result	= $this->getSystemCheckUtilities()->copyDir($template_path_package, $template_path_wpcontent);
         if (is_wp_error($copy_directory_result)) {
             return;
@@ -500,7 +522,7 @@ class PrimeMoverImportUtilities
      * @param array $import_data
      * @param number $blog_id
      */
-    public function multisiteMigrationImportPluginsFunc($import_data = [], $blog_id = 0)
+    public function primeMoverImportPluginsFunc($import_data = [], $blog_id = 0)
     {                
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -518,12 +540,12 @@ class PrimeMoverImportUtilities
 
         $fp = $this->getLockUtilities()->openLockFile($lock_file, false);
         if ( ! $fp ) {
-            do_action('multisite_migration_log_processed_events', "ERROR: Failed to open plugins copy lock file.", $blog_id, 'import', 'multisiteMigrationImportPluginsFunc', $this);
+            do_action('prime_mover_log_processed_events', "ERROR: Failed to open plugins copy lock file.", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
             return;
         }
         
         if ($this->getLockUtilities()->createProcessLockFile($fp)) {
-            do_action('multisite_migration_log_processed_events', "Obtained plugin lock file. Starting copying plugins..", $blog_id, 'import', 'multisiteMigrationImportPluginsFunc', $this);
+            do_action('prime_mover_log_processed_events', "Obtained plugin lock file. Starting copying plugins..", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
             $this->getImporter()->getProgressHandlers()->updateTrackerProgress(esc_html__('Importing plugins..', 'prime-mover'));
             foreach ($plugins as $plugin => $version) {
                 //Formulate plugin path at plugins dir
@@ -548,13 +570,13 @@ class PrimeMoverImportUtilities
                 $source_hash = $this->getImporter()->getSystemFunctions()->hashEntity($plugins_imported_package_path);
                 $target_hash = $this->getImporter()->getSystemFunctions()->hashEntity($plugin_path_target);
                 if ($source_hash === $target_hash) {
-                    do_action('multisite_migration_log_processed_events', "PLUGIN HASHES MATCHED, NO NEED TO COPY: $plugins_imported_package_path TO: $plugin_path_target", $blog_id, 'import', 'multisiteMigrationImportPluginsFunc', $this);
+                    do_action('prime_mover_log_processed_events', "PLUGIN HASHES MATCHED, NO NEED TO COPY: $plugins_imported_package_path TO: $plugin_path_target", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
                     continue;
                 }
                 
                 //Plugin exist in package, delete old plugin at plugins directory
                 $this->getImporter()->getSystemFunctions()->enableMaintenanceDuringImport();
-                $this->getImporter()->getSystemFunctions()->multisiteMigrationDoDelete($plugin_path_target);
+                $this->getImporter()->getSystemFunctions()->primeMoverDoDelete($plugin_path_target);
                 
                 //Re-create blank plugin directory
                 if ($ds) {
@@ -576,19 +598,19 @@ class PrimeMoverImportUtilities
                     continue;
                 }
                 
-                do_action('multisite_migration_log_processed_events', "COPYING: $plugins_imported_package_path TO: $plugin_path_target", $blog_id, 'import', 'multisiteMigrationImportPluginsFunc', $this);
-                do_action('multisite_migration_log_processed_events', "Copy directory result:", $blog_id, 'import', 'multisiteMigrationImportPluginsFunc', $this);
-                do_action('multisite_migration_log_processed_events', $copy_directory_result, $blog_id, 'import', 'multisiteMigrationImportPluginsFunc', $this);
+                do_action('prime_mover_log_processed_events', "COPYING: $plugins_imported_package_path TO: $plugin_path_target", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
+                do_action('prime_mover_log_processed_events', "Copy directory result:", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
+                do_action('prime_mover_log_processed_events', $copy_directory_result, $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
                 
                 $this->getImporter()->getSystemFunctions()->disableMaintenanceDuringImport();
             }
             
             $unlock = $this->getLockUtilities()->unLockFile($fp);
             if ($unlock) {
-                do_action('multisite_migration_log_processed_events', "Plugin processing completed, lock successfully released.", $blog_id, 'import', 'multisiteMigrationImportPluginsFunc', $this);
+                do_action('prime_mover_log_processed_events', "Plugin processing completed, lock successfully released.", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
             }            
         } else {
-            do_action('multisite_migration_log_processed_events', "ERROR: Failed to obtain Dropbox lock file.", $blog_id, 'import', 'multisiteMigrationImportPluginsFunc', $this);            
+            do_action('prime_mover_log_processed_events', "ERROR: Failed to obtain Dropbox lock file.", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);            
             return;
         }       
         $this->getLockUtilities()->closeLock($fp);
@@ -790,7 +812,7 @@ class PrimeMoverImportUtilities
             $package_type = reset($package_type_data); 
         }
         if ( ! $package_type && $delete_if_invalid) {
-            $this->getImporter()->getSystemFunctions()->multisiteMigrationDoDelete($tmp_path);
+            $this->getImporter()->getSystemFunctions()->primeMoverDoDelete($tmp_path);
         }
         if ($array_type && is_array($result) && ! empty($result)) {
             return $result;

@@ -106,32 +106,32 @@ class PrimeMoverDownloadUtilities
         if ( ! $hash || ! $blog_id ) {
             return;
         }
-        do_action('multisite_migration_log_processed_events', 'Stream download request received', $blog_id, 'export', 'streamDownload', $this);
+        do_action('prime_mover_log_processed_events', 'Stream download request received', $blog_id, 'export', 'streamDownload', $this);
         $proceed = false;
         $remote_url_request = false;
         
-        if ($this->isShaString($hash, 256) && empty($params['multisite_migration_download_nonce'])) {
+        if ($this->isShaString($hash, 256) && empty($params['prime_mover_download_nonce'])) {
             $remote_url_request = true;
         }
-        if ( ! $remote_url_request && empty($params['multisite_migration_download_nonce']) ) {
+        if ( ! $remote_url_request && empty($params['prime_mover_download_nonce']) ) {
             return;
         }
         
-        $nonce = $params['multisite_migration_download_nonce'];
-        $action = 'multisite_migration_download_package_' . $blog_id;        
+        $nonce = $params['prime_mover_download_nonce'];
+        $action = 'prime_mover_download_package_' . $blog_id;        
         $proceed = $this->validateIfUserIsAuthenticatedByCapability($proceed, $remote_url_request, $nonce, $action, $blog_id);        
         
         $input_server = $this->getSystemInitialization()->getUserInput('server', ['HTTP_X_PRIME_MOVER_DOMAIN' => 'FILTER_VALIDATE_DOMAIN', 'HTTP_X_PRIME_MOVER_AUTHORIZATION' => 'FILTER_SANITIZE_STRING'], 
             'download_authorization_parameters', '', 0, true, true);
         if ( ! $proceed && ! empty($input_server['HTTP_X_PRIME_MOVER_DOMAIN']) && ! empty($input_server['HTTP_X_PRIME_MOVER_AUTHORIZATION']) ) {
-            $proceed = apply_filters('multisite_migration_stream_download', $proceed, $blog_id, $remote_url_request, $hash, $input_server);
+            $proceed = apply_filters('prime_mover_stream_download', $proceed, $blog_id, $remote_url_request, $hash, $input_server);
         }        
         if ( ! $proceed ) {
             status_header(401);
             exit;
         }
         if ($remote_url_request && $proceed) {
-            do_action('multisite_migration_log_processed_events', 'Stream download request authenticated using authorization headers', $blog_id, 'export', 'streamDownload', $this);
+            do_action('prime_mover_log_processed_events', 'Stream download request authenticated using authorization headers', $blog_id, 'export', 'streamDownload', $this);
         }
         $download_path = get_option($hash);
         if ( ! $download_path ) {
@@ -141,7 +141,7 @@ class PrimeMoverDownloadUtilities
         if (file_exists($download_path)) {
             $this->streamDownloadHelper($blog_id, $download_path, $remote_url_request, $params);
         } else {
-            do_action('multisite_migration_log_processed_events', 'Stream download not found', $blog_id, 'export', 'streamDownload', $this);
+            do_action('prime_mover_log_processed_events', 'Stream download not found: ' . $download_path, $blog_id, 'export', 'streamDownload', $this);
             status_header(404);
         }        
         exit;
@@ -159,11 +159,11 @@ class PrimeMoverDownloadUtilities
     private function validateIfUserIsAuthenticatedByCapability($proceed = false, $remote_url_request = false, $nonce = '', $action = '', $blog_id = 0)
     {
         if ( ! $remote_url_request && $this->getSystemAuthorization()->isUserAuthorized() && wp_verify_nonce($nonce, $action)) {
-            do_action('multisite_migration_log_processed_events', 'Stream download request authenticated using capability check and nonce', $blog_id, 'export', 'validateIfUserIsAuthenticatedByCapability', $this);
+            do_action('prime_mover_log_processed_events', 'Stream download request authenticated using capability check and nonce', $blog_id, 'export', 'validateIfUserIsAuthenticatedByCapability', $this);
             $proceed = true;
         }
         if ( ! $proceed && $remote_url_request && is_user_logged_in() && $this->getSystemAuthorization()->isUserAuthorized()) {
-            do_action('multisite_migration_log_processed_events', 'Stream download request authenticated using capability check.', $blog_id, 'export', 'validateIfUserIsAuthenticatedByCapability', $this);
+            do_action('prime_mover_log_processed_events', 'Stream download request authenticated using capability check.', $blog_id, 'export', 'validateIfUserIsAuthenticatedByCapability', $this);
             $proceed = true;
         }
         return $proceed;
@@ -187,14 +187,14 @@ class PrimeMoverDownloadUtilities
         if (ob_get_level()) {
             ob_end_clean();
         }
-        do_action('multisite_migration_log_processed_events', 'Streaming download now', $blog_id, 'export', 'streamDownloadHelper', $this);        
+        do_action('prime_mover_log_processed_events', 'Streaming download now', $blog_id, 'export', 'streamDownloadHelper', $this);        
         $this->getSystemFunctions()->readfileChunked($download_path, false);
         if ( ! $remote_url_request ) {
             if (file_exists($download_path)) {
                 unlink($download_path);
             }
             delete_option($params['prime_mover_export_hash']);
-            do_action('multisite_migration_log_processed_events', 'Deleted download path and option', $blog_id, 'export', 'streamDownloadHelper', $this);
+            do_action('prime_mover_log_processed_events', 'Deleted download path and option', $blog_id, 'export', 'streamDownloadHelper', $this);
         }
     }
     
@@ -220,12 +220,12 @@ class PrimeMoverDownloadUtilities
     private function getParameters()
     {
         $args = [
-            'multisite_migration_download_nonce' => FILTER_SANITIZE_STRING,
+            'prime_mover_download_nonce' => FILTER_SANITIZE_STRING,
             'prime_mover_export_hash' => FILTER_SANITIZE_STRING,
             'prime_mover_blogid' => FILTER_SANITIZE_NUMBER_INT,
         ];
         
-        $args = apply_filters('multisite_migration_filter_stream_download_args', $args );        
+        $args = apply_filters('prime_mover_filter_stream_download_args', $args );        
         return $this->getSystemInitialization()->getUserInput('get', $args, 'download_stream_parameters', '', 0, true);  
     }
     

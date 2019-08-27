@@ -43,6 +43,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param PrimeMoverSystemChecks $system_checks
      * @param PrimeMoverSystemFunctions $system_functions
      * @param PrimeMoverProgressHandlers $progress_handlers
+     * @audited
      */
     public function __construct(
         PrimeMoverSystemAuthorization $system_authorization,
@@ -64,6 +65,7 @@ class PrimeMoverExporter implements PrimeMoverExport
     /**
      * Get export modes that includes plugins/themes
      * @return string[]
+     * @audited
      */
     public function getCanExportPluginsThemes()
     {
@@ -73,6 +75,7 @@ class PrimeMoverExporter implements PrimeMoverExport
     /**
      * Get stream filters
      * @return \Codexonics\PrimeMoverFramework\streams\PrimeMoverStreamFilters
+     * @audited
      */
     public function getStreamFilters()
     {
@@ -83,6 +86,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Get system functions
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions
      * @compatible 5.6
+     * @audited
      */
     public function getSystemFunctions()
     {
@@ -93,6 +97,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Get System Initialization
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization
      * @compatible 5.6
+     * @audited
      */
     public function getSystemInitialization()
     {
@@ -103,6 +108,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Get System checks
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemChecks
      * @compatible 5.6
+     * @audited
      */
     public function getSystemChecks()
     {
@@ -113,41 +119,19 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Exporter hooks
      * @compatible 5.6
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itAddsExporterHooks()
+     * @audited
      */
     public function exporterHooks()
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
-        }
-        //Step1, create a folder for storing the exported files for this specific site only
-        add_filter('multisite_migration_do_export', [$this, 'multisiteCreateTempfolderForThisSiteExport'], 0, 2);
+        }        
+        foreach ($this->getSystemInitialization()->getPrimeMoverExportMethods() as $export_method) {            
+            add_filter("prime_mover_export_{$export_method}", [$this, $export_method], 10, 2);
+        }  
         
-        //Step2, dump dB for this subsite to the temporary folder
-        add_filter('multisite_migration_do_export', [$this, 'multisiteDumpDbForExport'], 10, 2);
-        
-        //Step3, copy media files of this subsite (from blogs dir ) to the temporary folder
-        add_filter('multisite_migration_do_export', [$this, 'multisiteCopyBlogsdirFilesToTempfolder'], 20, 2);
-        
-        //Step4, generate configuration foot print of activated plugins and themes.
-        add_filter('multisite_migration_do_export', [$this, 'multisiteGenerateExportFootprintConfig'], 30, 2);
-        
-        //Step5, optionally export plugins and themes if user wants to
-        add_filter('multisite_migration_do_export', [$this, 'multisiteOptionallyExportPluginsThemes'], 40, 2);
-  
-        //Step6, optionally adjust ids to target (non-multisite only)
-        add_filter('multisite_migration_do_export', [$this, 'multisiteOptionallyRenameToTargetIds'], 50, 2);
-        
-        //Step7, zipped the folder
-        add_filter('multisite_migration_do_export', [$this, 'multisiteZippedFolder'], 60, 2);
-        
-        //Step8, delete the temporary folder
-        add_filter('multisite_migration_do_export', [$this, 'multisiteDeleteTemporaryFolder'], 70, 2);
-        
-        //Step9, generate download URL
-        add_filter('multisite_migration_do_export', [$this, 'multisiteGenerateDownloadUrl'], 80, 2);
-        
-        //Step10, post export processing..
-        add_filter('multisite_migration_do_export', [$this, 'doPostExportProcessing'], 90, 2);
+        add_filter('prime_mover_save_return_export_progress', [$this, 'saveExportProgressData'], 10, 4);
+        add_filter('prime_mover_get_export_progress', [$this, 'getExportProgressData'], 10, 2);
     }
     
     /**
@@ -156,48 +140,44 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param number $blogid_to_export
      * @return void|
      * @compatible 5.6
+     * @audited
      */
-    public function multisiteOptionallyExportPluginsThemes($ret = [], $blogid_to_export = 0)
+    public function optionallyExportPluginsThemes($ret = [], $blogid_to_export = 0)
     {        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
-        }        
+        }       
+        $ret = apply_filters('prime_mover_get_export_progress', $ret, $blogid_to_export);
         if (isset($ret['error'])) {
-            //Errors now detected, bail out and inform user
             return $ret;
         }
         $this->getSystemInitialization()->setSlowProcess();
-
-        //Check if user wants export plugins/themes
         $export_mode = $ret['multisite_export_options'];
         $allowed = $this->getCanExportPluginsThemes();
         
-        if ( ! in_array($export_mode, $allowed, true)) {
-            return $ret;
+        if ( ! in_array($export_mode, $allowed, true)) {            
+            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'optionallyRenameToTargetIds', 'optionallyExportPluginsThemes');
         }
-        
-        //Check if we have the exported site system footprint
         if (! isset($ret['export_system_footprint'])) {
-            return $ret;
+            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'optionallyRenameToTargetIds', 'optionallyExportPluginsThemes');
         }
-        
-        //All set. Proceed.
-        //Export plugins
         $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Exporting plugins', 'prime-mover'), 'export' );        
-        do_action('multisite_migration_export_plugins', $ret);
-        
-        //Export themes
+        do_action('prime_mover_export_plugins', $ret);
+
         $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Exporting themes', 'prime-mover'), 'export' );
-        do_action('multisite_migration_export_themes', $ret);
+        do_action('prime_mover_export_themes', $ret);
         
-        do_action('multisite_migration_log_processed_events', $ret, $blogid_to_export, 'export', 'multisiteOptionallyExportPluginsThemes', $this);
-        return $ret;
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'optionallyExportPluginsThemes', $this);        
+        $this->getSystemInitialization()->testRequestTerminateTimeout();
+
+        return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'optionallyRenameToTargetIds', 'optionallyExportPluginsThemes');
     }
     
     /**
      * Get System Authorization
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization
      * @compatible 5.6
+     * @audited
      */
     public function getSystemAuthorization()
     {
@@ -208,6 +188,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Get progress handlers
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverProgressHandlers
      * @compatible 5.6
+     * @audited
      */
     public function getProgressHandlers() 
     {
@@ -218,64 +199,48 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Create tempfolder for this site export
      * @param number $blogid_to_export
      * {@inheritDoc}
-     * @see PrimeMoverExport::multisiteCreateTempfolderForThisSiteExport()
+     * @see PrimeMoverExport::createTempfolderForThisSiteExport()
      * @compatible 5.6
+     * @audited
      */
-    public function multisiteCreateTempfolderForThisSiteExport($ret = [], $blogid_to_export = 0)
+    public function createTempfolderForThisSiteExport($ret = [], $blogid_to_export = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        $this->getSystemInitialization()->setSlowProcess();
-        //Include WP FileSystem
+        $this->getSystemInitialization()->setSlowProcess();        
         global $wp_filesystem;
-        
-        //Validate blog ID
-        $blogid_to_export			= (int) $blogid_to_export;
+        $blogid_to_export = (int) $blogid_to_export;
         if ($blogid_to_export < 1) {
-            $ret['error']			= esc_html__('Blog ID is not defined', 'prime-mover');
+            $ret['error'] = esc_html__('Blog ID is not defined', 'prime-mover');
             return $ret;
         }
         $this->getSystemInitialization()->setExportBlogID( $blogid_to_export );
         $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Creating temp folder', 'prime-mover'), 'export' );
-        
-        //Main site export folder where zips folders/zips are placed
+
         $main_site_export_folder	= $this->getSystemInitialization()->getMultisiteExportFolderPath() . $blogid_to_export . DIRECTORY_SEPARATOR;
-        
-        //Check if main site export folder exist
         if (false === $wp_filesystem->exists($main_site_export_folder)) {
-            
-            //Main folder does not yet exist, create
             wp_mkdir_p($main_site_export_folder);
         }
         
         if (false === $wp_filesystem->exists($main_site_export_folder)) {
-            $ret['error']				= esc_html__('Unable to create site export folders. Check permission.', 'prime-mover');
+            $ret['error'] = esc_html__('Unable to create site export folders. Check permission.', 'prime-mover');
             return $ret;
         }
-        
-        //At this point main site export folder should be created
-        //Generate a unique zip foldername
-        $folder_name				= $this->multisiteCreateFoldername($blogid_to_export);
-        
-        //Formulate folder path for the zip folder to be created
-        $folder_path_export			= $main_site_export_folder. $folder_name;
-        
-        //Make export folder
+        $folder_name = $this->multisiteCreateFoldername($blogid_to_export);
+        $folder_path_export = $main_site_export_folder. $folder_name;
         if (wp_mkdir_p($folder_path_export)) {
-            $ret['temp_folder_path']	= $folder_path_export.DIRECTORY_SEPARATOR;
+            $ret['temp_folder_path'] = $folder_path_export.DIRECTORY_SEPARATOR;
             $this->getSystemInitialization()->setTemporaryExportPackagePath($ret['temp_folder_path']);
         }
         
         if (false === $wp_filesystem->exists($folder_path_export)) {
-            //Export folder not created
-            $ret['error']				= esc_html__('Uable to create export folder for zip files. Check permission.', 'prime-mover');
+            $ret['error'] = esc_html__('Uable to create export folder for zip files. Check permission.', 'prime-mover');
             return $ret;
         }
         
-        do_action('multisite_migration_log_processed_events', $ret, $blogid_to_export, 'export', 'multisiteCreateTempfolderForThisSiteExport', $this);
-        
-        return $ret;
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'createTempfolderForThisSiteExport', $this);       
+        return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'dumpDbForExport', 'createTempfolderForThisSiteExport');
     }
         
     /**
@@ -285,6 +250,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * {@inheritDoc}
      * @see PrimeMoverExport::multisiteCreateFoldername()
      * @compatible 5.6
+     * @audited
      */
     public function multisiteCreateFoldername($blogid_to_export = 0)
     {
@@ -303,14 +269,15 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Handle random db prefix change
      * @param array $ret
      * @return boolean
+     * @audited
      */
     private function handleRandomdBPrefix($ret = [])
     {
         $randomize_db_prefix = false;
         $export_target_id = 1;
         $is_target_set = false;
-        if ( ! empty($ret['multisite_migration_export_targetid']) ) {
-            $export_target_id = (int)$ret['multisite_migration_export_targetid'];
+        if ( ! empty($ret['prime_mover_export_targetid']) ) {
+            $export_target_id = (int)$ret['prime_mover_export_targetid'];
             $is_target_set = true;
         }
         if ($export_target_id > 0 && $is_target_set) {
@@ -321,7 +288,10 @@ class PrimeMoverExporter implements PrimeMoverExport
         $updated_prefix = $random_string . '_';
         $this->getSystemInitialization()->setRandomDbPrefix($updated_prefix);
         
-        return $randomize_db_prefix;
+        $ret['mayberandomizedbprefix'] = $randomize_db_prefix;
+        $ret['randomizedbprefixstring'] = strtolower($updated_prefix);
+        
+        return $ret;
     }
     
     /**
@@ -329,7 +299,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param number $blogid_to_export
      * @param string $tmp_folderpath
      * {@inheritDoc}
-     * @see PrimeMoverExport::multisiteDumpDbForExport()
+     * @see PrimeMoverExport::dumpDbForExport()
      * @compatible 5.6
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itDumpsDbforExportWhenAllSet()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itDoesNotDumpWhenNotAuthorized()
@@ -337,13 +307,15 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itDumpsEncryptedWhenCoreOnlyAndKeySet()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itReturnsErrorWhenExporterDetectsError()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itDumpsDbForDevSiteWithNoPassword() 
+     * @audited
      * 
      */
-    public function multisiteDumpDbForExport($ret = [], $blogid_to_export = 0)
+    public function dumpDbForExport($ret = [], $blogid_to_export = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }        
+        $ret = apply_filters('prime_mover_get_export_progress', $ret, $blogid_to_export);
         
         if (isset($ret['error'])) {
             return $ret;
@@ -353,7 +325,8 @@ class PrimeMoverExporter implements PrimeMoverExport
         $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Dumping database', 'prime-mover'), 'export' );         
         $use_mysqldump_php = true;
                 
-        $randomize_db_prefix = $this->handleRandomdBPrefix($ret);
+        $ret = $this->handleRandomdBPrefix($ret);
+        $randomize_db_prefix = $ret['mayberandomizedbprefix'];
         $encrypt = $this->maybeEncryptDatabaseDump($ret);
         $target_path = $this->getTargetDumpPath($ret, $blogid_to_export);
         $clean_tables = $this->getTablesToExport($blogid_to_export);
@@ -361,39 +334,42 @@ class PrimeMoverExporter implements PrimeMoverExport
             $ret['error'] = esc_html__('Unable to dump database, please check that your database is not empty or these tables exists.', 'prime-mover');
             return $ret;
         }        
-        
+        $ret['enable_encryption'] = $encrypt;
         if ($encrypt) {
             $this->getSystemInitialization()->setEncryptExportData(true);
-            do_action('multisite_migration_encrypted_db_command_generated', $ret, $blogid_to_export);
+            do_action('prime_mover_encrypted_db_command_generated', $ret, $blogid_to_export);
         }
         $filter_export_data = false;
         if ($encrypt || $randomize_db_prefix) {
             $filter_export_data = true;
         }
-        do_action('multisite_migration_before_db_dump_export', $blogid_to_export, $ret);
+        do_action('prime_mover_before_db_dump_export', $blogid_to_export, $ret);
         if ($use_mysqldump_php) {
-            do_action('multisite_migration_log_processed_events', 'Starting MySQLdump using PHP', $blogid_to_export, 'export', 'multisiteDumpDbForExport', $this);
+            do_action('prime_mover_log_processed_events', 'Starting MySQLdump using PHP', $blogid_to_export, 'export', 'dumpDbForExport', $this);
             $this->getSystemFunctions()->temporarilyIncreaseMemoryLimits();
             $dump_result = $this->executeDumpUsingPHP($filter_export_data, $target_path, $clean_tables);
         } 
-        do_action('multisite_migration_after_db_dump_export', $blogid_to_export, $ret);
+        do_action('prime_mover_after_db_dump_export', $blogid_to_export, $ret);
         if ( ! empty($dump_result['error']) ) {
             $ret['error'] = $dump_result['error'];
             return $ret;
-        }
+        }        
+        $ret['exported_db_tables'] = apply_filters('prime_mover_filter_tables', $clean_tables, $ret, $blogid_to_export);          
         
-        $ret['exported_db_tables'] = apply_filters('prime_mover_filter_tables', $clean_tables, $ret, $blogid_to_export);  
-        $ret['enable_encryption'] = $encrypt;
-        
-        do_action('multisite_migration_log_processed_events', $ret, $blogid_to_export, 'export', 'multisiteDumpDbForExport', $this);
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'dumpDbForExport', $this);
+        $this->getSystemInitialization()->testRequestTerminateTimeout();
 
-        return $ret;
+        /**
+         * Export not yet done, mark as ongoing and save ongoing progress
+         */        
+        return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'copyBlogsdirFilesToTempfolder', 'dumpDbForExport');
     }
 
     /**
      * Checks if dump should be encrypted
      * @param array $ret
      * @return boolean
+     * @audited
      */
     private function maybeEncryptDatabaseDump($ret = [])
     {
@@ -411,6 +387,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param array $ret
      * @param number $blogid_to_export
      * @return string
+     * @audited
      */
     private function getTargetDumpPath($ret = [], $blogid_to_export = 0)
     {
@@ -430,6 +407,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Clean Tables to export
      * @param number $blogid_to_export
      * @return array
+     * @audited
      */
     private function getTablesToExport($blogid_to_export = 0)
     {
@@ -453,6 +431,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param number $blogid_to_export
      * @param array $clean_tables
      * @return string
+     * @audited
      */
     private function generateMySQLDumpShellCommand($ret = [], $blogid_to_export = 0, $clean_tables = [])
     {
@@ -480,7 +459,7 @@ class PrimeMoverExporter implements PrimeMoverExport
         $password_phrase = ' ';
         if (false === $no_password) {
             $password_phrase = ' -p'. $db_password;
-            $password_phrase = apply_filters('multisite_migration_passwordless_dump', $password_phrase);
+            $password_phrase = apply_filters('prime_mover_passwordless_dump', $password_phrase);
         }
         
         $dump_command = $mysqldump_path . ' '.
@@ -498,11 +477,12 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param string $db_encryption_key
      * @param array $ret
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itDumpsDbforExportWhenAllSet()
+     * @audited
      */
     private function maybeEncryptDbIfRequested($db_encryption_key = '', $ret = [])
     {    
-        if (defined('PRIME_MOVER_GEARBOX_VERSION') && isset($ret['multisite_migration_encrypt_db'])
-            && 'true' === $ret['multisite_migration_encrypt_db'] && $db_encryption_key) {
+        if (defined('PRIME_MOVER_GEARBOX_VERSION') && isset($ret['prime_mover_encrypt_db'])
+            && 'true' === $ret['prime_mover_encrypt_db'] && $db_encryption_key) {
             return true;
         }
 
@@ -515,6 +495,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param string $target_path
      * @param array $clean_tables
      * @return array
+     * @audited
      */
     private function executeDumpUsingPHP($filter_export_data = false, $target_path = '', $clean_tables = [])
     {
@@ -567,7 +548,7 @@ class PrimeMoverExporter implements PrimeMoverExport
             if ($socket) {
                 $mysql_server = 'mysql:unix_socket=' . $socket . ';dbname=' . DB_NAME;
             }
-            do_action('multisite_migration_log_processed_events', $mysql_server, 0, 'export', 'executeDumpUsingPHP', $this);
+            do_action('prime_mover_log_processed_events', $mysql_server, 0, 'export', 'executeDumpUsingPHP', $this);
             $dump = new IMysqldump\Mysqldump($mysql_server, DB_USER, DB_PASSWORD, $dumpSettings);
             
             if ($filter_export_data) {
@@ -591,6 +572,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param boolean $filter_export_data
      * @param string $target_path
      * @return array
+     * @audited
      */
     private function executeDumpUsingShellFunctions($command = '', $filter_export_data = false, $target_path = '')
     {
@@ -609,7 +591,7 @@ class PrimeMoverExporter implements PrimeMoverExport
             $dump_ret['error'] = esc_html__('Error in MySQLdump shell using popen.', 'prime-mover');
             return $dump_ret;
         }
-        $this->getSystemFunctions()->multisiteMigrationDoDelete($target_path);
+        $this->getSystemFunctions()->primeMoverDoDelete($target_path);
         while(!feof($handle)){
             $line = fgets($handle);
             if ($filter_export_data) {
@@ -628,6 +610,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Get MySQL dump - PHP parameters
      * @param array $clean_tables
      * @return array[]
+     * @audited
      */
     private function getMySQLDumpPHPParameters($clean_tables = [])
     {
@@ -675,15 +658,16 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param number $blogid_to_export
      * @param string $tmp_folderpath
      * {@inheritDoc}
-     * @see PrimeMoverExport::multisiteCopyBlogsdirFilesToTempfolder()
+     * @see PrimeMoverExport::copyBlogsdirFilesToTempfolder()
      * @compatible 5.6
+     * @audited
      */
-    public function multisiteCopyBlogsdirFilesToTempfolder($ret = [], $blogid_to_export = 0)
+    public function copyBlogsdirFilesToTempfolder($ret = [], $blogid_to_export = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        
+        $ret = apply_filters('prime_mover_get_export_progress', $ret, $blogid_to_export);
         if (isset($ret['error'])) {
             //Errors now detected, bail out and inform user
             return $ret;
@@ -697,20 +681,26 @@ class PrimeMoverExporter implements PrimeMoverExport
         }
 
         if ('dbonly_export' === $ret['multisite_export_options']) {
-            return $ret;
+            /**
+             * dB only export, save ongoing progress and move on to next step
+             */            
+            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'generateExportFootprintConfig', 'copyBlogsdirFilesToTempfolder');
         }
 
         if ('development_package' === $ret['multisite_export_options']) {
-            return $ret;
+            /**
+             * Dev package, save ongoing progress and move on to next step
+             */
+            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'generateExportFootprintConfig', 'copyBlogsdirFilesToTempfolder');
         }
         
         //Blog dir path of the exported blog
         $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Copying media files', 'prime-mover'), 'export' );
-        $blogsdir_exported_blog			=	$this->getSystemFunctions()->multisiteMigrationGetBlogsDirPath($blogid_to_export);
-        $tmp_folderpath					=  $ret['temp_folder_path'];
+        $blogsdir_exported_blog = $this->getSystemFunctions()->primeMoverGetBlogsDirPath($blogid_to_export);
+        $tmp_folderpath = $ret['temp_folder_path'];
         
         //Blogs dir target copy path
-        $blogsdir_target_copy_path		=	$tmp_folderpath . $blogid_to_export . DIRECTORY_SEPARATOR;
+        $blogsdir_target_copy_path = $tmp_folderpath . $blogid_to_export . DIRECTORY_SEPARATOR;
         
         //If source directory exist, copy blogs.dir to target path   
         $exportdir_slug = $this->getSystemInitialization()->getMultisiteExportFolderSlug();
@@ -720,8 +710,8 @@ class PrimeMoverExporter implements PrimeMoverExport
             $skip = [];
         }
         
-        $skip = apply_filters('multisite_migration_excluded_filesfolders_export', $skip, $ret, $blogid_to_export);        
-        $excluded_filetypes = apply_filters('multisite_migration_excluded_filetypes_export', [], $ret, $blogid_to_export);
+        $skip = apply_filters('prime_mover_excluded_filesfolders_export', $skip, $ret, $blogid_to_export);        
+        $excluded_filetypes = apply_filters('prime_mover_excluded_filetypes_export', [], $ret, $blogid_to_export);
         global $wp_filesystem;
         if (is_dir($blogsdir_exported_blog)) {            
             $make_directory_result	= $wp_filesystem->mkdir($blogsdir_target_copy_path);
@@ -731,33 +721,42 @@ class PrimeMoverExporter implements PrimeMoverExport
             //Error handling
             if (false === $make_directory_result) {
                 $ret['error']	= esc_html__('Error creating a directory insides plugin export directory.', 'prime-mover');
+                return $ret;
             } elseif (is_wp_error($copy_directory_result)) {
                 $ret['error']	= $copy_directory_result->get_error_message();
+                return $ret;
             }
         } else {
             //Uploads does not exist
             $ret['error'] = esc_html__('Uploads directory of this blog does not seem to exist.', 'prime-mover');
+            return $ret;
         }     
         
         $ret['blogsdir_target_copy_path'] = $blogsdir_target_copy_path;
-        do_action('multisite_migration_log_processed_events', $ret, $blogid_to_export, 'export', 'multisiteCopyBlogsdirFilesToTempfolder', $this);
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'copyBlogsdirFilesToTempfolder', $this);
         
-        return $ret;
+        $this->getSystemInitialization()->testRequestTerminateTimeout();
+        
+        /**
+         * Export not yet done, mark as ongoing and save ongoing progress
+         */
+        return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'generateExportFootprintConfig', 'copyBlogsdirFilesToTempfolder');
     }
     
     /**
      *
      * Generate footprint data of activated plugins and themes of this sub-site export
      * {@inheritDoc}
-     * @see PrimeMoverExport::multisiteGenerateExportFootprintConfig()
+     * @see PrimeMoverExport::generateExportFootprintConfig()
      * @compatible 5.6
+     * @audited
      */
-    public function multisiteGenerateExportFootprintConfig($ret = [], $blogid_to_export = 0)
+    public function generateExportFootprintConfig($ret = [], $blogid_to_export = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        
+        $ret = apply_filters('prime_mover_get_export_progress', $ret, $blogid_to_export);
         if (isset($ret['error'])) {
             //Errors now detected, bail out and inform user
             return $ret;
@@ -769,10 +768,11 @@ class PrimeMoverExporter implements PrimeMoverExport
         $tmp_folderpath = $ret['temp_folder_path'];
         
         //Generate system footprint during this export
-        $export_system_footprint = $this->getSystemChecks()->multisiteMigrationGenerateSystemFootprint($blogid_to_export, $tmp_folderpath, $ret);
+        $export_system_footprint = $this->getSystemChecks()->primeMoverGenerateSystemFootprint($blogid_to_export, $tmp_folderpath, $ret);
         
         //Validate system footprint data
-        $valid_system_footprint = $this->getSystemFunctions()->multisiteMigrationValidateFootprintData($export_system_footprint);
+        $footprint_analysis = $this->getSystemFunctions()->primeMoverValidateFootprintData($export_system_footprint);
+        $valid_system_footprint = $footprint_analysis['overall_valid'];        
         $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Generating config', 'prime-mover'), 'export' );
         if (true === $valid_system_footprint) {
             //Add exported tables to footprint
@@ -789,20 +789,26 @@ class PrimeMoverExporter implements PrimeMoverExport
             $put_results = $wp_filesystem->put_contents($tmp_folderpath . 'footprint.json', $construct_message);
             $blog_id_otherfiles = $blogid_to_export;
             
-            if ( ! empty($ret['multisite_migration_export_targetid']) ) {
-                $blog_id_otherfiles = $ret['multisite_migration_export_targetid'];
+            if ( ! empty($ret['prime_mover_export_targetid']) ) {
+                $blog_id_otherfiles = $ret['prime_mover_export_targetid'];
             }
-            do_action( 'multisite_migration_write_otherfiles', $tmp_folderpath, $blog_id_otherfiles, $export_system_footprint );
+            do_action( 'prime_mover_write_otherfiles', $tmp_folderpath, $blog_id_otherfiles, $export_system_footprint );
             
             if (false === $put_results) {
                 $ret['error'] = esc_html__('Error putting footprint files.', 'prime-mover');
+                return $ret;
             }
         } else {
-            $ret['error'] = esc_html__('Invalid system footprint', 'prime-mover');
+            $ret['error'] = $footprint_analysis['errors'];
+            return $ret;
         }
         
-        do_action('multisite_migration_log_processed_events', $ret, $blogid_to_export, 'export', 'multisiteGenerateExportFootprintConfig', $this);
-        return $ret;
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'generateExportFootprintConfig', $this);
+        
+        /**
+         * Export not yet done, mark as ongoing and save ongoing progress
+         */       
+        return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'optionallyExportPluginsThemes', 'generateExportFootprintConfig');
     }
   
     /**
@@ -810,27 +816,32 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param array $ret
      * @param number $blogid_to_export
      * @return array
+     * @audited
      */
-    public function multisiteOptionallyRenameToTargetIds($ret = [], $blogid_to_export = 0)
+    public function optionallyRenameToTargetIds($ret = [], $blogid_to_export = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        
+        $ret = apply_filters('prime_mover_get_export_progress', $ret, $blogid_to_export);
         if (isset($ret['error'])) {
             //Errors now detected, bail out and inform user
             return $ret;
         }
         
-        if ( empty($ret['multisite_migration_export_targetid']) ) {            
-            return $ret;
+        if ( empty($ret['prime_mover_export_targetid']) ) {
+            /**
+             * We don't need this method if we dont customize target ID, save ongoing process
+             * and move on to next step
+             */              
+            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'zippedFolder', 'optionallyRenameToTargetIds');
         }
         
         global $wp_filesystem;
         clearstatcache();
         
         $tmp_folderpath = $ret['temp_folder_path'];
-        $export_target_id = $ret['multisite_migration_export_targetid'];
+        $export_target_id = $ret['prime_mover_export_targetid'];
         
         /**
          * SQL file renaming
@@ -873,22 +884,26 @@ class PrimeMoverExporter implements PrimeMoverExport
         
         $ret['temp_folder_path'] = $target_temp_destination;
         $ret['blogsdir_target_copy_path'] = $target_temp_destination . $export_target_id . DIRECTORY_SEPARATOR;
-        
-        return $ret;
+
+        /**
+         * Export not yet done, mark as ongoing and save ongoing progress
+         */
+        return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'zippedFolder', 'optionallyRenameToTargetIds');
     }
     
     /**
      * Zipped export directory
      * {@inheritDoc}
-     * @see PrimeMoverExport::multisiteZippedFolder()
+     * @see PrimeMoverExport::zippedFolder()
      * @compatible 5.6
+     * @audited
      */
-    public function multisiteZippedFolder($ret = [], $blogid_to_export = 0)
+    public function zippedFolder($ret = [], $blogid_to_export = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        
+        $ret = apply_filters('prime_mover_get_export_progress', $ret, $blogid_to_export);
         if (isset($ret['error'])) {
             //Errors now detected, bail out and inform user
             return $ret;
@@ -901,7 +916,7 @@ class PrimeMoverExporter implements PrimeMoverExport
             
             $enable_media_encryption = apply_filters('prime_mover_enable_media_encryption', false, $ret);
             $ret['encrypted_media'] = $enable_media_encryption;
-            $this->getSystemChecks()->multisiteMigrationZipDirectory($blogsdir_target_copy_path, $media_zip_target, $enable_media_encryption);
+            $this->getSystemChecks()->primeMoverZipDirectory($blogsdir_target_copy_path, $media_zip_target, $enable_media_encryption);
             
             $wp_filesystem->rmdir($blogsdir_target_copy_path, true);
             do_action('prime_mover_before_zipping_package', $enable_media_encryption, $blogid_to_export, $ret);
@@ -911,16 +926,17 @@ class PrimeMoverExporter implements PrimeMoverExport
         
         //Let's zipped the temporary export directory
         //Define the source
-        $tmp_folderpath				= 	$ret['temp_folder_path'];
-        $target_export_zip_basename	=	basename($tmp_folderpath);
-        $target_export_file_name	=	$target_export_zip_basename.'.zip';
-        $target_zip_path			=	$this->getSystemInitialization()->getMultisiteExportFolderPath() . $blogid_to_export . DIRECTORY_SEPARATOR . $target_export_file_name;
+        $tmp_folderpath = $ret['temp_folder_path'];
+        $target_export_zip_basename = basename($tmp_folderpath);
+        $target_export_file_name = $target_export_zip_basename.'.zip';
+        $target_zip_path = $this->getSystemInitialization()->getMultisiteExportFolderPath() . $blogid_to_export . DIRECTORY_SEPARATOR . $target_export_file_name;
         $this->getSystemInitialization()->setExportZipPath( $target_zip_path );
         $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Zipping folders', 'prime-mover'), 'export' );
         
-        $zip_success =	$this->getSystemChecks()->multisiteMigrationZipDirectory($tmp_folderpath, $target_zip_path);
+        $zip_success =	$this->getSystemChecks()->primeMoverZipDirectory($tmp_folderpath, $target_zip_path);
         if ( ! isset($zip_success['close']) || ! isset($zip_success['non_conforming'] ) ) {
-            $ret['error'] =	$ret['error']	= esc_html__('Zip failed! The returned result is undefined.', 'prime-mover');
+            $ret['error'] = esc_html__('Zip failed! The returned result is undefined.', 'prime-mover');
+            return $ret;
         }
         $close = $zip_success['close'];
         $non_conforming = $zip_success['non_conforming'];
@@ -928,27 +944,31 @@ class PrimeMoverExporter implements PrimeMoverExport
             //Successfully zipped
             $ret['target_zip_path']	=	$target_zip_path;
         } elseif ( ! empty($non_conforming) ) {
-            $ret['error'] =	$ret['error']	= esc_html__('Zip failed! Some file paths exceed Windows MAX_PATH limit.', 'prime-mover');
+            $ret['error'] = esc_html__('Zip failed! Some file paths exceed Windows MAX_PATH limit.', 'prime-mover');
+            return $ret;
         } else {
             //Not successfully zipped
-            $ret['error'] =	$ret['error']	= esc_html__('Zip failed! Please check if you have zip extension enabled.', 'prime-mover');
-        }
-        
-        do_action('multisite_migration_log_processed_events', $ret, $blogid_to_export, 'export', 'multisiteZippedFolder', $this);
-        return $ret;
+            $ret['error'] = esc_html__('Zip failed! Please check if you have zip extension enabled.', 'prime-mover');
+            return $ret;
+        }        
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'zippedFolder', $this);
+
+        return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'deleteTemporaryFolder', 'zippedFolder');
     }
     
     /**
      * Delete temporary export folder
      * {@inheritDoc}
-     * @see PrimeMoverExport::multisiteDeleteTemporaryFolder()
+     * @see PrimeMoverExport::deleteTemporaryFolder()
      * @compatible 5.6
+     * @audited
      */
-    public function multisiteDeleteTemporaryFolder($ret = [], $blogid_to_export = 0)
+    public function deleteTemporaryFolder($ret = [], $blogid_to_export = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
+        $ret = apply_filters('prime_mover_get_export_progress', $ret, $blogid_to_export);
         if (isset($ret['error'])) {
             //Errors now detected, bail out and inform user
             return $ret;
@@ -956,32 +976,39 @@ class PrimeMoverExporter implements PrimeMoverExport
         $this->getSystemInitialization()->setSlowProcess();
         
         global $wp_filesystem;        
-        $tmp_folderpath				= 	$ret['temp_folder_path'];
+        $tmp_folderpath = $ret['temp_folder_path'];
         $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Deleting temp folder', 'prime-mover'), 'export' );
         
-        $delete_result				=	$wp_filesystem->rmdir($tmp_folderpath, true);
+        $delete_result = $wp_filesystem->rmdir($tmp_folderpath, true);
         if (false === $delete_result) {
-            $ret['error']			=	esc_html__('Unable to delete temporary directory', 'prime-mover');
+            $ret['error'] = esc_html__('Unable to delete temporary directory', 'prime-mover');
+            return $ret;
         }
-        do_action('multisite_migration_log_processed_events', $ret, $blogid_to_export, 'export', 'multisiteDeleteTemporaryFolder', $this);
-        return $ret;
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'deleteTemporaryFolder', $this);        
+
+        /**
+         * Export not yet done, mark as ongoing and save ongoing progress
+         */
+        return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'generateDownloadUrl', 'deleteTemporaryFolder');
     }
     
     /**
      * Generate download URL
      * {@inheritDoc}
-     * @see PrimeMoverExport::multisiteGenerateDownloadUrl()
+     * @see PrimeMoverExport::generateDownloadUrl()
      * @compatible 5.6
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itGeneratesDownloadURLWhenAllSet()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itDoesNotGenerateDownloadURLNotAuthorized()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itGeneratesDownloadURLWhenExportDirectoryOn()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itGeneratesDownloadUrlWhenExportDirectoryOff()
+     * @audited
      */
-    public function multisiteGenerateDownloadUrl($ret = [], $blogid_to_export = 0)
+    public function generateDownloadUrl($ret = [], $blogid_to_export = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
+        $ret = apply_filters('prime_mover_get_export_progress', $ret, $blogid_to_export);
         if (isset($ret['error'])) {
             //Errors now detected, bail out and inform user
             return $ret;
@@ -989,37 +1016,41 @@ class PrimeMoverExporter implements PrimeMoverExport
         $this->getSystemInitialization()->setSlowProcess();
         $export_directory_on = false;
         $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Generate download URL', 'prime-mover'), 'export' );
-        $results				= $ret['target_zip_path'];
+        $results = $ret['target_zip_path'];
 
-        $download_nonce = wp_create_nonce('multisite_migration_download_package_' . $blogid_to_export);
+        $download_nonce = wp_create_nonce('prime_mover_download_package_' . $blogid_to_export);
         $export_directory_on = $this->isExportDirectoryOn($ret);
         $hash = $this->getSystemFunctions()->sha256File($results);
        
         $args = [
-            'multisite_migration_download_nonce' => $download_nonce,
+            'prime_mover_download_nonce' => $download_nonce,
             'prime_mover_export_hash' => $hash,
             'prime_mover_blogid' => $blogid_to_export
         ];
         
         if ($export_directory_on) {
-            unset($args['multisite_migration_download_nonce']);    
+            unset($args['prime_mover_download_nonce']);    
         }
         
         $download_url = $this->getSystemInitialization()->getDownloadURLGivenParameters($args);
         $ret['download_url']	= $download_url;
         
-        $results = str_replace($this->getSystemInitialization()->getMultisiteExportFolderPath(), '', $results);
+        $results = str_replace(wp_normalize_path($this->getSystemInitialization()->getMultisiteExportFolderPath()), '', $results);
         update_option($hash, $results);
-        do_action('multisite_migration_after_generating_download_url', $results, $hash, $blogid_to_export, $export_directory_on, $ret);
-        do_action('multisite_migration_log_processed_events', $ret, $blogid_to_export, 'export', 'multisiteGenerateDownloadUrl', $this);
-        
-        return $ret;
+        do_action('prime_mover_after_generating_download_url', $results, $hash, $blogid_to_export, $export_directory_on, $ret);
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'generateDownloadUrl', $this);
+
+        /**
+         * Export not yet done, mark as ongoing and save ongoing progress
+         */        
+        return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'doPostExportProcessing', 'generateDownloadUrl');
     }
     
     /**
      * Check if export directory mode is on.
      * @param array $ret
      * @return boolean
+     * @audited
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itDoPostExportProcessingWhenUsingCustomExportDir()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itDoPostExportProcessingWhenUsingDefaultDir(
      */
@@ -1034,6 +1065,7 @@ class PrimeMoverExporter implements PrimeMoverExport
     /**
      * Post export processing filter
      * @param array $ret
+     * @audited
      * @param number $blogid_to_export
      * @return mixed|NULL|array
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itDoPostExportProcessingWhenUsingCustomExportDir()
@@ -1041,12 +1073,92 @@ class PrimeMoverExporter implements PrimeMoverExport
      */
     public function doPostExportProcessing($ret = [], $blogid_to_export = 0)
     {
+        $ret = apply_filters('prime_mover_get_export_progress', $ret, $blogid_to_export);
         $export_directory_on = $this->isExportDirectoryOn($ret);
         $this->getSystemInitialization()->setSlowProcess();
         
-        $ret = apply_filters('multisite_migration_post_export_processing', $ret, $blogid_to_export, $export_directory_on );
-        do_action('multisite_migration_log_processed_events', $ret, $blogid_to_export, 'export', 'doPostExportProcessing', $this);
+        $ret = apply_filters('prime_mover_post_export_processing', $ret, $blogid_to_export, $export_directory_on );
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'doPostExportProcessing', $this);
         
+        /**
+         * Last step return without saving anymore
+         * And clean up the progress
+         */
+        
+        return $this->cleanUpProgressForFinalReturn($ret);
+    }
+    
+    /**
+     * Save and return export progress data
+     * @audited
+     * @param array $ret
+     * @param number $blogid_to_export
+     * @param string $next_method
+     * @param string $current_method
+     * @return array
+     */
+    public function saveExportProgressData($ret = [], $blogid_to_export = 0, $next_method = '', $current_method = '')
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized() ) {
+            return $ret;
+        }
+        $user_id = get_current_user_id();
+        if ( ! $user_id ) {
+            return $ret;
+        }      
+        if ( ! empty($ret['error']) ) {
+            return $ret;
+        }
+        if ( ! $blogid_to_export || ! $next_method || ! $current_method ) {
+            return $ret;
+        }
+        $ret['ongoing_export'] = true;
+        $ret['next_method'] = $next_method;
+        $ret['current_method'] = $current_method;
+
+        $meta_key = $this->getProgressHandlers()->generateTrackerId($blogid_to_export, 'export');
+        wp_cache_delete($user_id, 'user_meta' );
+        update_user_meta($user_id, $meta_key, $ret);
+        
+        return $ret;
+    }
+    
+    /**
+     * Return export progress data to continue processing
+     * @param array $ret
+     * @param number $blogid_to_export
+     * @audited
+     * @return array
+     */
+    public function getExportProgressData($ret = [], $blogid_to_export = 0)
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized() || ! $blogid_to_export) {
+            return $ret;
+        }
+        $user_id = get_current_user_id();
+        $meta_key = $this->getProgressHandlers()->generateTrackerId($blogid_to_export, 'export');
+        wp_cache_delete($user_id, 'user_meta' );
+        
+        return get_user_meta($user_id, $meta_key, true);        
+    }
+    
+    /**
+     * Clean up export progress
+     * @audited
+     * @param array $ret
+     * @return array
+     */
+    protected function cleanUpProgressForFinalReturn($ret = [])
+    {        
+        if (isset($ret['ongoing_export'])) {
+            unset($ret['ongoing_export']);
+        }
+        if (isset($ret['next_method'])) {
+            unset($ret['next_method']);
+        }
+        if (isset($ret['current_method'])) {
+            unset($ret['current_method']);
+        }
         return $ret;
     }
 }

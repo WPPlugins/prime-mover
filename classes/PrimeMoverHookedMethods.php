@@ -107,7 +107,7 @@ class PrimeMoverHookedMethods
      * @return array $column_headers
      * @compatible 5.6
      */
-    public function multisiteMigrationAddNetworkColumn($column_headers = [])
+    public function primeMoverAddNetworkColumn($column_headers = [])
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -115,7 +115,7 @@ class PrimeMoverHookedMethods
         /**
          * Add custom export/import columns if export folder created
          */
-        if (true === $this->getSystemChecks()->multisiteMigrationEssentialRequisites()) {
+        if (true === $this->getSystemChecks()->primeMoverEssentialRequisites()) {
             $column_headers['multisite_export_column']	=	esc_html__('Export Site', 'prime-mover');
             $column_headers['multisite_import_column'] 	=	esc_html__('Import Site', 'prime-mover');
         }
@@ -167,7 +167,7 @@ class PrimeMoverHookedMethods
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itOutputsPrimeMoverExportSection()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itDoesNotOutputExportSectionNotOnExportColumn()
      */
-    public function multisiteMigrationExportSection($column_name = '', $blog_id = 0)
+    public function primeMoverExportSection($column_name = '', $blog_id = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -179,7 +179,7 @@ class PrimeMoverHookedMethods
         /**
          * Only proceed if export folder created
          */
-        if (true === $this->getSystemChecks()->multisiteMigrationEssentialRequisites()) {
+        if (true === $this->getSystemChecks()->primeMoverEssentialRequisites()) {
             $button_text = $this->generateExportButtonText($blog_id);
             $blog_id	= intval($blog_id);
             if ($this->maybeLoadMigrationSection($column_name, $blog_id)) {
@@ -189,18 +189,18 @@ class PrimeMoverHookedMethods
                     $tooltip_button = esc_html__('Export site', 'prime-mover');
                 }
                 ?>
-			<input	name="multisite_migration_exportbutton" 
+			<input	name="prime_mover_exportbutton" 
 					value="<?php echo $button_text; ?>" 
-					class="button-primary multisite_migration_exportbutton js-multisite_migration_exportbutton"
+					class="button-primary prime_mover_exportbutton js-prime_mover_exportbutton"
 					title="<?php echo esc_attr($tooltip_button); ?>"
-					id	 ="js-multisite_migration_exporting_blog_<?php echo esc_attr($blog_id) ; ?>"
+					id	 ="js-prime_mover_exporting_blog_<?php echo esc_attr($blog_id) ; ?>"
 					data-multisiteblogid	= "<?php echo esc_attr($blog_id); ?>" 				
 					type="button" >				
-			<p class="multisite_migration_export_progress_span_p" id="js-multisite_migration_export_progress_span_p_<?php echo esc_attr($blog_id); ?>">
+			<p class="prime_mover_export_progress_span_p" id="js-prime_mover_export_progress_span_p_<?php echo esc_attr($blog_id); ?>">
 			   <span id="js-multisite_export_span_<?php echo esc_attr($blog_id); ?>"></span>
-			   <span class="multisite_migration_progress_span" id="js-multisite_export_progress_span_<?php echo esc_attr($blog_id); ?>"></span>
+			   <span class="prime_mover_progress_span" id="js-multisite_export_progress_span_<?php echo esc_attr($blog_id); ?>"></span>
 			</p>
-			<?php do_action('multisite_migration_do_after_export_button', $blog_id); ?>
+			<?php do_action('prime_mover_do_after_export_button', $blog_id); ?>
 			<?php
             }
         }
@@ -229,7 +229,7 @@ class PrimeMoverHookedMethods
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itDoesNotOutputImportSectionIfNotImportColumn()
      * @compatible 5.6
      */
-    public function multisiteMigrationImportSection($column_name = '', $blog_id = 0)
+    public function primeMoverImportSection($column_name = '', $blog_id = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -237,17 +237,17 @@ class PrimeMoverHookedMethods
         if ( ! is_multisite() && ! $blog_id ) {
             $blog_id = 1;
         }
-        if (true === $this->getSystemChecks()->multisiteMigrationEssentialRequisites()) {
+        if (true === $this->getSystemChecks()->primeMoverEssentialRequisites()) {
             $blog_id	= intval($blog_id);
             if ($this->maybeLoadMigrationSection($column_name, $blog_id, 'import')) {
                 ?>
-            <?php do_action('multisite_migration_do_before_import_button', $blog_id); ?>
-	    	<?php do_action('multisite_migration_render_import_button', $blog_id ); ?> 
-	    	<p class="multisite_migration_import_progress_span_p" id="js-multisite_migration_import_progress_span_p_<?php echo esc_attr($blog_id); ?>">
-	    		<span class="multisite_migration_import_span" id="js-multisite_import_span_<?php echo esc_attr($blog_id); ?>"></span>
-	    		<span class="multisite_migration_progress_span" id="js-multisite_import_progress_span_<?php echo esc_attr($blog_id); ?>"></span>
+            <?php do_action('prime_mover_do_before_import_button', $blog_id); ?>
+	    	<?php do_action('prime_mover_render_import_button', $blog_id ); ?> 
+	    	<p class="prime_mover_import_progress_span_p" id="js-prime_mover_import_progress_span_p_<?php echo esc_attr($blog_id); ?>">
+	    		<span class="prime_mover_import_span" id="js-multisite_import_span_<?php echo esc_attr($blog_id); ?>"></span>
+	    		<span class="prime_mover_progress_span" id="js-multisite_import_progress_span_<?php echo esc_attr($blog_id); ?>"></span>
 	    	</p>
-	    	<?php do_action('multisite_migration_do_after_import_button', $blog_id); ?>		    
+	    	<?php do_action('prime_mover_do_after_import_button', $blog_id); ?>		    
 	<?php
             }
         }
@@ -289,11 +289,11 @@ class PrimeMoverHookedMethods
     {
         global $current_screen;
         if (is_multisite()) {
-            return ('sites.php' != $hook || ! $current_screen->in_admin('network') || false === $this->getSystemChecks()->multisiteMigrationEssentialRequisites());
+            return ('sites.php' != $hook || ! $current_screen->in_admin('network') || false === $this->getSystemChecks()->primeMoverEssentialRequisites());
         }
         if ( ! is_multisite() ) {
             $load_hook = 'tools_page_migration-tools';            
-            return ($load_hook != $hook || $current_screen->id !== $load_hook || false === $this->getSystemChecks()->multisiteMigrationEssentialRequisites());
+            return ($load_hook != $hook || $current_screen->id !== $load_hook || false === $this->getSystemChecks()->primeMoverEssentialRequisites());
         }
     }
     
@@ -305,7 +305,7 @@ class PrimeMoverHookedMethods
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itEnqueuesMinifiedJsOnNonDebugMode() 
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itDoesNotEnqueueScriptNotOnSitesPage()
      */
-    public function multisiteMigrationEnqueueScripts($hook = '')
+    public function primeMoverEnqueueScripts($hook = '')
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -313,7 +313,7 @@ class PrimeMoverHookedMethods
         
         if ($this->getSystemFunctions()->maybeLoadMenuAssets()) {
             wp_enqueue_style(
-                'multisite_migration_panel_dashicons',
+                'prime_mover_panel_dashicons',
                 esc_url_raw(plugins_url('res/css/prime-mover-panel-icon.css', dirname(__FILE__))),
                 [],
                 PRIME_MOVER_VERSION
@@ -336,21 +336,21 @@ class PrimeMoverHookedMethods
         }
         
         wp_enqueue_script(
-            'multisite_migration_js_network_admin',
+            'prime_mover_js_network_admin',
             esc_url_raw(plugins_url('res/js/' . $core_js, dirname(__FILE__))),
             ['jquery', 'jquery-ui-core', 'jquery-ui-dialog'],
                 PRIME_MOVER_VERSION
         );
         
         wp_enqueue_script(
-            'multisite_migration_jszip',
+            'prime_mover_jszip',
             esc_url_raw(plugins_url('res/js/' . $jszip, dirname(__FILE__))),
-            ['jquery', 'jquery-ui-core', 'jquery-ui-dialog', 'multisite_migration_js_network_admin'],
+            ['jquery', 'jquery-ui-core', 'jquery-ui-dialog', 'prime_mover_js_network_admin'],
             PRIME_MOVER_VERSION
             );
         
         wp_enqueue_style(
-            'multisite_migration_css_network_admin',
+            'prime_mover_css_network_admin',
                 esc_url_raw(plugins_url('res/css/prime_mover_css_network_admin.css', dirname(__FILE__))),
                 ['wp-jquery-ui-dialog'],
                 PRIME_MOVER_VERSION
@@ -361,38 +361,38 @@ class PrimeMoverHookedMethods
             $debug_uploads = true;
         }
         wp_localize_script(
-            'multisite_migration_js_network_admin',
-            'multisite_migration_js_ajax_renderer',
-                apply_filters( 'multisite_migration_ajax_rendered_js_object', [
+            'prime_mover_js_network_admin',
+            'prime_mover_js_ajax_renderer',
+                apply_filters( 'prime_mover_ajax_rendered_js_object', [
                         'ajaxurl' => esc_url_raw(admin_url('admin-ajax.php')),
-                        'multisite_migration_slice_size' => $this->getSystemFunctions()->getSliceSize(),
-                        'multisite_migration_export_nonce' => wp_create_nonce('multisite_migration_export_nonce'),
-                        'multisite_migration_import_nonce' => wp_create_nonce('multisite_migration_import_nonce'),
-                        'multisite_migration_uploads_nonce' => wp_create_nonce('multisite_migration_uploads_nonce'),
-                        'multisite_migration_import_progress_nonce' => wp_create_nonce('multisite_migration_import_progress_nonce'),
-                        'multisite_migration_export_progress_nonce' => wp_create_nonce('multisite_migration_export_progress_nonce'),
+                        'prime_mover_slice_size' => $this->getSystemFunctions()->getSliceSize(),
+                        'prime_mover_export_nonce' => wp_create_nonce('prime_mover_export_nonce'),
+                        'prime_mover_import_nonce' => wp_create_nonce('prime_mover_import_nonce'),
+                        'prime_mover_uploads_nonce' => wp_create_nonce('prime_mover_uploads_nonce'),
+                        'prime_mover_import_progress_nonce' => wp_create_nonce('prime_mover_import_progress_nonce'),
+                        'prime_mover_export_progress_nonce' => wp_create_nonce('prime_mover_export_progress_nonce'),
                         'prime_mover_decryption_check_nonce' => wp_create_nonce('prime_mover_decryption_check_nonce'),
-                        'multisite_migration_errorlog_nonce' => wp_create_nonce('multisite_migration_errorlog_nonce'),
-                        'multisite_migration_deletetmpfile_nonce' => wp_create_nonce('multisite_migration_deletetmpfile_nonce'),
-                        'multisite_migration_upload_progress' => esc_js(__('Uploading in progress.', 'prime-mover')),
-                        'multisite_migration_ajax_ajax_loader_gif' => esc_url_raw(plugins_url('res/img/ajax-loader.gif', dirname(__FILE__))),
-                        'multisite_migration_import_success' => esc_js(__('Site successfully imported!', 'prime-mover')),
-                        'multisite_migration_import_error' => esc_js(__('Import error!', 'prime-mover')),
+                        'prime_mover_errorlog_nonce' => wp_create_nonce('prime_mover_errorlog_nonce'),
+                        'prime_mover_deletetmpfile_nonce' => wp_create_nonce('prime_mover_deletetmpfile_nonce'),
+                        'prime_mover_upload_progress' => esc_js(__('Uploading in progress.', 'prime-mover')),
+                        'prime_mover_ajax_ajax_loader_gif' => esc_url_raw(plugins_url('res/img/ajax-loader.gif', dirname(__FILE__))),
+                        'prime_mover_import_success' => esc_js(__('Site successfully imported!', 'prime-mover')),
+                        'prime_mover_import_error' => esc_js(__('Import error!', 'prime-mover')),
                         'export_now_button' => esc_js(__('Export now', 'prime-mover')),
                         'cancel_button' => esc_js(__('Cancel', 'prime-mover')),
                         'yes_button' => esc_js(__('Yes', 'prime-mover')),
                         'no_button' => esc_js(__('No', 'prime-mover')),
                         'ok_button' => esc_js(__('OK', 'prime-mover')),
-                        'multisite_migration_post_max_size' => $this->getSystemFunctions()->getPostMaxSizeInPhpini(),
-                        'multisite_migration_upload_max_size' => $this->getSystemFunctions()->getUploadmaxFilesizeInPhpini(),
-                        'multisite_migration_debug_uploads' => apply_filters('multisite_migration_enable_upload_js_debug', $debug_uploads),
-                        'multisite_migration_export_downloaded' => esc_js(__('Export downloaded to computer', 'prime-mover')),
-                        'multisite_migration_spinner_upload_text' => esc_js(__('Processing', 'prime-mover')),
-                        'multisite_migration_spinner_download_text' => esc_js(__('Initializing download', 'prime-mover')),
-                        'multisite_migration_downloading_progress_text' => esc_js(__('Downloading package', 'prime-mover')),
-                        'multisite_migration_dropbox_upload_progress_text' => esc_js(__('Uploading to Dropbox', 'prime-mover')),
-                        'multisite_migration_unknown_js_error' => esc_js(__('Unknown error occurred, please try again.', 'prime-mover')),
-                        'multisite_migration_spinner_zipanalysis_text' => esc_js(__('Analyzing resources..', 'prime-mover')),                        
+                        'prime_mover_post_max_size' => $this->getSystemFunctions()->getPostMaxSizeInPhpini(),
+                        'prime_mover_upload_max_size' => $this->getSystemFunctions()->getUploadmaxFilesizeInPhpini(),
+                        'prime_mover_debug_uploads' => apply_filters('prime_mover_enable_upload_js_debug', $debug_uploads),
+                        'prime_mover_export_downloaded' => esc_js(__('Export downloaded to computer', 'prime-mover')),
+                        'prime_mover_spinner_upload_text' => esc_js(__('Processing', 'prime-mover')),
+                        'prime_mover_spinner_download_text' => esc_js(__('Initializing download', 'prime-mover')),
+                        'prime_mover_downloading_progress_text' => esc_js(__('Downloading package', 'prime-mover')),
+                        'prime_mover_dropbox_upload_progress_text' => esc_js(__('Uploading to Dropbox', 'prime-mover')),
+                        'prime_mover_unknown_js_error' => esc_js(__('Unknown error occurred, please try again.', 'prime-mover')),
+                        'prime_mover_spinner_zipanalysis_text' => esc_js(__('Analyzing resources..', 'prime-mover')),                        
                         'prime_mover_zipjs_workers' => esc_url_raw(plugins_url('res/js/zip-library/', dirname(__FILE__))),
                         'prime_mover_media_decryption_error' => $this->getSystemInitialization()->returnCommonMediaDecryptionError(),
                         'prime_mover_phpuploads_misconfigured' => $this->getSystemFunctions()->maybeUploadParametersMisconfigured(),
@@ -402,7 +402,7 @@ class PrimeMoverHookedMethods
                 ])
         );
         
-        do_action( 'multisite_migration_after_enqueue_assets');
+        do_action( 'prime_mover_after_enqueue_assets');
     }
 
     /**
@@ -424,7 +424,7 @@ class PrimeMoverHookedMethods
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        if (false === $this->getSystemChecks()->multisiteMigrationEssentialRequisites()) {
+        if (false === $this->getSystemChecks()->primeMoverEssentialRequisites()) {
             //Essential requirements not meet ?>
 			<div class="error">
 		<?php 
@@ -445,7 +445,7 @@ class PrimeMoverHookedMethods
 			
 		<?php
             }
-            if (false === $this->getSystemFunctions()->multisiteMigrationCheckIfZipEnabled()) {
+            if (false === $this->getSystemFunctions()->primeMoverCheckIfZipEnabled()) {
                 ?>
 			<p><?php echo esc_html__('Prime Mover plugin is not yet ready to use. Error: Requires PHP Zip extension to be enabled. Please check with you web host.', 'prime-mover'); ?></p>			
 		<?php
@@ -455,12 +455,12 @@ class PrimeMoverHookedMethods
 			<p><?php echo esc_html__('Prime Mover plugin is not yet ready to use. Error: Requires at least PHP 5.6.0.', 'prime-mover'); ?></p>
 		<?php
             }
-            if (false === $this->getSystemChecks()->multisiteMigrationCheckIfMbstringEnabled()) {
+            if (false === $this->getSystemChecks()->primeMoverCheckIfMbstringEnabled()) {
                 //No mbstring extension ?>
 			<p><?php echo esc_html__('Prime Mover plugin is not yet ready to use. Error: Requires mbstring PHP extension. Please enable it.', 'prime-mover'); ?></p>
 		<?php
             }
-            if (false === $this->getSystemChecks()->multisiteMigrationCheckIfFileinfoExtensionEnabled()) {
+            if (false === $this->getSystemChecks()->primeMoverCheckIfFileinfoExtensionEnabled()) {
                 //No fileinfo extension ?>
 			<p><?php echo esc_html__('Prime Mover plugin is not yet ready to use. Error: Requires fileinfo PHP extension. Please enable it.', 'prime-mover'); ?></p>
 		<?php
@@ -480,9 +480,9 @@ class PrimeMoverHookedMethods
         <div class="wrap">
            <h1><?php esc_html_e( 'Migration Tools', 'prime-mover' ); ?></h1>
            <div class="card">              
-                 <div class="multisite_migration_exporter_block">  
+                 <div class="prime_mover_exporter_block">  
                  <h2><?php esc_html_e( 'Export / Backup', 'prime-mover' ); ?></h2>             
-                     <div class="notice-large highlight multisite-migration-helper-export-text">
+                     <div class="notice-large highlight prime-mover-helper-export-text">
                          <p>
                          <?php esc_html_e( 'This export tool can be used to migrate WordPress to the following supported modes', 'prime-mover' );?> :
                          </p> 
@@ -496,14 +496,14 @@ class PrimeMoverHookedMethods
                          ?></em></p>  
                      </div>                                      
                      <?php                        
-                         do_action('multisite_migration_exporter_block');
+                         do_action('prime_mover_exporter_block');
                      ?>
                  </div>
           </div>    
           <div class="card">             
-                 <div class="multisite_migration_importer_block">    
+                 <div class="prime_mover_importer_block">    
                  <h2><?php esc_html_e( 'Import / Restore', 'prime-mover' ); ?></h2> 
-                     <div class="notice-large highlight multisite-migration-helper-export-text">
+                     <div class="notice-large highlight prime-mover-helper-export-text">
                      <?php esc_html_e( 'This import tool can be used to restore an export package with the following restore modes ', 'prime-mover' ); 
                      ?> :                  
                          <ul class="ul-square">
@@ -516,7 +516,7 @@ class PrimeMoverHookedMethods
                          ?></em></p>                                               
                      </div>                                                                        
                       <?php 
-                         do_action('multisite_migration_importer_block');
+                         do_action('prime_mover_importer_block');
                       ?>
                 </div>       
 	       </div> 

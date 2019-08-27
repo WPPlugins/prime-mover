@@ -80,13 +80,67 @@ class PrimeMoverCompatibility
      */
     public function initHooks()
     {
-        add_action('multisite_migration_after_db_processing', [$this, 'deactivateReallySimpleSSLNonSecureSite'], 0, 2);
-        add_action('multisite_migration_load_module_apps', [$this, 'ensureCorrectSchemeIsUsed'], 0);
+        add_action('prime_mover_after_db_processing', [$this, 'deactivateReallySimpleSSLNonSecureSite'], 0, 2);
+        add_action('prime_mover_load_module_apps', [$this, 'ensureCorrectSchemeIsUsed'], 0);
         add_action('init', [$this, 'destroyInCompatibleSessionOnAjax'], 999999);
         
         add_filter('wp_auth_check_load', [$this, 'removeInterimLoginOnMigrationToolsScreen'], 10, 2);
+        add_filter('prime_mover_footprint_keys', [$this, 'primeMoverGenerateFootPrintKeys'], 99999, 2);
+        add_filter('prime_mover_validate_site_footprint_data', [$this, 'primeMoverGenerateFootprintConfiguration'], 99999, 2);
+        
+        add_filter( 'prime_mover_filter_sql_data', [$this, 'rootsPersonaFixedColumnn'], 10, 2);
+    } 
+    
+    /**
+     * Fixed RootsPersona plugin incorrect column after import
+     * @param string $line
+     * @param array $ret
+     * @return mixed
+     */
+    public function rootsPersonaFixedColumnn($line, $ret = [])
+    {
+        $origin_db_prefix = '';
+        if ( ! empty($ret['origin_db_prefix']) ) {
+            $origin_db_prefix = $ret['origin_db_prefix'];
+        }
+        if ($origin_db_prefix && isset($ret['imported_package_footprint']['plugins']['rootspersona/rootspersona.php'])) {
+            $column = $origin_db_prefix . 'page_id';
+            return str_replace("`$column`", "`wp_page_id`", $line);
+        } else {
+            return $line;
+        }        
     }
     
+    /**
+     * Log Prime Mover footprint keys
+     * @param array $keys
+     * @param array $footprint
+     * @return array
+     */
+    public function primeMoverGenerateFootPrintKeys($keys = [], $footprint = [])
+    {
+        do_action('prime_mover_log_processed_events', "Footprint keys for validation :", 1, 'export', 'primeMoverGenerateFootPrintKeys', $this);
+        do_action('prime_mover_log_processed_events', $keys, 1, 'export', 'primeMoverGenerateFootPrintKeys', $this);
+        do_action('prime_mover_log_processed_events', "Custom log for site footprint data before check:", 1, 'export', 'primeMoverGenerateFootprintConfiguration', $this);
+        do_action('prime_mover_log_processed_events', $footprint, 1, 'export', 'primeMoverGenerateFootprintConfiguration', $this);
+        
+        return $keys;        
+    }
+    
+    /**
+     * Log Prime Mover footprint configuration
+     * @param boolean $overall_valid
+     * @param array $footprint_temp
+     * @return string
+     */
+    public function primeMoverGenerateFootprintConfiguration($overall_valid = true, $footprint_temp = [])
+    {
+        do_action('prime_mover_log_processed_events', "Footprint data validity is: $overall_valid", 1, 'export', 'primeMoverGenerateFootprintConfiguration', $this);
+        do_action('prime_mover_log_processed_events', "Custom log for site footprint data after check:", 1, 'export', 'primeMoverGenerateFootprintConfiguration', $this);
+        do_action('prime_mover_log_processed_events', $footprint_temp, 1, 'export', 'primeMoverGenerateFootprintConfiguration', $this);
+        
+        return $overall_valid;
+    }
     /**
      * Disable interim login on Migration Tools screen
      * @param boolean $show
@@ -154,10 +208,10 @@ class PrimeMoverCompatibility
         if (wp_doing_ajax()) {
             return;
         }
-        if (doing_action('multisite_migration_do_import')) {
+        if (doing_action('prime_mover_do_import')) {
             return;
         }
-        if (doing_action('multisite_migration_do_export')) {
+        if (doing_action('prime_mover_export')) {
             return;
         }        
         $site_url = get_option('siteurl');

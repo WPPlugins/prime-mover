@@ -212,23 +212,23 @@ class PrimeMoverSystemFunctions
             return;
         }
         //Compute plugin differences between source package and target site
-        add_filter('multisite_migration_get_plugin_differences', [$this, 'pluginsDifference'], 10, 3);
+        add_filter('prime_mover_get_plugin_differences', [$this, 'pluginsDifference'], 10, 3);
         
         //Compute theme differences between source package and target site
-        add_filter('multisite_migration_get_themeDifferences', [$this, 'themeDifference'], 10, 3);
+        add_filter('prime_mover_get_themeDifferences', [$this, 'themeDifference'], 10, 3);
         
         //Remove temp files after importing package
-        add_action('multisite_migration_after_actual_import', [$this, 'removeTmpImportFilesDir'], 15, 3);
+        add_action('prime_mover_after_actual_import', [$this, 'removeTmpImportFilesDir'], 15, 3);
         
         //Make sure that in the footprint, there is a site scheme
-        add_filter('multisite_migration_validate_site_footprint_data', [$this, 'validateIfFootprintHasScheme'], 10, 2);
-        add_filter('multisite_migration_filter_replaceables', [$this, 'generateReplaceableForSiteSchemeAdjustment'], 10, 2);
-        add_filter('multisite_migration_footprint_keys', [$this, 'addSchemeFootprintKey' ], 10, 2);
+        add_filter('prime_mover_validate_site_footprint_data', [$this, 'validateIfFootprintHasScheme'], 10, 2);
+        add_filter('prime_mover_filter_replaceables', [$this, 'generateReplaceableForSiteSchemeAdjustment'], 10, 2);
+        add_filter('prime_mover_footprint_keys', [$this, 'addSchemeFootprintKey' ], 10, 2);
         
         //Make sure that in the footprint, there is upload information.
-        add_filter('multisite_migration_validate_site_footprint_data', [$this, 'validateIfFootprintHasUploadInfo'], 10, 2);
-        add_filter('multisite_migration_footprint_keys', [$this, 'addUploadinfoFootprintKey'], 10, 2);
-        add_filter('multisite_migration_filter_replaceables', [$this, 'generateReplaceableForUploadInfoAdjustment'], 10, 2);
+        add_filter('prime_mover_validate_site_footprint_data', [$this, 'validateIfFootprintHasUploadInfo'], 10, 2);
+        add_filter('prime_mover_footprint_keys', [$this, 'addUploadinfoFootprintKey'], 10, 2);
+        add_filter('prime_mover_filter_replaceables', [$this, 'generateReplaceableForUploadInfoAdjustment'], 10, 2);
     }
 
     /**
@@ -256,8 +256,8 @@ class PrimeMoverSystemFunctions
             return $replaceables;
         }
         
-        $target_site_upload_url = $this->multisiteMigrationGetBlogsDirUrl($blog_id);
-        $target_site_upload_path = $this->multisiteMigrationGetBlogsDirPath($blog_id);
+        $target_site_upload_url = $this->primeMoverGetBlogsDirUrl($blog_id);
+        $target_site_upload_path = $this->primeMoverGetBlogsDirPath($blog_id);
         $target_site_upload_path = rtrim($target_site_upload_path, DIRECTORY_SEPARATOR);
         
         if (! $target_site_upload_path || ! $target_site_upload_url) {
@@ -288,7 +288,7 @@ class PrimeMoverSystemFunctions
             $upload_phrase['wpupload_url_compat']['search'] = $compat_search;
             $upload_phrase['wpupload_url_compat']['replace'] = $target_site_upload_url;
         }
-        $upload_phrase = apply_filters('multisite_migration_filter_upload_phrase', $upload_phrase, $ret, $replaceables);
+        $upload_phrase = apply_filters('prime_mover_filter_upload_phrase', $upload_phrase, $ret, $replaceables);
         $replaceables = $upload_phrase + $replaceables;        
         return $replaceables;
     }
@@ -437,7 +437,7 @@ class PrimeMoverSystemFunctions
      * @return boolean
      * @compatible 5.6
      */
-    public function multisiteMigrationCheckIfZipEnabled()
+    public function primeMoverCheckIfZipEnabled()
     {
         $zip_extension_loaded	= false;
         if (extension_loaded('zip')) {
@@ -453,7 +453,7 @@ class PrimeMoverSystemFunctions
      * @return string
      * @compatible 5.6
      */
-    public function multisiteMigrationGetBlogsDirPath($blog_id = 0, $dirname = true)
+    public function primeMoverGetBlogsDirPath($blog_id = 0, $dirname = true)
     {
         
         //Initialize
@@ -491,7 +491,7 @@ class PrimeMoverSystemFunctions
      * @return string|string
      * @compatible 5.6
      */
-    public function multisiteMigrationGetBlogsDirUrl($blog_id = 0)
+    public function primeMoverGetBlogsDirUrl($blog_id = 0)
     {
         $blogs_dir_url	= '';
         if (! $blog_id) {
@@ -523,7 +523,7 @@ class PrimeMoverSystemFunctions
      * @compatible 5.6
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itCleansBackupDirectoryUponRequests()
      */
-    public function multisiteMigrationDoDelete($path_supplied	= '')
+    public function primeMoverDoDelete($path_supplied	= '')
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -537,106 +537,113 @@ class PrimeMoverSystemFunctions
             $path_supplied	= $this->getSystemInitialization()->getMultisiteExportFolderPath();
         }
         //Temporary export folder
-        $ret	= $wp_filesystem->delete($path_supplied, true);
+        $ret = $wp_filesystem->delete($path_supplied, true);
         return $ret;
     }
     
     /**
      * Validates system footprint
      * @param array $footprint
-     * @return boolean
-     * @compatible 5.6
+     * @return array
      */
-    public function multisiteMigrationValidateFootprintData($footprint = [])
+    public function primeMoverValidateFootprintData($footprint = [])
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        $overall_valid		= false;
-        $structure_valid	= false;
-        $correct_keys		= apply_filters('multisite_migration_footprint_keys', ['plugins', 'stylesheet', 'template', 'using_child_theme', 'site_url', 'wp_root', 'db_prefix'], $footprint);
-        $footprint_temp		= $footprint;
+        $ret = [];
+        $overall_valid = false;
+        $structure_valid = false;
+        $error_string = '';
+        $correct_keys = apply_filters('prime_mover_footprint_keys', ['plugins', 'stylesheet', 'template', 'using_child_theme', 'site_url', 'wp_root', 'db_prefix'], $footprint);
+        $footprint_temp = $footprint;
+        $errors = [];
+        $invalid_keys = [];
         if ((is_array($footprint)) && (!empty($footprint))) {
-            //Proceed only when its not empty, empty footprint is automatically invalid
-            //We loop through correct keys and compare with the given footprint
-            //If its there, we removed it.
-            foreach ($correct_keys as $k => $v) {
-                if (isset($footprint[ $v ])) {
-                    //Key exist
+            foreach ($correct_keys as $v) {
+                if (isset($footprint[ $v ])) {                    
                     unset($footprint[ $v ]);
                 }
-            }
-            //Ideally when the footprint contains all the correct keys, no one should be left after being unset!
+            }            
             $counted	= count($footprint);
             $counted	= intval($counted);
             if (0 === $counted) {
-                //Valid!
-                $structure_valid 	= true;
+                $structure_valid  = true;
             }
         }
-        //Check if all required values are set!
-        $data_validity_check		= false;
-        
-        //Note: Plugins can be empty so don't check
-        
-        //Template should be valid
-        $template_valid				= false;
+        if ( ! $structure_valid ) {  
+            $invalid_keys = array_keys($footprint);            
+            $errors[] = sprintf( esc_html__('Invalid footprint keys detected : %s', 'prime-mover'), implode(",", $invalid_keys));
+        }
+
+        $data_validity_check = false;
+        $template_valid = false;
+        $template_name = '';
+        $template_version = '';
         if ((isset($footprint_temp['template'])) && (is_array($footprint_temp['template']))) {
-            $count_template			= count($footprint_temp['template']);
+            $count_template = count($footprint_temp['template']);
             if (1 === $count_template) {
-                $template_name		= key($footprint_temp['template']);
-                $template_version	= reset($footprint_temp['template']);
+                $template_name = key($footprint_temp['template']);
+                $template_version = reset($footprint_temp['template']);
                 if ((!empty($template_name)) && (!empty($template_version))) {
                     $template_valid	= true;
                 }
             }
         }
-        
-        //Stylesheet should be valid
-        $stylesheet_valid				= false;
+        if ( ! $template_valid ) {
+            if ( ! $template_name ) {
+                $errors[] = esc_html__('Error: Missing theme template name.', 'prime-mover');
+            }
+            if ( ! $template_version ) {
+                $errors[] = esc_html__('Error: Missing theme version number. Please add.', 'prime-mover');
+            }
+        }
+        $stylesheet_valid = false;
+        $stylesheet_name = '';
+        $stylesheet_version = '';
         if ((isset($footprint_temp['stylesheet'])) && (is_array($footprint_temp['stylesheet']))) {
-            $count_stylesheet			= count($footprint_temp['stylesheet']);
+            $count_stylesheet = count($footprint_temp['stylesheet']);
             if (1 === $count_stylesheet) {
-                $stylesheet_name		= key($footprint_temp['stylesheet']);
-                $stylesheet_version		= reset($footprint_temp['stylesheet']);
+                $stylesheet_name = key($footprint_temp['stylesheet']);
+                $stylesheet_version = reset($footprint_temp['stylesheet']);
                 if ((!empty($stylesheet_name)) && (!empty($stylesheet_version))) {
-                    $stylesheet_valid	= true;
+                    $stylesheet_valid = true;
                 }
             }
         }
-        
-        //Is using child theme
-        $isUsingChildTheme_data_valid		= false;
-        if ((isset($footprint_temp['using_child_theme'])) && (!empty($footprint_temp['using_child_theme']))) {
-            $isUsingChildTheme_data_valid	= true;
+        if ( ! $stylesheet_valid ) {
+            if ( ! $stylesheet_name ) {
+                $errors[] = esc_html__('Error: Missing active theme template name.', 'prime-mover');
+            }
+            if ( ! $stylesheet_version ) {
+                $errors[] = esc_html__('Error: Missing active theme version number. Please add.', 'prime-mover');
+            }
         }
-        
-        //Is site_url available
-        $is_using_site_url_data_valid		= false;
+        $isUsingChildTheme_data_valid = false;
+        if ((isset($footprint_temp['using_child_theme'])) && (!empty($footprint_temp['using_child_theme']))) {
+            $isUsingChildTheme_data_valid = true;
+        }
+        $is_using_site_url_data_valid = false;
         if ((isset($footprint_temp['site_url'])) && (!empty($footprint_temp['site_url']))) {
             $is_using_site_url_data_valid	= true;
         }
-
-        //Is wp_root available
-        $is_using_wproot_data_valid		= false;
-        if ((isset($footprint_temp['wp_root'])) && (!empty($footprint_temp['wp_root']))) {
-            $is_using_wproot_data_valid	= true;
+        if ( ! $is_using_site_url_data_valid ) {
+            $errors[] = esc_html__('Error: Missing site URL, are you sure site is not misconfigured?', 'prime-mover');
         }
-        
-        //Do final checks
         if ((true === $template_valid) && (true === $stylesheet_valid) &&
         (true === $isUsingChildTheme_data_valid) && (true === $is_using_site_url_data_valid) && (true === $is_using_site_url_data_valid)) {
-            $data_validity_check	= true;
-        }
-        
+            $data_validity_check = true;
+        }        
         if ((true === $data_validity_check) && (true === $structure_valid)) {
-            $overall_valid		= true;
+            $overall_valid = true;
         }
+        $overall_valid = apply_filters('prime_mover_validate_site_footprint_data', $overall_valid, $footprint_temp);
         
-        //Allow apps to override footprint data validity
-        $overall_valid = apply_filters('multisite_migration_validate_site_footprint_data', $overall_valid, $footprint_temp);
-        
-        return $overall_valid;
+        if ( ! empty($errors) ) {
+            $error_string = implode(",", $errors);
+        }
+        $ret = ['overall_valid' => $overall_valid, 'errors' => $error_string];        
+        return $ret;
     }
     
     /**
@@ -654,10 +661,10 @@ class PrimeMoverSystemFunctions
         $differences	= [];
         
         //Compute plugin difference
-        $plugins_diff	= apply_filters('multisite_migration_get_plugin_differences', [], $system_footprint_package_array, $system_footprint_target_site);
+        $plugins_diff	= apply_filters('prime_mover_get_plugin_differences', [], $system_footprint_package_array, $system_footprint_target_site);
         
         //Compute theme difference
-        $themes_diff	= apply_filters('multisite_migration_get_themeDifferences', [], $system_footprint_package_array, $system_footprint_target_site);
+        $themes_diff	= apply_filters('prime_mover_get_themeDifferences', [], $system_footprint_package_array, $system_footprint_target_site);
         
         //Return
         $differences['plugins']	= $plugins_diff;
@@ -668,7 +675,7 @@ class PrimeMoverSystemFunctions
     
     /**
      * Compute plugins differences
-     * Hooked to 'multisite_migration_get_plugin_differences'
+     * Hooked to 'prime_mover_get_plugin_differences'
      * @param array $pluginsDifference
      * @param array $system_footprint_package_array
      * @param array $system_footprint_target_site
@@ -820,7 +827,7 @@ class PrimeMoverSystemFunctions
             $themeDifference['using_child_theme']['target'] = $target_using_child;
         }
         
-        return apply_filters('multisite_migration_filter_theme_diff', $themeDifference);
+        return apply_filters('prime_mover_filter_theme_diff', $themeDifference);
     }
     /**
      * Checks whether a sub-site in a multisite is using child theme
@@ -870,7 +877,7 @@ class PrimeMoverSystemFunctions
         if ((isset($diff['plugins'])) && (! empty($diff['plugins']))) {
             //Plugin differences detected
             //Loop over plugin differences
-            $msg .= '<h3 class="multisite_migration_diff_header">' . esc_html__('Plugin differences', 'prime-mover') . ' :' . '</h3>';
+            $msg .= '<h3 class="prime_mover_diff_header">' . esc_html__('Plugin differences', 'prime-mover') . ' :' . '</h3>';
             foreach ($diff['plugins'] as $plugin_path	=> $plugin_diff_details) {
                 $msg		.= esc_html__('Plugin', 'prime-mover') . ':' . ' ' . '<strong>' . $plugin_path . '</strong>' . PHP_EOL;
                 if (isset($plugin_diff_details['source'])) {
@@ -909,7 +916,7 @@ class PrimeMoverSystemFunctions
             /**
              * Deal with source theme differences first
              */
-            $msg .= '<h3 class="multisite_migration_diff_header">' . esc_html__('Theme differences', 'prime-mover') . ' :' . '</h3>';
+            $msg .= '<h3 class="prime_mover_diff_header">' . esc_html__('Theme differences', 'prime-mover') . ' :' . '</h3>';
             
             //Whether to output any child diff sections
             $output_child_sections			= false;
@@ -1003,7 +1010,7 @@ class PrimeMoverSystemFunctions
                 if (true === $output_child_sections) {
                     //Target site not using child theme
                     $string_child_output_target		= esc_html__('Not using child theme.', 'prime-mover');
-                    $string_child_output_target = apply_filters('multisite_migration_filter_target_childtheme_msg', $string_child_output_target, $diff);
+                    $string_child_output_target = apply_filters('prime_mover_filter_target_childtheme_msg', $string_child_output_target, $diff);
                     $msg							.= esc_html__('Target site child theme', 'prime-mover') . ':' . ' ' . '<em>' . $string_child_output_target . '</em>' . PHP_EOL ;
                 }
             }
@@ -1068,7 +1075,7 @@ class PrimeMoverSystemFunctions
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        if (apply_filters('multisite_migration_bypass_maintenance_mode', false)) {
+        if (apply_filters('prime_mover_bypass_maintenance_mode', false)) {
             return;
         }
         global $wp_filesystem;
@@ -1079,7 +1086,7 @@ class PrimeMoverSystemFunctions
         $maintenance_string = '<?php $upgrading = ' . time() . '; ?>';
         $wp_filesystem->delete($file);
         $wp_filesystem->put_contents($file, $maintenance_string, FS_CHMOD_FILE);
-        do_action('multisite_migration_log_processed_events', "Maintenance mode successfully ENABLED", 0, 'common', 'enableMaintenanceDuringImport', $this);
+        do_action('prime_mover_log_processed_events', "Maintenance mode successfully ENABLED", 0, 'common', 'enableMaintenanceDuringImport', $this);
     }
     /**
      * Disable maintenance mode during import
@@ -1100,7 +1107,7 @@ class PrimeMoverSystemFunctions
         $file = $wp_filesystem->abspath() . '.maintenance';
         if ($wp_filesystem->exists($file)) {
             $wp_filesystem->delete($file);
-            do_action('multisite_migration_log_processed_events', "Maintenance mode successfully DISABLED", 0, 'common', 'disableMaintenanceDuringImport', $this);
+            do_action('prime_mover_log_processed_events', "Maintenance mode successfully DISABLED", 0, 'common', 'disableMaintenanceDuringImport', $this);
         }
     }
     
@@ -1174,7 +1181,7 @@ class PrimeMoverSystemFunctions
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        $replaceables	= array();
+        $replaceables = [];
         /**
          * Validate info
          */
@@ -1189,54 +1196,54 @@ class PrimeMoverSystemFunctions
         }
         
         //All data inputs is valid at this point
-        $origin_wp_root				= $ret['origin_wp_root'];
-        $target_wp_root				= $ret['target_wp_root'];
-        $rtrimmed_origin_wp_root		= rtrim($origin_wp_root, '/');
-        $rtrimmed_target_wp_root		= rtrim($target_wp_root, '/');
-        $add_slashed_origin_wp_root		= str_replace('/', '\/', $origin_wp_root);
-        $add_slashed_target_wp_root		= str_replace('/', '\/', $target_wp_root);
-        $add_slashed_origin_wp_root_trim	= str_replace('/', '\/', $rtrimmed_origin_wp_root);
-        $add_slashed_target_wp_root_trim	= str_replace('/', '\/', $rtrimmed_target_wp_root);
-        $original_host				= $ret['origin_site_url'];
-        $target_host				= $ret['target_site_url'];
+        $origin_wp_root = $ret['origin_wp_root'];
+        $target_wp_root = $ret['target_wp_root'];
+        $rtrimmed_origin_wp_root = rtrim($origin_wp_root, '/');
+        $rtrimmed_target_wp_root = rtrim($target_wp_root, '/');
+        $add_slashed_origin_wp_root = str_replace('/', '\/', $origin_wp_root);
+        $add_slashed_target_wp_root = str_replace('/', '\/', $target_wp_root);
+        $add_slashed_origin_wp_root_trim = str_replace('/', '\/', $rtrimmed_origin_wp_root);
+        $add_slashed_target_wp_root_trim = str_replace('/', '\/', $rtrimmed_target_wp_root);
+        $original_host = $ret['origin_site_url'];
+        $target_host = $ret['target_site_url'];
         
         /**
         * 1.) Trailing slash appended WordPress root paths
         */
-        $replaceables['wproot_slash_appended']	= array(
-                'search'  	 => $origin_wp_root,
-                'replace'		 => $target_wp_root
-        );
+        $replaceables['wproot_slash_appended'] = [
+                'search' => $origin_wp_root,
+                'replace' => $target_wp_root
+        ];
         /**
         * 2.) Removed trailing slash WordPress root paths
         */
-        $replaceables['removed_trailing_slash_wproot']	= array(
-                'search'  	 => $rtrimmed_origin_wp_root,
-                'replace'		 => $rtrimmed_target_wp_root
-        );
+        $replaceables['removed_trailing_slash_wproot'] = [
+                'search' => $rtrimmed_origin_wp_root,
+                'replace' => $rtrimmed_target_wp_root
+        ];
         /**
          * 3.) Add slashed version origin and target
          */
-        $replaceables['slashed_version_origin_target']	= array(
-                'search'  	 => $add_slashed_origin_wp_root,
-                'replace'		 => $add_slashed_target_wp_root
-        );
+        $replaceables['slashed_version_origin_target'] = [
+                'search' => $add_slashed_origin_wp_root,
+                'replace' => $add_slashed_target_wp_root
+        ];
         /**
          * 4.) Add slashed version origin and target - trimmed version
          */
-        $replaceables['slashed_trimmed_version']	= array(
-                'search'  	 => $add_slashed_origin_wp_root_trim,
-                'replace'		 => $add_slashed_target_wp_root_trim
-        );
+        $replaceables['slashed_trimmed_version'] = [
+                'search' => $add_slashed_origin_wp_root_trim,
+                'replace' => $add_slashed_target_wp_root_trim
+        ];
         /**
          * 5.) Lastly the domains
          */
-        $replaceables['domain_replace']	= array(
-                'search'  	 => $original_host,
-                'replace'		 => $target_host
-        );
+        $replaceables['domain_replace']	= [
+                'search' => $original_host,
+                'replace' => $target_host
+        ];
         
-        return apply_filters('multisite_migration_filter_replaceables', $replaceables, $ret);
+        return apply_filters('prime_mover_filter_replaceables', $replaceables, $ret);
     }
     
     /**
@@ -1340,7 +1347,7 @@ class PrimeMoverSystemFunctions
             }
         }
 
-        return apply_filters('multisite_migration_get_slice_size', $slice_size);                
+        return apply_filters('prime_mover_get_slice_size', $slice_size);                
     }
     /**
      * Delete tmp import files
@@ -1377,7 +1384,7 @@ class PrimeMoverSystemFunctions
         }
         $str = trim($str);
         $last = strtolower($str[ strlen($str)-1]);
-        $val;
+
         if (is_numeric($last)) {
             $val = (int) $str;
         } else {
@@ -1835,12 +1842,12 @@ class PrimeMoverSystemFunctions
         }
         $filename = $file_path;
         if ( ! file_exists($filename) ) {
-            do_action('multisite_migration_log_processed_events', "File does not exist so it cannot be zip_open: $filename", $blog_id, 'import', 'unzipFileChunked', $this);
+            do_action('prime_mover_log_processed_events', "File does not exist so it cannot be zip_open: $filename", $blog_id, 'import', 'unzipFileChunked', $this);
             return false;
         }
         $archive = zip_open($filename);
         if ( ! is_resource($archive) ) {
-            do_action('multisite_migration_log_processed_events', "Not a zip resource after being opened: $filename", $blog_id, 'import', 'unzipFileChunked', $this);
+            do_action('prime_mover_log_processed_events', "Not a zip resource after being opened: $filename", $blog_id, 'import', 'unzipFileChunked', $this);
             return false;
         }
         while($entry = zip_read($archive)){
@@ -1863,11 +1870,11 @@ class PrimeMoverSystemFunctions
                     }
                     fclose($unzipped);
                 } else {
-                    do_action('multisite_migration_log_processed_events', "Failed to open file for writing while unzipping: $path", $blog_id, 'import', 'unzipFileChunked', $this);
+                    do_action('prime_mover_log_processed_events', "Failed to open file for writing while unzipping: $path", $blog_id, 'import', 'unzipFileChunked', $this);
                 }
             }
         }
-        do_action('multisite_migration_log_processed_events', "Unzip success", $blog_id, 'import', 'unzipFileChunked', $this);
+        do_action('prime_mover_log_processed_events', "Unzip success", $blog_id, 'import', 'unzipFileChunked', $this);
         return true;
     }
     

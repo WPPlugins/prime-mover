@@ -59,10 +59,10 @@ class PrimeMoverFactory
      */
     public function composeObjects()
     {        
-        $multisite_migration_user = wp_get_current_user();
+        $prime_mover_user = wp_get_current_user();
         $lock_utilities = new PrimeMoverLockUtilities();
 
-        $system_authorization = new PrimeMoverSystemAuthorization($multisite_migration_user);        
+        $system_authorization = new PrimeMoverSystemAuthorization($prime_mover_user);        
         $system_initialization = new PrimeMoverSystemInitialization($system_authorization);        
         
         $openssl_utilities = new PrimeMoverOpenSSLUtilities($system_authorization, $system_initialization);
@@ -107,7 +107,7 @@ class PrimeMoverFactory
         
         $hooked_methods = new PrimeMoverHookedMethods($system_authorization, $system_initialization, $system_checks, $system_functions, $progress_handlers);                      
                    
-        $multisite_migration = new PrimeMover(
+        $prime_mover = new PrimeMover(
             $system_authorization,
             $hooked_methods,
             $system_processors,
@@ -117,7 +117,7 @@ class PrimeMoverFactory
             $system_functions,
             $system_checks
         );
-        $multisite_migration->multisiteMigrationLoadHooks();        
+        $prime_mover->primeMoverLoadHooks();        
         $error_handlers = new PrimeMoverErrorHandlers($system_functions, $system_initialization, $shutdown_utilities, $system_authorization );
         $error_handlers->initHooks();
         
@@ -148,16 +148,16 @@ class PrimeMoverFactory
             'freemius_integration' => $freemius_integration
         ];        
         
-        $validation_utilities = new PrimeMoverValidationUtilities($multisite_migration, $utilities);
+        $validation_utilities = new PrimeMoverValidationUtilities($prime_mover, $utilities);
         $validation_utilities->initHooks();
         
-        $input_validator = new PrimeMoverValidationHandlers($multisite_migration, $utilities, $validation_utilities);
+        $input_validator = new PrimeMoverValidationHandlers($prime_mover, $utilities, $validation_utilities);
         $input_validator->initHooks();
   
-        $compatibility = new PrimeMoverCompatibility($multisite_migration, $utilities);
+        $compatibility = new PrimeMoverCompatibility($prime_mover, $utilities);
         $compatibility->initHooks();
         
-        do_action( 'multisite_migration_load_module_apps', $multisite_migration, $utilities);        
+        do_action( 'prime_mover_load_module_apps', $prime_mover, $utilities);        
     }
 }
 

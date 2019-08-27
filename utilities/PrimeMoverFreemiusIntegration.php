@@ -106,10 +106,10 @@ class PrimeMoverFreemiusIntegration
      */
     public function initHooks()
     {      
-        add_action('multisite_migration_shutdown_actions', [$this, 'restoreFreemiusSettingsOnError']);
+        add_action('prime_mover_shutdown_actions', [$this, 'restoreFreemiusSettingsOnError']);
         
-        add_action('multisite_migration_before_db_processing', [$this, 'backupFreemiusOptionsImport'], 10, 2);
-        add_action('multisite_migration_after_db_processing', [$this, 'restoreFremiusOptionsImportMultisite'], 10, 2);
+        add_action('prime_mover_before_db_processing', [$this, 'backupFreemiusOptionsImport'], 10, 2);
+        add_action('prime_mover_after_db_processing', [$this, 'restoreFremiusOptionsImportMultisite'], 10, 2);
         add_action('prime_mover_before_only_activated', [$this, 'restoreFreemiusOptions'], 10, 1);
         
         add_filter('prime_mover_multisite_blog_is_licensed', [$this, 'maybeBlogIDLicensed'], 10, 2);
@@ -121,10 +121,10 @@ class PrimeMoverFreemiusIntegration
         add_action('admin_page_access_denied', [$this, 'redirectToExternalContactPage']);
         
         add_filter('prime_mover_filter_export_footprint', [$this, 'addBothPrimeMoverVersionsToPlugins'], 35, 1);
-        add_action('multisite_migration_after_db_processing', [$this, 'activateOnlyOneVersion'], 100);
+        add_action('prime_mover_after_db_processing', [$this, 'activateOnlyOneVersion'], 100);
         add_filter('prime_mover_is_loggedin_customer', [$this, 'primeMoverCheckIfLoggedInCustomer'], 10, 1);
         
-        add_filter('multisite_migration_filter_config_after_diff_check', [$this, 'primeMoverAlwaysExcludeItselfInDiff'], 10, 1);
+        add_filter('prime_mover_filter_config_after_diff_check', [$this, 'primeMoverAlwaysExcludeItselfInDiff'], 10, 1);
         add_filter('prime_mover_input_footprint_package_array', [$this, 'addBothPrimeMoverVersionsToPlugins'], 35, 1);
     }
  
@@ -212,19 +212,19 @@ class PrimeMoverFreemiusIntegration
         }
 
         if ( ! $free_active && ! $pro_active ) {            
-            do_action('multisite_migration_log_processed_events', 'ERROR: Prime Mover encounters fatal error and deactivated.', 0, 'import', 'activateOnlyOneVersion', $this);
-            do_action( 'multisite_migration_shutdown_actions', ['type' => 1, 'message' => esc_html__('Prime Mover encounters fatal error and deactivated.')] );
+            do_action('prime_mover_log_processed_events', 'ERROR: Prime Mover encounters fatal error and deactivated.', 0, 'import', 'activateOnlyOneVersion', $this);
+            do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => esc_html__('Prime Mover encounters fatal error and deactivated.')] );
             return wp_die();
         }        
         if ( ! $do_deactivation ) {
-            do_action('multisite_migration_log_processed_events', 'Only one Prime Mover version is active, this is correct.. skipping deactivation.', 0, 'import', 'activateOnlyOneVersion', $this);
+            do_action('prime_mover_log_processed_events', 'Only one Prime Mover version is active, this is correct.. skipping deactivation.', 0, 'import', 'activateOnlyOneVersion', $this);
             return;
         }
         if ($this->isCustomer()) {
-            do_action('multisite_migration_log_processed_events', 'Logged-in customer deactivating free version.', 0, 'import', 'activateOnlyOneVersion', $this);
+            do_action('prime_mover_log_processed_events', 'Logged-in customer deactivating free version.', 0, 'import', 'activateOnlyOneVersion', $this);
             deactivate_plugins(PRIME_MOVER_DEFAULT_FREE_BASENAME, true);
         } else {
-            do_action('multisite_migration_log_processed_events', 'Non-customer logged-in deactivating pro version.', 0, 'import', 'activateOnlyOneVersion', $this);
+            do_action('prime_mover_log_processed_events', 'Non-customer logged-in deactivating pro version.', 0, 'import', 'activateOnlyOneVersion', $this);
             deactivate_plugins(PRIME_MOVER_DEFAULT_PRO_BASENAME, true);
         }
     }
@@ -497,7 +497,7 @@ Plus many more useful features you can get with Pro version. %s.
      */
     public function restoreFreemiusSettingsOnError()
     {
-        $blog_id = $this->getShutDownUtilities()->multisiteMigrationGetProcessedID();
+        $blog_id = $this->getShutDownUtilities()->primeMoverGetProcessedID();
         $this->restoreFreemiusOptions($blog_id);        
     }
         

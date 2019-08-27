@@ -17,6 +17,6 @@ if (! defined('ABSPATH')) {
 
 interface PrimeMoverSystemProcessor
 {
-    public function multisiteMigrationImportProcessor();
-    public function multisiteMigrationExportProcessor();
+    public function primeMoverImportProcessor();
+    public function primeMoverExportProcessor();
 }

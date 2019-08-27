@@ -43,10 +43,19 @@ class PrimeMoverFileSystemDependencies
     private function checkFileSystemPermissionIssues()
     {
         foreach ( $this->getRequiredPermissionPaths() as $path ) {
-            if ( $this->isDir($path) && ! wp_is_writable($path) ) {
+            if ( $this->isValidPath($path) && $this->wpIsNotWritable($path)) {
                 $this->problematic_paths[] = $path;
             }
         }
+    }
+    
+    protected function wpIsNotWritable($path)
+    {
+        $file = basename($path);
+        if ('wp-config.php' === $file && is_multisite()) {
+            return false;
+        }
+       return ! wp_is_writable($path);        
     }
     
     /**
@@ -54,9 +63,9 @@ class PrimeMoverFileSystemDependencies
      * @param string $path
      * @return boolean
      */
-    protected function isDir($path = '')
+    protected function isValidPath($path = '')
     {
-        return is_dir($path);
+        return (is_dir($path) || is_file($path) );
     }
     
     /**

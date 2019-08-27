@@ -69,7 +69,7 @@ class PrimeMoverSearchReplaceUtilities
      */
     public function initHooks()
     {
-        add_filter('multisite_migration_filter_replaceables', [$this, 'adjustLegacySSLReplace'], 999, 2);
+        add_filter('prime_mover_filter_replaceables', [$this, 'adjustLegacySSLReplace'], 999, 2);
     }
     
     /**

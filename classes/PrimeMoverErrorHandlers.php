@@ -100,27 +100,44 @@ class PrimeMoverErrorHandlers
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        add_action('wp_ajax_multisite_migration_check_if_error_log_exist', [$this,'multisiteMigrationLogExist']);
+        add_action('wp_ajax_prime_mover_check_if_error_log_exist', [$this,'primeMoverLogExist']);
         
         add_action('shutdown', [$this,'errorHandler']);
-        add_action('multisite_migration_shutdown_actions', [$this, 'multisiteMigrationDeleteMaintenanceFile'], 10, 1 );
-        add_action('multisite_migration_shutdown_actions', [$this, 'multisiteMigrationDeletePackagePath'], 15 );
+        add_action('prime_mover_shutdown_actions', [$this, 'primeMoverDeleteMaintenanceFile'], 10, 1 );
+        add_action('prime_mover_shutdown_actions', [$this, 'primeMoverDeletePackagePath'], 15 );
         
-        add_action('multisite_migration_shutdown_actions', [$this, 'multisiteMigrationLogErrors'], 20, 1 );
-        add_action('multisite_migration_before_doing_import', [$this, 'multisiteMigrationDeleteErrorLog'], 10, 1 );        
+        add_action('prime_mover_shutdown_actions', [$this, 'primeMoverLogErrors'], 20, 1 );
+        add_action('prime_mover_before_doing_import', [$this, 'primeMoverDeleteErrorLog'], 10, 2 );        
         
         add_action('init', [$this, 'streamError'], 1);
-        add_action('multisite_migration_before_doing_export', [$this, 'multisiteMigrationDeleteErrorLog'], 10, 1 );
-        add_action('multisite_migration_log_processed_events', [$this, 'multisiteMigrationLogEvents'], 10, 5);
+        add_action('prime_mover_before_doing_export', [$this, 'primeMoverDeleteErrorLog'], 10, 2 );
+        add_action('prime_mover_log_processed_events', [$this, 'primeMoverLogEvents'], 10, 5);
         
-        add_action('multisite_migration_bootup', [$this,'maybeRefreshLogEventFile'], 0, 3);
-        add_filter('multisite_migration_filter_error_output', [$this, 'appendSiteIdentityOnErrorLog'], 10, 2);
-        add_filter('multisite_migration_filter_error_output', [$this, 'appendCoreAndWordPressInfoOnLog'], 0, 1);
+        add_action('prime_mover_bootup', [$this,'maybeRefreshLogEventFile'], 0, 3);
+        add_filter('prime_mover_filter_error_output', [$this, 'appendSiteIdentityOnErrorLog'], 10, 2);
+        add_filter('prime_mover_filter_error_output', [$this, 'appendCoreAndWordPressInfoOnLog'], 0, 1);
         
-        add_filter('multisite_migration_filter_error_output', [$this, 'appendNetworkActivePluginsOnLog'], 100, 1);
-        add_filter('multisite_migration_filter_error_output', [$this, 'appendPHPInfoArrayOnLog'], 300, 1);
+        add_filter('prime_mover_filter_error_output', [$this, 'appendNetworkActivePluginsOnLog'], 100, 1);
+        add_filter('prime_mover_filter_error_output', [$this, 'appendPHPInfoArrayOnLog'], 300, 1);
+        
+        add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setTotalWaitingSecondsOnError'], 85, 1 );
     }
  
+    /**
+     * Set total waitning seconds on error
+     * @param array $args
+     * @return array
+     */
+    public function setTotalWaitingSecondsOnError($args = [])
+    {
+        $default = 120;
+        if (defined('PRIME_MOVER_TOTAL_WAITING_ERROR_SECONDS')) {
+            $default = PRIME_MOVER_TOTAL_WAITING_ERROR_SECONDS;
+        }
+        $args['prime_mover_totalwaiting_seconds_error'] = apply_filters('prime_mover_filter_totalwaiting_seconds_error', $default);
+        return $args;
+    }
+    
     /**
      * Append network active plugins on error logs
      * @param array $error_output
@@ -181,7 +198,7 @@ class PrimeMoverErrorHandlers
             return $error_output;
         }
         
-        $error_output['multisite_migration_version'] = PRIME_MOVER_VERSION;
+        $error_output['prime_mover_version'] = PRIME_MOVER_VERSION;
         $error_output['wordpress_core_version'] = get_bloginfo('version');
         
         return $error_output;
@@ -228,7 +245,7 @@ class PrimeMoverErrorHandlers
         if ( defined('PRIME_MOVER_LOG_PERSIST') && true === PRIME_MOVER_LOG_PERSIST ) {
             $persist = true;
         }
-        $persist = apply_filters('multisite_migration_persist_troubleshooting_logs', $persist);
+        $persist = apply_filters('prime_mover_persist_troubleshooting_logs', $persist);
         clearstatcache();
         if (file_exists($troubleshooting_path) && ! $diffmode && ! $persist) {
             unlink($troubleshooting_path);
@@ -243,7 +260,7 @@ class PrimeMoverErrorHandlers
      * @param string $source
      * @param $object
      */
-    public function multisiteMigrationLogEvents($log, $blog_id = 0, $mode = '', $source = '', $object)
+    public function primeMoverLogEvents($log, $blog_id = 0, $mode = '', $source = '', $object)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -259,7 +276,7 @@ class PrimeMoverErrorHandlers
         if ($troubleshooting_path) {
             $disabled_by_default = false;
         }
-        if (apply_filters('multisite_migration_disable_serverside_log', $disabled_by_default)) {
+        if (apply_filters('prime_mover_disable_serverside_log', $disabled_by_default)) {
             return;
         }
         if (is_object($log)) {
@@ -271,7 +288,7 @@ class PrimeMoverErrorHandlers
         $time = date("Y-m-d H:i:s");
         $object_logged = get_class($object);
         $log = "$time => Logged $mode event for blog ID $blog_id from $object_logged::$source method: " . $log . PHP_EOL;
-        $this->errorLog(apply_filters('multisite_migration_filter_error_log', $log, $source), $troubleshooting_path);
+        $this->errorLog(apply_filters('prime_mover_filter_error_log', $log, $source), $troubleshooting_path);
     }
     
     /**
@@ -301,12 +318,12 @@ class PrimeMoverErrorHandlers
         }
         
         $params = $this->getShutDownUtilities()->getParameters();
-        if (empty($params['multisite_migration_errornonce']) || empty($params['prime_mover_blogid'])) {
+        if (empty($params['prime_mover_errornonce']) || empty($params['prime_mover_blogid'])) {
             return;
         }
         
         $blog_id = $params['prime_mover_blogid'];
-        if (! wp_verify_nonce($params['multisite_migration_errornonce'], 'multisite_migration_errornonce' . $blog_id)) {
+        if (! wp_verify_nonce($params['prime_mover_errornonce'], 'prime_mover_errornonce' . $blog_id)) {
             return;
         }
         
@@ -332,10 +349,10 @@ class PrimeMoverErrorHandlers
     
     /**
      * AJAX handler for error log reporting
-     * Hooked to `wp_ajax_multisite_migration_check_if_error_log_exist`
+     * Hooked to `wp_ajax_prime_mover_check_if_error_log_exist`
      * @compatible 5.6
      */
-    public function multisiteMigrationLogExist()
+    public function primeMoverLogExist()
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -347,7 +364,7 @@ class PrimeMoverErrorHandlers
         
         //Initialize args
         $args = [
-            'multisite_migration_errorlog_nonce' => FILTER_SANITIZE_STRING,
+            'prime_mover_errorlog_nonce' => FILTER_SANITIZE_STRING,
             'error_blog_id' => FILTER_SANITIZE_NUMBER_INT
         ];
         
@@ -356,16 +373,16 @@ class PrimeMoverErrorHandlers
             wp_die();
         }
         
-        if ( ! isset($error_post['multisite_migration_errorlog_nonce'] ) ) {
+        if ( ! isset($error_post['prime_mover_errorlog_nonce'] ) ) {
             wp_die();
         }
         
-        if ( ! wp_verify_nonce($error_post['multisite_migration_errorlog_nonce'], 'multisite_migration_errorlog_nonce')) {
+        if ( ! wp_verify_nonce($error_post['prime_mover_errorlog_nonce'], 'prime_mover_errorlog_nonce')) {
             wp_die();
         }
         $blog_id = (int)$error_post['error_blog_id'];
         $error_log = $this->getSystemInitialization()->getErrorLogFile($blog_id);
-        if ( $this->getShutDownUtilities()->multisiteMigrationErrorLogExist( false, $blog_id, $error_log) ) {
+        if ( $this->getShutDownUtilities()->primeMoverErrorLogExist( false, $blog_id, $error_log) ) {
             $errorlog_url = $this->getShutDownUtilities()->getDownloadErrorLogURL( $blog_id );
             
             $response['logexist'] = true;
@@ -380,7 +397,7 @@ class PrimeMoverErrorHandlers
     /**
      * Multisite migration log errors
      * Designed to work even WP_DEBUG is false
-     * Hooked to `multisite_migration_shutdown_actions`
+     * Hooked to `prime_mover_shutdown_actions`
      * @param array $error
      * @compatible 5.6
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itLogsPrimeMoverErrors()
@@ -388,7 +405,7 @@ class PrimeMoverErrorHandlers
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDoesNotLogErrorIfNoError()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDoesNotLogErrorIfIdIsNotSet()
      */
-    public function multisiteMigrationLogErrors(array $error)
+    public function primeMoverLogErrors(array $error)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -397,7 +414,7 @@ class PrimeMoverErrorHandlers
         if ( ! is_array($error) || empty($error) ) {
             return;
         }
-        $blog_id = $this->getShutDownUtilities()->multisiteMigrationGetProcessedID();
+        $blog_id = $this->getShutDownUtilities()->primeMoverGetProcessedID();
         if ( ! $blog_id ) {
             return;
         }
@@ -414,7 +431,7 @@ class PrimeMoverErrorHandlers
             $wp_filesystem->put_contents($error_log_file, $report_instructions, FS_CHMOD_FILE);
         }
 
-        $error_output = apply_filters('multisite_migration_filter_error_output', $error, $blog_id);
+        $error_output = apply_filters('prime_mover_filter_error_output', $error, $blog_id);
         
         $error_string = $this->printError($error_output); 
         $error_hash_option = $this->getSystemInitialization()->getErrorHashOption();
@@ -444,24 +461,25 @@ class PrimeMoverErrorHandlers
     
     /**
      * Delete error log before starting any processes
-     * Hooked to `multisite_migration_before_doing_import`
-     * Hooked to `multisite_migration_before_doing_export`
-     * @param int $blog_id
+     * Hooked to `prime_mover_before_doing_import`
+     * Hooked to `prime_mover_before_doing_export`
+     * @param number $blog_id
+     * @param boolean $process_initiated
      * @compatible 5.6
      */
-    public function multisiteMigrationDeleteErrorLog($blog_id = 0)
+    public function primeMoverDeleteErrorLog($blog_id = 0, $process_initiated = true)
     {        
-        $this->getShutDownUtilities()->multisiteMigrationDeleteErrorLog($blog_id);
+        $this->getShutDownUtilities()->primeMoverDeleteErrorLog($blog_id, $process_initiated);
     }
     
     /**
      * Deletes temporary packages in the event of runtime errors to prevent clogging up the server
-     * Hooked to `multisite_migration_shutdown_actions`
+     * Hooked to `prime_mover_shutdown_actions`
      * @compatible 5.6
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDeletesPackageOnFatalError() 
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDoesNotDeletePackageUserCreatedPackage() 
      */
-    public function multisiteMigrationDeletePackagePath()
+    public function primeMoverDeletePackagePath()
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -470,12 +488,12 @@ class PrimeMoverErrorHandlers
         if ( ! $this->getSystemFunctions()->isWpFileSystemUsable($wp_filesystem)) {
             return;
         }
-        $processed_path = $this->getShutDownUtilities()->multisiteMigrationGetProcessedPath();
-        $blog_id = $this->getShutDownUtilities()->multisiteMigrationGetProcessedID();
+        $blog_id = $this->getShutDownUtilities()->primeMoverGetProcessedID();
+        $processed_path = $this->getShutDownUtilities()->primeMoverGetProcessedPath($blog_id);        
         if ( is_array( $processed_path ) ) {
             foreach ( $processed_path as $path_to_delete ) {
-                if ( $wp_filesystem->exists($path_to_delete) && apply_filters('multisite_migration_delete_package_on_error', true, $path_to_delete, $blog_id)) {
-                    $this->getSystemFunctions()->multisiteMigrationDoDelete($path_to_delete);
+                if ( $wp_filesystem->exists($path_to_delete) && apply_filters('prime_mover_delete_package_on_error', true, $path_to_delete, $blog_id)) {
+                    $this->getSystemFunctions()->primeMoverDoDelete($path_to_delete);
                 }
             }
         }
@@ -497,7 +515,7 @@ class PrimeMoverErrorHandlers
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        $error = $this->multisiteMigrationGetErrorLast();
+        $error = $this->primeMoverGetErrorLast();
         if( is_null( $error ) ) {
             return;
         }
@@ -510,25 +528,25 @@ class PrimeMoverErrorHandlers
         if (function_exists('wp_raise_memory_limit')) {
             wp_raise_memory_limit();
         }        
-        do_action( 'multisite_migration_shutdown_actions', $error );
+        do_action( 'prime_mover_shutdown_actions', $error );
     }
     
     /**
      * Get error last
      * @return array
      */
-    protected function multisiteMigrationGetErrorLast()
+    protected function primeMoverGetErrorLast()
     {
         return error_get_last();
     }
     
     /**
      /* Multisite migration deletes maintenance file
-      * Hooked to `multisite_migration_shutdown_actions`
+      * Hooked to `prime_mover_shutdown_actions`
       * @param array $error
       * @compatible 5.6
      */
-    public function multisiteMigrationDeleteMaintenanceFile(array $error) {
+    public function primeMoverDeleteMaintenanceFile(array $error) {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }

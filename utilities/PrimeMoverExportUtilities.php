@@ -113,25 +113,47 @@ class PrimeMoverExportUtilities
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        add_action('multisite_migration_export_plugins', [ $this, 'multisiteMigrationExportPluginsFunc' ], 10, 1);
-        add_action('multisite_migration_export_themes', [ $this, 'multisiteMigrationExportThemesFunc' ], 10, 1);
-        add_filter('multisite_migration_exclude_plugins_in_export', [ $this, 'excludePrimeMoverPluginInExport' ], 10, 1);
+        add_action('prime_mover_export_plugins', [ $this, 'primeMoverExportPluginsFunc' ], 10, 1);
+        add_action('prime_mover_export_themes', [ $this, 'primeMoverExportThemesFunc' ], 10, 1);
+        add_filter('prime_mover_exclude_plugins_in_export', [ $this, 'excludePrimeMoverPluginInExport' ], 10, 1);
         
-        add_action('multisite_migration_do_after_export_button', [ $this, 'exportDialog'], 10, 1);
-        add_filter('multisite_migration_get_export_option', [ $this, 'getExportOption'], 10, 2);
-        add_action('multisite_migration_write_otherfiles', [ $this, 'writeBlogID'], 10, 2 );
+        add_action('prime_mover_do_after_export_button', [ $this, 'exportDialog'], 10, 1);
+        add_filter('prime_mover_get_export_option', [ $this, 'getExportOption'], 10, 2);
+        add_action('prime_mover_write_otherfiles', [ $this, 'writeBlogID'], 10, 2 );
         
-        add_filter('multisite_migration_filter_site_footprint', [ $this, 'removePrimeMoverToSystemFootprint' ], 25, 3);               
-        add_filter( 'multisite_migration_ajax_rendered_js_object', [$this, 'setExportModeDialogTexts'], 110, 1 );
+        add_filter('prime_mover_filter_site_footprint', [ $this, 'removePrimeMoverToSystemFootprint' ], 25, 3);               
+        add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setExportModeDialogTexts'], 110, 1 );
         
         add_filter('prime_mover_filter_export_db_data', [$this, 'randomizeDbPrefix'], 5, 1);
         add_filter('prime_mover_filter_tables', [$this, 'filterTablesForWriting'], 10, 1);
-        add_filter('multisite_migration_filter_site_footprint', [$this, 'filterFootprintRandomPrefix'], 10, 1);
+        add_filter('prime_mover_filter_site_footprint', [$this, 'filterFootprintRandomPrefix'], 10, 1);
         
         add_filter('prime_mover_filter_export_db_data', [$this, 'updateUserRoleToRandomPrefix'], 7, 1);
         add_filter('prime_mover_filter_export_footprint', [$this, 'addSiteTitleToFootPrint'], 10, 3);
+        
+        add_filter('prime_mover_ajax_rendered_js_object', [$this, 'setExportProcessError'], 45, 1 ); 
     }
 
+    /**
+     * Setup ongoing export process error
+     * @param array $args
+     * @return array
+     */
+    public function setExportProcessError( array $args )
+    {        
+        $args['prime_mover_exportprocess_error_message'] = esc_js(
+            "<p>" . sprintf(__('Export process fails for site ID : {{BLOGID}}. Retry is attempted but still fails after %s seconds.', 'prime-mover'), '<strong>{{RETRYSECONDS}}</strong>') . "</p>" .
+            "<p>" . '<strong>' . __('Server Error : {{PROGRESSSERVERERROR}}', 'prime-mover') . '</strong>' . "</p>" .
+            "<p>" . __('Error occurs while processing', 'prime-mover') . ' ' . "<strong>{{EXPORTMETHODWITHERROR}}</strong>" . ' ' . __('method.', 'prime-mover') . "</p>" . 
+            "<p><strong>" . sprintf(__('Can you try increasing the web server timeout beyond %s', 'prime-mover'), '<strong>{{FIXEDSECONDS}}</strong>') . ' ' . __('seconds', 'prime-mover') ."?</strong></p>" .
+            "<p>" . __('This might help resolve this issue when exporting large sites.', 'prime-mover') . "</p>"
+                );
+        
+        $args['prime_mover_unknown_export_process_error'] = esc_js(__('unknown', 'prime-mover')); 
+        
+        return $args;
+    }
+    
     /**
      * Add site title to footprint
      * @param array $export_system_footprint
@@ -236,7 +258,7 @@ class PrimeMoverExportUtilities
      */
     public function setExportModeDialogTexts( array $args )
     {
-        $args['multisite_migration_export_mode_texts'] = $this->getExportModes();
+        $args['prime_mover_export_mode_texts'] = $this->getExportModes();
         return $args;
     }
     
@@ -250,8 +272,8 @@ class PrimeMoverExportUtilities
     public function removePrimeMoverToSystemFootprint(array $footprint, $blog_id = 0, $ret = []) 
     {
         $export_target_id = 0;
-        if ( ! empty($ret['multisite_migration_export_targetid'] ) ) {
-            $export_target_id = (int)$ret['multisite_migration_export_targetid'];
+        if ( ! empty($ret['prime_mover_export_targetid'] ) ) {
+            $export_target_id = (int)$ret['prime_mover_export_targetid'];
         }
         if (1 === $export_target_id) {
             return $footprint;
@@ -275,7 +297,7 @@ class PrimeMoverExportUtilities
             return;
         }
         global $wp_filesystem;
-        $put_results	= $wp_filesystem->put_contents($folderpath . 'blogid.txt', $blog_id);        
+        $wp_filesystem->put_contents($folderpath . 'blogid.txt', $blog_id);        
     }
     
     /**
@@ -304,9 +326,9 @@ class PrimeMoverExportUtilities
     public function exportDialog($blog_id = 0)
     {
         ?>
-        <div style="display:none;" id="js-multisite-migration-export-dialog-confirm-<?php echo esc_attr($blog_id); ?>" 
+        <div style="display:none;" id="js-prime-mover-export-dialog-confirm-<?php echo esc_attr($blog_id); ?>" 
         	title="<?php esc_attr_e('Export Options', 'prime-mover')?>" >            
-            	    <?php do_action('multisite_migration_before_export_options', $blog_id); ?>
+            	    <?php do_action('prime_mover_before_export_options', $blog_id); ?>
             	<?php if (is_multisite()) {?>
             	<p>
             	<?php 
@@ -320,26 +342,26 @@ class PrimeMoverExportUtilities
             	esc_html_e('Please select the export options for this site', 'prime-mover'); ?> :
             	</p>  	
             	<?php }?>          		  	
-    		  	<p><label><input autocomplete="off" type="radio" name="multisite-migration-export-mode-<?php echo esc_attr($blog_id); ?>" value="dbonly_export"> 
+    		  	<p><label><input autocomplete="off" type="radio" name="prime-mover-export-mode-<?php echo esc_attr($blog_id); ?>" value="dbonly_export"> 
     		  		<?php esc_html_e('Export database ONLY', 'prime-mover')?>
     		  		<span title="<?php esc_attr_e( 'Migrate only database. This is used if only database changes are needed in migration. For example, you want to test some new WordPress settings before pushing all these settings to the live site.', 'prime-mover' ); ?>" 
     		  		class="prime-mover-export-option-info">&#9432;</span></label>
     		  	</p>
 				
-				<p><label><input autocomplete="off" type="radio" name="multisite-migration-export-mode-<?php echo esc_attr($blog_id); ?>" value="db_and_media_export"> 
+				<p><label><input autocomplete="off" type="radio" name="prime-mover-export-mode-<?php echo esc_attr($blog_id); ?>" value="db_and_media_export"> 
 					<?php esc_html_e('Export database and media files ONLY', 'prime-mover')?>
 					<span title="<?php esc_attr_e( 'Migrate only database and media. For example, you are doing some website redesign work on your local site that involves adding new pages, posts and new images. You can migrate this to the live site using this option. It is recommended to clean up uploads directory before creating this package.', 'prime-mover' ); ?>" 
 					class="prime-mover-export-option-info">&#9432;</span></label>
 				</p>
 
-				<p><label><input autocomplete="off" type="radio" name="multisite-migration-export-mode-<?php echo esc_attr($blog_id); ?>" value="development_package"> 
+				<p><label><input autocomplete="off" type="radio" name="prime-mover-export-mode-<?php echo esc_attr($blog_id); ?>" value="development_package"> 
 					<?php esc_html_e('Export package for WordPress debugging', 'prime-mover')?>
 					<span title="<?php 
 					esc_attr_e( 'This package should only be used for WordPress debugging purposes. This package does not include any media files. There might be some missing images at the target site. Do not use this option if you need all images to fully work at the target site.', 'prime-mover' ); ?>" 
     		  		class="prime-mover-export-option-info">&#9432;</span></label>
 				</p>
 									
-				<p><label><input autocomplete="off" checked="checked" type="radio" name="multisite-migration-export-mode-<?php echo esc_attr($blog_id); ?>" value="complete_export_mode"> 
+				<p><label><input autocomplete="off" checked="checked" type="radio" name="prime-mover-export-mode-<?php echo esc_attr($blog_id); ?>" value="complete_export_mode"> 
 				<?php esc_html_e('Export database, media files, plugins and themes.', 'prime-mover')?>				
 				<span title="<?php esc_attr_e( 'This is complete package. You need this option if you want to migrate everything including your plugins and themes. A example usage would be to perform a full-site migration from one server to another or if you want a full-site backup. This will create the largest package size.', 'prime-mover' ); ?>" 
     		  		class="prime-mover-export-option-info">&#9432;</span>
@@ -351,8 +373,8 @@ class PrimeMoverExportUtilities
 				<h3><?php esc_html_e('Export to single-site', 'prime-mover' )?></h3>
 		            <p>
 		            <label>
-		            <input autocomplete="off" id="js-multisite-migration-export-as-single-site-<?php echo esc_attr($blog_id); ?>" 
-		            class="js-multisite-migration-export-as-single-site" type="checkbox" name="multisite-migration-export-as-single-site-<?php echo esc_attr($blog_id); ?>" value="1"> 
+		            <input autocomplete="off" id="js-prime-mover-export-as-single-site-<?php echo esc_attr($blog_id); ?>" 
+		            class="js-prime-mover-export-as-single-site" type="checkbox" name="prime-mover-export-as-single-site-<?php echo esc_attr($blog_id); ?>" value="1"> 
 		            <?php 
 		            echo esc_html__('Export to single-site format', 'prime-mover');
 		            ?>
@@ -364,8 +386,8 @@ class PrimeMoverExportUtilities
 				    <h3><?php esc_html_e('Export to multisite', 'prime-mover' )?></h3>		            
 		            <p>
 		            <label>
-		            <input autocomplete="off" id="js-multisite-migration-export-as-multisite-<?php echo esc_attr($blog_id); ?>" 
-		            class="js-multisite-migration-export-as-multisite" type="checkbox" name="multisite-migration-export-as-multisite-<?php echo esc_attr($blog_id); ?>" value="1"> 
+		            <input autocomplete="off" id="js-prime-mover-export-as-multisite-<?php echo esc_attr($blog_id); ?>" 
+		            class="js-prime-mover-export-as-multisite" type="checkbox" name="prime-mover-export-as-multisite-<?php echo esc_attr($blog_id); ?>" value="1"> 
 		            <?php 
 		            echo esc_html__('Export to multisite format', 'prime-mover');
 		            ?>
@@ -373,7 +395,7 @@ class PrimeMoverExportUtilities
 		            </p>
     		        <div style="display:none" class="prime-mover-export-to-multisite-div" id="js-prime-mover-export-to-multisite-div-<?php echo esc_attr($blog_id); ?>">
     		            <p>
-        				    <input id="js-multisite-migration-export-targetid" autocomplete="off" type="text" name="multisite-migration-export-targetid" value="">
+        				    <input id="js-prime-mover-export-targetid" autocomplete="off" type="text" name="prime-mover-export-targetid" value="">
         	                <span title="<?php 
 					        esc_attr_e( 'Multisite target blog ID should be an integer greater than 1', 'prime-mover' ); ?>" 
     		  		        class="prime-mover-export-option-info">&#9432;</span>    		  		        			    
@@ -385,7 +407,7 @@ class PrimeMoverExportUtilities
 				?>
 				<?php 
 				if (apply_filters('prime_mover_multisite_blog_is_licensed', false, $blog_id)) {
-				    do_action('multisite_migration_dothings_export_dialog', $blog_id );
+				    do_action('prime_mover_dothings_export_dialog', $blog_id );
 				}				
 				?>              	
         </div>
@@ -397,7 +419,7 @@ class PrimeMoverExportUtilities
      * @param array $export_data
      * @compatible 5.6
      */
-    public function multisiteMigrationExportThemesFunc($export_data = [])
+    public function primeMoverExportThemesFunc($export_data = [])
     {
         if (! isset($export_data['export_system_footprint']['stylesheet']) || ! isset($export_data['export_system_footprint']['template'])) {
             return;
@@ -413,7 +435,7 @@ class PrimeMoverExportUtilities
         $themes_target_copy_path = $tmp_folderpath . $theme_foldername . DIRECTORY_SEPARATOR;
         
         global $wp_filesystem;
-        $make_directory_result	= $wp_filesystem->mkdir($themes_target_copy_path);
+        $make_directory_result = $wp_filesystem->mkdir($themes_target_copy_path);
         
         if (false === $make_directory_result) {
             return;
@@ -433,7 +455,7 @@ class PrimeMoverExportUtilities
         }
         if ('yes' === $using_child_theme) {
             $template = $export_data['export_system_footprint']['template'];
-            $template_copy = $this->handleThemeCopy($template, $themes_target_copy_path);
+            $this->handleThemeCopy($template, $themes_target_copy_path);
         }
     }
     
@@ -454,10 +476,7 @@ class PrimeMoverExportUtilities
         if (! $path_to_copy) {
             return $ret;
         }
-        
-        $theme_dirname = basename($path_to_copy);
-        $theme_target_copy_path = $themes_target_copy_path . $stylesheet_name . DIRECTORY_SEPARATOR;
-        
+        $theme_target_copy_path = $themes_target_copy_path . $stylesheet_name . DIRECTORY_SEPARATOR;        
         $theme_make_directory_result = $wp_filesystem->mkdir($theme_target_copy_path);
         if (false === $theme_make_directory_result) {
             return $ret;
@@ -472,7 +491,7 @@ class PrimeMoverExportUtilities
      * @param array $export_data
      * @compatible 5.6
      */
-    public function multisiteMigrationExportPluginsFunc($export_data = [])
+    public function primeMoverExportPluginsFunc($export_data = [])
     {
         if (! isset($export_data['export_system_footprint']['plugins'])) {
             return;
@@ -495,9 +514,13 @@ class PrimeMoverExportUtilities
         }
         
         //Allow third party apps to exclude plugins in the package
-        $plugins = apply_filters('multisite_migration_exclude_plugins_in_export', $plugins);
-        
-        foreach ($plugins as $plugin => $version) {
+        $plugins = apply_filters('prime_mover_exclude_plugins_in_export', $plugins);
+        $plugins_list = [];
+        if ( ! is_array($plugins) ) {
+            return;
+        }
+        $plugins_list = array_keys($plugins);
+        foreach ($plugins_list as $plugin) {
             $path_to_copy = $this->getPluginFullPath($plugin);
             if (! $path_to_copy) {
                 continue;
@@ -530,21 +553,21 @@ class PrimeMoverExportUtilities
                     $copying_error_data = implode(',', $copying_error_data);
                 }
                 $error_message = $copying_error . ' ' . $copying_error_data;
-                do_action( 'multisite_migration_shutdown_actions', ['type' => 1, 'message' => $error_message] );
+                do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => $error_message] );
                 wp_die();
             }
         }
     }
     
     /**
-     * Exclude multisite migration plugin itself in the export
+     * Exclude Prime mover plugin itself in the export
      * @param array $plugins
      * @return array
      * @compatible 5.6
      */
     public function excludePrimeMoverPluginInExport(array $plugins)
     {        
-        $allowed  = apply_filters('multisite_migration_standard_extensions', ['prime-mover.php'] );
+        $allowed  = apply_filters('prime_mover_standard_extensions', ['prime-mover.php'] );
         $plugins = array_filter(
             $plugins,
             function ($key) use ($allowed) {

@@ -102,12 +102,73 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        add_filter('multisite_migration_filter_site_footprint', [$this, 'addSchemeToSystemFootprint'], 10, 2);
-        add_filter('multisite_migration_filter_site_footprint', [$this, 'addUploadInfoToSystemFootprint'], 10, 2);
+        add_filter('prime_mover_filter_site_footprint', [$this, 'addSchemeToSystemFootprint'], 10, 2);
+        add_filter('prime_mover_filter_site_footprint', [$this, 'addUploadInfoToSystemFootprint'], 10, 2);
         
         add_filter('prime_mover_can_decrypt_media', [$this, 'canDecryptMedia'], 10, 3);
+        add_filter('prime_mover_save_return_import_progress', [$this, 'normalizePathForWindows'], 0, 1);
+        add_filter('prime_mover_save_return_export_progress', [$this, 'normalizePathForWindows'], 0, 1);
     }
 
+    /**
+     * Ideally before path related settings are saved to database.
+     * We should normalize the path under Windows
+     * @param array $ret
+     * @return array
+     */
+    public function normalizePathForWindows($ret = [])
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return $ret;
+        }
+        if ( ! is_array($ret) ) {
+            return $ret;
+        }
+        if ( ! $this->isWindows() ) {
+            return $ret;
+        }
+        if ( ! empty( $ret['file'] ) ) {
+            $ret['file'] = wp_normalize_path($ret['file']);
+        }
+        if ( ! empty($ret['unzipped_directory']) ) {
+            $ret['unzipped_directory'] = wp_normalize_path($ret['unzipped_directory']);
+        }
+        if ( ! empty($ret['origin_wp_root']) ) {
+            $ret['origin_wp_root'] = wp_normalize_path($ret['origin_wp_root']);
+        }
+        if ( ! empty($ret['target_wp_root']) ) {
+            $ret['target_wp_root'] = wp_normalize_path($ret['target_wp_root']);
+        }
+        if ( ! empty($ret['upload_path_information']) ) {
+            $ret['upload_path_information'] = wp_normalize_path($ret['upload_path_information']);
+        }
+        if ( ! empty($ret['upload_information_path']) ) {
+            $ret['upload_information_path'] = wp_normalize_path($ret['upload_information_path']);
+        }
+        if ( ! empty($ret['temp_folder_path'] ) ) {
+            $ret['temp_folder_path'] = wp_normalize_path($ret['temp_folder_path']);
+        }
+        if ( ! empty($ret['blogsdir_target_copy_path']) ) {
+            $ret['blogsdir_target_copy_path'] = wp_normalize_path($ret['blogsdir_target_copy_path']);
+        }
+        if ( ! empty($ret['target_zip_path']) ) {
+            $ret['target_zip_path'] = wp_normalize_path($ret['target_zip_path']);
+        }
+        if ( ! empty($ret['imported_package_footprint']['wp_root'])) {
+            $ret['imported_package_footprint']['wp_root'] = wp_normalize_path($ret['imported_package_footprint']['wp_root']);
+        }
+        if ( ! empty($ret['imported_package_footprint']['upload_path_information'])) {
+            $ret['imported_package_footprint']['upload_path_information'] = wp_normalize_path($ret['imported_package_footprint']['upload_path_information']);
+        }
+        if ( ! empty($ret['export_system_footprint']['wp_root'])) {
+            $ret['export_system_footprint']['wp_root'] = wp_normalize_path($ret['export_system_footprint']['wp_root']);
+        }
+        if ( ! empty($ret['export_system_footprint']['upload_information_path'])) {
+            $ret['export_system_footprint']['upload_information_path'] = wp_normalize_path($ret['export_system_footprint']['upload_information_path']);
+        }
+        return $ret;
+    }
+    
     /**
      * Add upload info to system footprint
      * @param array $footprint
@@ -122,8 +183,8 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         if (! $blogid_to_export || empty($footprint)) {
             return $footprint;
         }
-        $upload_information_path = $this->getSystemFunctions()->multisiteMigrationGetBlogsDirPath($blogid_to_export);
-        $upload_information_url = $this->getSystemFunctions()->multisiteMigrationGetBlogsDirUrl($blogid_to_export);
+        $upload_information_path = $this->getSystemFunctions()->primeMoverGetBlogsDirPath($blogid_to_export);
+        $upload_information_url = $this->getSystemFunctions()->primeMoverGetBlogsDirUrl($blogid_to_export);
         
         if (! $upload_information_path || ! $upload_information_url) {
             return $footprint;
@@ -162,11 +223,12 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         }
         return $footprint;
     }
+
     /**
      * Check if essential plugin requirements are meet.
      * @return boolean
      * {@inheritDoc}
-     * @see PrimeMoverSystemCheck::multisiteMigrationEssentialRequisites()
+     * @see PrimeMoverSystemCheck::primeMoverEssentialRequisites()
      * @compatible 5.6
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsTrueWhenAllRequirementsMeet()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsFalseWhenFolderNotCreated() 
@@ -176,17 +238,19 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsFalseWhenItDoesNotHaveSystem()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsFalseWhenItDoesNotHaveFileInfoExtension() 
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsFalseWhenItDoesNotHaveOpenSSLSupport()
+     * {@inheritDoc}
+     * @see \Codexonics\PrimeMoverFramework\interfaces\PrimeMoverSystemCheck::primeMoverEssentialRequisites()
      */
-    public function multisiteMigrationEssentialRequisites()
+    public function primeMoverEssentialRequisites($doing_import = false)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        $all_requisites_meet	= false;
+        $all_requisites_meet = false;
         /**
          * Export folder check
          */
-        if ((true === $this->getSystemInitialization()->getMultisiteExportFolderCreated()) &&
+        if ((true === $this->getSystemInitialization()->getMultisiteExportFolderCreated($doing_import )) &&
             /**
              * WP filesystem check
              */
@@ -194,7 +258,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
             /**
              * Check if zip enabled
              */
-            (true === $this->getSystemFunctions()->multisiteMigrationCheckIfZipEnabled()) &&
+            (true === $this->getSystemFunctions()->primeMoverCheckIfZipEnabled()) &&
             /**
              * Check if meeting minimum PHP version requirements
              */
@@ -202,13 +266,13 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
             /**
              * Check if mbstring enabled
              */
-            (true === $this->multisiteMigrationCheckIfMbstringEnabled()) &&
+            (true === $this->primeMoverCheckIfMbstringEnabled()) &&
             /**
              * Check if fileinfo extension loaded
              */
-            (true === $this->multisiteMigrationCheckIfFileinfoExtensionEnabled())
+            (true === $this->primeMoverCheckIfFileinfoExtensionEnabled())
             ) {
-            $all_requisites_meet	= true;
+            $all_requisites_meet = true;
         }
         return $all_requisites_meet;
     }
@@ -218,7 +282,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      * @return boolean
      * @compatible 5.6
      */
-    public function multisiteMigrationCheckIfFileinfoExtensionEnabled()
+    public function primeMoverCheckIfFileinfoExtensionEnabled()
     {
         $extension_loaded = false;
         if (extension_loaded('fileinfo')) {
@@ -234,7 +298,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      * @return boolean
      * @compatible 5.6
      */
-    public function multisiteMigrationCheckIfMbstringEnabled()
+    public function primeMoverCheckIfMbstringEnabled()
     {
         $enabled = false;
         if (extension_loaded('mbstring')) {
@@ -247,9 +311,9 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      * @compatible 5.6
      * Generate system footprint for checking system compatibility when doing export/import
      * {@inheritDoc}
-     * @see PrimeMoverSystemCheck::multisiteMigrationGenerateSystemFootprint()
+     * @see PrimeMoverSystemCheck::primeMoverGenerateSystemFootprint()
      */
-    public function multisiteMigrationGenerateSystemFootprint($blogid_to_export = 0, $tmp_folderpath = '', $ret = [])
+    public function primeMoverGenerateSystemFootprint($blogid_to_export = 0, $tmp_folderpath = '', $ret = [])
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -290,13 +354,13 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         $theme_template_info = wp_get_theme($theme_template, PRIME_MOVER_THEME_CORE_PATH);
         
         //Checks if a child theme is in use
-        $using_child_theme			= $this->getSystemFunctions()->isUsingChildTheme($blogid_to_export);
+        $using_child_theme = $this->getSystemFunctions()->isUsingChildTheme($blogid_to_export);
         
         
         //Append theme versions to footprint array
-        $footprint['stylesheet'][ $stylesheet ] =	$stylesheet_info->get('Version');
+        $footprint['stylesheet'][ $stylesheet ] = $stylesheet_info->get('Version');
         $footprint['template'][ $theme_template ] =	$theme_template_info->get('Version');
-        $footprint['using_child_theme'] =	$using_child_theme;
+        $footprint['using_child_theme'] = $using_child_theme;
         
         /**
          * SITEURL
@@ -330,7 +394,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         }
         
         /** Allow apps to filter this when needed */
-        $footprint = apply_filters('multisite_migration_filter_site_footprint', $footprint, $blogid_to_export, $ret);
+        $footprint = apply_filters('prime_mover_filter_site_footprint', $footprint, $blogid_to_export, $ret);
         return $footprint;
     } 
     
@@ -373,14 +437,14 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      * Zip directory
      * @compatible 5.6
      * {@inheritDoc}
-     * @see PrimeMoverSystemCheck::multisiteMigrationZipDirectory()
+     * @see PrimeMoverSystemCheck::primeMoverZipDirectory()
      */
-    public function multisiteMigrationZipDirectory($source, $destination, $encrypt = false)
+    public function primeMoverZipDirectory($source, $destination, $encrypt = false)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        if ((false === $this->multisiteMigrationEssentialRequisites()) || !file_exists($source)
+        if ((false === $this->primeMoverEssentialRequisites()) || !file_exists($source)
             || !is_writeable(dirname($destination))) {
                 return ['close' => false, 'non_conforming' => []];
             }

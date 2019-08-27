@@ -171,7 +171,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             'prime_mover_decryption_check_nonce' => FILTER_SANITIZE_STRING,
             'stringtocheck' => FILTER_SANITIZE_STRING,
             'encrypted_media' => FILTER_SANITIZE_STRING,
-            'multisiteblog_id' => FILTER_SANITIZE_NUMBER_INT
+            'blog_id' => FILTER_SANITIZE_NUMBER_INT
         ];
 
         $verify_result = $this->getSystemInitialization()->getUserInput('post', $args, 'verify_encrypted_package', '', 0, true, true);
@@ -209,38 +209,70 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
      * Delete temporary file when user cancels the import
      * @compatible 5.6
      */
-    public function multisiteMigrationTempfileDeleteProcessor()
+    public function primeMoverTempfileDeleteProcessor()
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        
+        set_time_limit(0);
         //Initialize response
         $response = [];
         $response['tempfile_deletion_status'] = false;
         
         //Initialize args
         $args = [
-            'multisite_migration_deletetmpfile_nonce' => FILTER_SANITIZE_STRING,
+            'prime_mover_deletetmpfile_nonce' => FILTER_SANITIZE_STRING,
             'temp_file_to_delete' => FILTER_SANITIZE_STRING,
             'action' => FILTER_SANITIZE_STRING,
-            'diff_reject' => FILTER_SANITIZE_STRING
+            'diff_reject' => FILTER_SANITIZE_STRING,
+            'blog_id' => FILTER_SANITIZE_NUMBER_INT,
+            'mode' => FILTER_SANITIZE_STRING,
+            'tmp_file_mode' => FILTER_SANITIZE_STRING
         ];
         
         //Validate
-        $delete_tmpfile_post = $this->getSystemInitialization()->getUserInput('post', $args, 'delete_tmp_dir', '', 0, true);
-        if (isset($delete_tmpfile_post['multisite_migration_deletetmpfile_nonce']) &&
-            isset($delete_tmpfile_post[ 'temp_file_to_delete' ]) && wp_verify_nonce($delete_tmpfile_post['multisite_migration_deletetmpfile_nonce'], 'multisite_migration_deletetmpfile_nonce')) {
+        $posted_blog_id = $this->getSystemInitialization()->getUserInput('post', ['blog_id' => FILTER_SANITIZE_NUMBER_INT], 'delete_tmp_dir', '', 0, true);
+        $posted_mode = $this->getSystemInitialization()->getUserInput('post', ['mode' => FILTER_SANITIZE_STRING], 'delete_tmp_dir', '', 0, true);
+        $tmp_file_mode = $this->getSystemInitialization()->getUserInput('post', ['tmp_file_mode' => FILTER_SANITIZE_STRING], 'delete_tmp_dir', '', 0, true);
+        
+        $blog_id = 0;
+        if ( ! empty($posted_blog_id['blog_id']) ) {
+            $blog_id = $posted_blog_id['blog_id'];
+        }
+        $mode = 'import';
+        if ( ! empty($posted_mode['mode']) ) {
+            $mode = $posted_mode['mode'];
+        }
+        $tmp_file = '';
+        if ( ! empty($tmp_file_mode['tmp_file_mode'])) {
+            $tmp_file = $tmp_file_mode['tmp_file_mode'];
+        }
+        if ('yes' === $tmp_file) {
+            $delete_tmpfile_post = $this->getSystemInitialization()->getUserInput('post', $args, 'delete_tmp_file', $mode, $blog_id, true);
+        } else {
+            $delete_tmpfile_post = $this->getSystemInitialization()->getUserInput('post', $args, 'delete_tmp_dir', $mode, $blog_id, true);
+        }
+        
+        if (isset($delete_tmpfile_post['prime_mover_deletetmpfile_nonce']) &&
+            isset($delete_tmpfile_post[ 'temp_file_to_delete' ]) && wp_verify_nonce($delete_tmpfile_post['prime_mover_deletetmpfile_nonce'], 'prime_mover_deletetmpfile_nonce')) {
             //Get temp directory to delete
             global $wp_filesystem;
             $temp_dir = $delete_tmpfile_post[ 'temp_file_to_delete' ];
-            if ($temp_dir && $wp_filesystem->exists($temp_dir)) {
-                $this->getSystemFunctions()->multisiteMigrationDoDelete($temp_dir);
+            if ($temp_dir && $wp_filesystem->exists($temp_dir)) {                
+                $this->getSystemInitialization()->setProcessingDelay(3);
+                $delete_result = $this->getSystemFunctions()->primeMoverDoDelete($temp_dir);   
+                $note = 'NOT deleted';
+                if ($delete_result) {
+                    $note = "DELETED";
+                }
+                do_action('prime_mover_log_processed_events', "Temporary package requested to be deleted: $temp_dir", $blog_id, 'import', 'primeMoverTempfileDeleteProcessor', $this);
+                
+                do_action('prime_mover_log_processed_events', "Delete result is: $note", $blog_id, 'import', 'primeMoverTempfileDeleteProcessor', $this);
                 $response['tempfile_deletion_status'] = true;
             }
         }
         //Other actions
-        do_action('multisite_migration_do_things_tmp_deleted', $delete_tmpfile_post);
+        do_action('prime_mover_do_things_tmp_deleted', $delete_tmpfile_post);
         
         //Update client of the status        
         wp_send_json($response);
@@ -251,7 +283,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
      * Export progress shutdown
      * @compatible 5.6
      */
-    public function multisiteMigrationShutdownExportProcessor()
+    public function primeMoverShutdownExportProcessor()
     {
         $this->getProgressHandlers()->commonShutDownProcessor('export');
     }
@@ -261,7 +293,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
      * Import progress shutdown
      * @compatible 5.6
      */
-    public function multisiteMigrationShutdownImportProcessor()
+    public function primeMoverShutdownImportProcessor()
     {
         $this->getProgressHandlers()->commonShutDownProcessor('import');
     }
@@ -271,7 +303,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
      * Import progress process
      * @compatible 5.6
      */
-    public function multisiteMigrationImportProgressProcessor()
+    public function primeMoverImportProgressProcessor()
     {
         $this->getProgressHandlers()->commonProgressProcessor('import');
     }
@@ -281,7 +313,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
      * Export progress process
      * @compatible 5.6
      */
-    public function multisiteMigrationExportProgressProcessor()
+    public function primeMoverExportProgressProcessor()
     {
         $this->getProgressHandlers()->commonProgressProcessor('export');
     }
@@ -296,7 +328,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itDoesNotProcessUploadsIfNotCorrectMimeType()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itProcessMissingChunks() 
      */
-    public function multisiteMigrationUploadsProcessor()
+    public function primeMoverUploadsProcessor()
     {
         $all_clear	= false;
         
@@ -319,14 +351,14 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         
         if ($assembled) {
             $response['assembled']= true;
-            do_action('multisite_migration_log_processed_events', "Package already assembled, no more work needed", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'multisiteMigrationUploadsProcessor', $this);
+            do_action('prime_mover_log_processed_events', "Package already assembled, no more work needed", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this);
             return wp_send_json($response);
         }
         
         $isFixingMissingChunk = $this->getUploadUtilities()->isFixingMissingChunk($uploads_ajax_input);
         
         if (false === $all_clear) {
-            do_action('multisite_migration_log_processed_events', "Upload chunk validation failed.", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'multisiteMigrationUploadsProcessor', $this);
+            do_action('prime_mover_log_processed_events', "Upload chunk validation failed.", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this);
             return wp_send_json($response);
         }
         
@@ -350,7 +382,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         $chunk = (int) $uploads_ajax_input['chunk'];
         $chunks = (int) $uploads_ajax_input['chunks'];
         
-        do_action('multisite_migration_log_processed_events', "Server side processing chunk: $chunk of $chunks", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'multisiteMigrationUploadsProcessor', $this);        
+        do_action('prime_mover_log_processed_events', "Server side processing chunk: $chunk of $chunks", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this);        
         $this->getUploadUtilities()->setChunk($chunk);
         
         $ret = $this->getUploadUtilities()->moveUploadedChunkToUploads($uploadedfile, $upload_overrides, $fileName);
@@ -365,7 +397,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             //Error exist, terminate upload and inform client.
             $response['status']= false ;
             $response['error']	= esc_html__('Chunk upload error.', 'prime-mover');
-            $this->getSystemFunctions()->multisiteMigrationDoDelete($ret['file']);
+            $this->getSystemFunctions()->primeMoverDoDelete($ret['file']);
             return wp_send_json($response);
         }
         
@@ -373,21 +405,21 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         $done = $this->getUploadUtilities()->maybeReassembleImportPackageChunks($chunks, $chunk, $filePath, $isFixingMissingChunk);        
         
         if (! is_bool($done) && $done > 0) {
-            do_action('multisite_migration_log_processed_events', "Reporting missing chunk back to client browser: $done", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'multisiteMigrationUploadsProcessor', $this);
+            do_action('prime_mover_log_processed_events', "Reporting missing chunk back to client browser: $done", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this);
             $response['missing_chunk'] = $done;
             return wp_send_json($response);
         }
         
-        while($this->getUploadUtilities()->maybePackageIsUnderAssemblyNow($uploads_ajax_input['multisite_blogid_to_import'])) {
-            sleep(1);
+        while($this->getUploadUtilities()->maybePackageIsUnderAssemblyNow($uploads_ajax_input['multisite_blogid_to_import'])) {            
+            $this->getSystemInitialization()->setProcessingDelay(1);
         }
         
         if (true === $done && ! $this->getUploadUtilities()->isReallyZip($filePath)) {
             $response['status']= false ;
             $response['error'] = esc_html__('File type error.', 'prime-mover');
             
-            do_action('multisite_migration_log_processed_events', "File type error DETECTED: $filePath", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'multisiteMigrationUploadsProcessor', $this);
-            $this->getSystemFunctions()->multisiteMigrationDoDelete($filePath);
+            do_action('prime_mover_log_processed_events', "File type error DETECTED: $filePath", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this);
+            $this->getSystemFunctions()->primeMoverDoDelete($filePath);
             return wp_send_json($response);
         }
         $this->getSystemInitialization()->setSlowProcess();
@@ -401,15 +433,15 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         $actual_progress = $this->getUploadUtilities()->getActualUploadProgress($uploads_ajax_input['multisite_blogid_to_import'], $chunk);
         $response['actualprogress'] = $actual_progress;
         
-        do_action('multisite_migration_log_processed_events', "Returning response $chunk of $chunks of $filePath", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'multisiteMigrationUploadsProcessor', $this); 
-        do_action('multisite_migration_log_processed_events', "Returning actual upload progress of $actual_progress out of $chunks", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'multisiteMigrationUploadsProcessor', $this); 
+        do_action('prime_mover_log_processed_events', "Returning response $chunk of $chunks of $filePath", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this); 
+        do_action('prime_mover_log_processed_events', "Returning actual upload progress of $actual_progress out of $chunks", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this); 
         wp_send_json($response);
     }
     
     /**
      * Process import request via AJAX
      * {@inheritDoc}
-     * @see PrimeMoverSystemProcessor::multisiteMigrationImportProcessor()
+     * @see PrimeMoverSystemProcessor::primeMoverImportProcessor()
      * @compatible 5.6
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itRunsPrimeMoverImportProcessorIfAllClear()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itDoesNotRunImportProcessorIfNotAuthorized()
@@ -417,122 +449,104 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itReturnsGenericErrorIfImportReturnsUndefined()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itDoesNotRunImportProcessorIfNonceFailed()
      */
-    public function multisiteMigrationImportProcessor()
+    public function primeMoverImportProcessor()
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        
-        //Initialize response
         $response		= [];
-        
-        //Initialize $all_clear
         $all_clear		= false;
-        
-        //Initialize $ret
         $ret			= [];
-        
-        //Initialize files array
-        $files_array	= [];
-        /**
-         * Check for Continue handler first
-         *
-         */
-        /**
-        * Define sanitizing arguments
-        * @var array $args
-        */
-        
+        $files_array	= [];       
         $args		= [
-                'nonce_to_continue'	=> FILTER_SANITIZE_STRING,
-                'data_to_continue'	=> FILTER_SANITIZE_STRING,
-                'diff_blog_id' => FILTER_SANITIZE_NUMBER_INT
+            'nonce_to_continue'	=> FILTER_SANITIZE_STRING,
+            'data_to_continue'	=> FILTER_SANITIZE_STRING,
+            'diff_blog_id' => FILTER_SANITIZE_NUMBER_INT,
+            'prime_mover_next_import_method' => FILTER_SANITIZE_STRING,
+            'prime_mover_current_import_method' => FILTER_SANITIZE_STRING
         ];
-        
-        //Check if we are continuing import after reporting diffs to user.
-        $continue_import_post = $this->getSystemInitialization()->getUserInput('post', $args, 'diff_import_processor_ajax', 'import');
-        if (isset($continue_import_post['nonce_to_continue'])) {
-            //We are continuing import here from a diff confirmation
-            if (wp_verify_nonce($continue_import_post['nonce_to_continue'], 'multisite_migration_continue_import')) {
-                //Nonce passed
-                //Check for in-progress import data being posted
-                if ((isset($continue_import_post[ 'data_to_continue' ])) && (!empty($continue_import_post[ 'data_to_continue' ]))) {
-                    //Data to continue set
-                    $data_to_continue	= $continue_import_post[ 'data_to_continue' ];
-                    $data_to_continue	= stripslashes(html_entity_decode($data_to_continue));
-                    $data_to_continue	= str_replace('\\', '/', $data_to_continue);
-                    $data_to_continue	= json_decode($data_to_continue, true);
-                    if ((is_array($data_to_continue)) && (!empty($data_to_continue))) {
-                        global $wp_filesystem;
-                        //We want to know if the unzipped folder directory exists
-                        if ((isset($data_to_continue['unzipped_directory'])) &&
-                           (isset($data_to_continue['diff'])) &&
-                           (isset($data_to_continue['blog_id']))
-                                ) {
-                            $unzipped_directory_to_check	= $data_to_continue['unzipped_directory'];
-                            //Check if exist
-                            if ($wp_filesystem->exists($unzipped_directory_to_check)) {
-                                //Remove diff
-                                unset($data_to_continue['diff']);
-                                //Mark that this process is a continuation
-                                $data_to_continue['diff_confirmation']	= true;
-                                //Redefine blog ID to import
-                                $blogid_to_import	= (int) $data_to_continue['blog_id'];
-                                if ($blogid_to_import > 0) {
-                                    //We make set the $data_to_continue
-                                    $ret		= $data_to_continue;
-
-                                    //And we are clear to go..
-                                    do_action('multisite_migration_log_processed_events', 'Diff all cleared and validated, continuing the import', $blogid_to_import, 'import', 'multisiteMigrationImportProcessor', $this);
-                                    $all_clear	= true;
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        } else {
-            //Original handler
-            $args		= [
-                    'multisite_migration_import_nonce'		=> FILTER_SANITIZE_STRING,
-                    'multisite_blogid_to_import'			=> FILTER_SANITIZE_NUMBER_INT,
-                    'multisite_import_package_uploaded_file' => FILTER_SANITIZE_STRING
-            ];
-            $import_ajax_input = $this->getSystemInitialization()->getUserInput('post', $args, 'import_processor_ajax', 'import');
-            if (isset($import_ajax_input['multisite_migration_import_nonce'])) {
-                if (wp_verify_nonce($import_ajax_input['multisite_migration_import_nonce'], 'multisite_migration_import_nonce')) {
-                    //Nonce passed
-                    if (isset($import_ajax_input[ 'multisite_blogid_to_import' ]) && ! empty($import_ajax_input[ 'multisite_import_package_uploaded_file' ])) {
-                        //Validate ID
-                        $blogid_to_import	= (int) $import_ajax_input[ 'multisite_blogid_to_import' ];
-                        $import_package_path = $import_ajax_input[ 'multisite_import_package_uploaded_file' ];
-                        if (($blogid_to_import > 0) && (true === $this->getSystemChecks()->multisiteMigrationEssentialRequisites()) && 
-                            $this->getSystemFunctions()->fileExists($import_package_path)) {
-                            
-                            do_action('multisite_migration_log_processed_events', 'Original handler cleared and validated, starting the import.', $blogid_to_import, 'import', 'multisiteMigrationImportProcessor', $this);
+        $continue_import_post = $this->getSystemInitialization()->getUserInput('post', $args, 'diff_import_processor_ajax', 'import');                
+        if ( ! empty($continue_import_post['nonce_to_continue']) && wp_verify_nonce($continue_import_post['nonce_to_continue'], 'prime_mover_continue_import') && ! empty($continue_import_post[ 'data_to_continue' ]) ) {            
+            
+            $initiating_variables = $this->isProcessAlreadyInitiated('import', $continue_import_post);
+            $import_method = $initiating_variables['next_process_method'];
+            $import_initiated = $initiating_variables['process_initiated'];
+            
+            $data_to_continue = $continue_import_post[ 'data_to_continue' ];
+            $data_to_continue = stripslashes(html_entity_decode($data_to_continue));
+            $data_to_continue = str_replace('\\', '/', $data_to_continue);
+            $data_to_continue = json_decode($data_to_continue, true);
+            if ((is_array($data_to_continue)) && (!empty($data_to_continue))) {
+                global $wp_filesystem;
+                
+                if ((isset($data_to_continue['unzipped_directory'])) &&
+                   (isset($data_to_continue['diff'])) &&
+                   (isset($data_to_continue['blog_id']))
+                        ) {
+                    $unzipped_directory_to_check	= $data_to_continue['unzipped_directory'];                    
+                    if ($wp_filesystem->exists($unzipped_directory_to_check)) {                        
+                        unset($data_to_continue['diff']);                        
+                        $data_to_continue['diff_confirmation'] = true;                        
+                        $blogid_to_import	= (int) $data_to_continue['blog_id'];
+                        if ($blogid_to_import > 0) {                            
+                            $ret = $data_to_continue;
+                            do_action('prime_mover_log_processed_events', 'Diff all cleared and validated, continuing the import', $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
                             $all_clear	= true;
                         }
                     }
                 }
+            }           
+        } else {            
+            $methods_input = $this->getSystemInitialization()->getUserInput('post', ['prime_mover_next_import_method' => FILTER_SANITIZE_STRING, 'prime_mover_current_import_method' => FILTER_SANITIZE_STRING], 'import_processor_ajax', 'import');
+            $initiating_variables = $this->isProcessAlreadyInitiated('import', $methods_input);
+            $import_method = $initiating_variables['next_process_method'];
+            $import_initiated = $initiating_variables['process_initiated'];
+            $args = [
+                'prime_mover_import_nonce' => FILTER_SANITIZE_STRING,
+                'multisite_blogid_to_import' => FILTER_SANITIZE_NUMBER_INT,
+                'multisite_import_package_uploaded_file' => FILTER_SANITIZE_STRING,
+                'prime_mover_next_import_method' => FILTER_SANITIZE_STRING,
+                'prime_mover_current_import_method' => FILTER_SANITIZE_STRING
+            ];
+            if ($import_initiated) {
+                unset($args['multisite_import_package_uploaded_file']); 
+            }
+            $import_ajax_input = $this->getSystemInitialization()->getUserInput('post', $args, 'import_processor_ajax', 'import');             
+            if ( ! empty($import_ajax_input['prime_mover_import_nonce']) && wp_verify_nonce($import_ajax_input['prime_mover_import_nonce'], 'prime_mover_import_nonce') && 
+                ! empty($import_ajax_input[ 'multisite_blogid_to_import' ]) ) {                       
+                $blogid_to_import	= (int) $import_ajax_input[ 'multisite_blogid_to_import' ];
+                $requisites_meet = false;
+                if ($blogid_to_import > 0 && true === $this->getSystemChecks()->primeMoverEssentialRequisites(true)) {
+                    $requisites_meet = true;
+                }
+                $import_package_path = '';
+                if ( ! $import_initiated && ! empty($import_ajax_input[ 'multisite_import_package_uploaded_file']) ) {
+                    $import_package_path = $import_ajax_input[ 'multisite_import_package_uploaded_file'];
+                }
+                if ( ! $import_initiated && $blogid_to_import > 0 && $requisites_meet && $this->getSystemFunctions()->fileExists($import_package_path)) {                    
+                    do_action('prime_mover_log_processed_events', 'Original handler cleared and validated, starting the import.', $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
+                    $all_clear	= true;                            
+                } 
+                if ($import_initiated && $requisites_meet) {
+                    do_action('prime_mover_log_processed_events', 'Original handler cleared and validated, continuing the import.', $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
+                    $all_clear	= true;   
+                }                
             }
         }
-        //Check if we are clear to proceed import processing.
-        if (true === $all_clear) {
-            
-            //Initialize import tracker
+        if (true === $all_clear) {            
             $this->getProgressHandlers()->initializeProgressTracker($blogid_to_import, 'import');
-            
-            //All clear proceed to import processing
             if (! isset($ret['diff'])) {
                 $import_progress = $this->getProgressHandlers()->getTrackerProgressNonCached($blogid_to_import, 'import');
-                if ($import_progress && 'boot' !== $import_progress) {
-                    do_action('multisite_migration_log_processed_events', 'Import already started, aborting with progress: ' . $import_progress, $blogid_to_import, 'import', 'multisiteMigrationImportProcessor', $this);
+                if ( ! $import_initiated && $import_progress && 'boot' !== $import_progress) {
+                    do_action('prime_mover_log_processed_events', 'Import already started, aborting with progress: ' . $import_progress, $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
                     wp_die();
-                }                  
-                $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Starting import', 'prime-mover'));
-                do_action('multisite_migration_log_processed_events', 'Import request received..', 0, 'import', 'importProcessorTriggeredStatus', $this);
+                }              
+                if ( ! $import_initiated ) {
+                    $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Starting import', 'prime-mover'));
+                    do_action('prime_mover_log_processed_events', 'Import request received..', 0, 'import', 'importProcessorTriggeredStatus', $this);
+                }
                 if (isset($import_ajax_input)) {
-                    do_action('multisite_migration_log_processed_events', $import_ajax_input, 0, 'import', 'importProcessorTriggeredStatus', $this);
+                    do_action('prime_mover_log_processed_events', $import_ajax_input, 0, 'import', 'importProcessorTriggeredStatus', $this);
                 }                
             }
             
@@ -545,57 +559,102 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             }
             
             $files_array = [];
-            if (isset($import_package_path)) {
+            if ( ! empty($import_package_path) ) {
                 $files_array['file'] = $import_package_path;
             }
             set_time_limit(0);
-            do_action('multisite_migration_before_doing_import', $blogid_to_import);
-            $results		= apply_filters('multisite_migration_do_import', $ret, $blogid_to_import, $files_array);
+            do_action('prime_mover_before_doing_import', $blogid_to_import, $import_initiated);
+            $results = apply_filters("prime_mover_do_import_{$import_method}", $ret, $blogid_to_import, $files_array);
             
-            do_action('multisite_migration_log_processed_events', 'Exited import results filter.', $blogid_to_import, 'import', 'multisiteMigrationImportProcessor', $this);
+            do_action('prime_mover_log_processed_events', 'Exited import results filter.', $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
             $status = '';
-            if (isset($results['diff'])) {
-                //Different in system configuration is detected, alert user                
-                $status = 'diffdetected';
-                $nonce_to_user				= wp_create_nonce('multisite_migration_continue_import');
-                $diff						= $results['diff'];                
-                $diff_friendly				= $this->getSystemFunctions()->printFriendlyDiffMessages($diff);
+            $stop_tracking = false;
+            
+            if (isset($results['error'])) {
                 
-                $response['diff_detected']	= true ;
-                $response['diff']			= $diff_friendly;
-                $response['continue_nonce']	= $nonce_to_user;
-                $response['results']		= $results;       
-                
-                do_action('multisite_migration_log_processed_events', 'Diff detected', $blogid_to_import, 'import', 'multisiteMigrationImportProcessor', $this);
-                
-            } elseif ((isset($results['import_success'])) && ((true === $results['import_success']))) {
-                //Import success
-                do_action('multisite_migration_log_processed_events', 'Import success, returning stoptracking', $blogid_to_import, 'import', 'multisiteMigrationImportProcessor', $this);
-                
-                $status = 'stoptracking';
-                $response['status']				= true ;
-                $response['import_successful']	= '<img src="' . esc_url_raw(plugins_url('res/img/done.png', dirname(__FILE__))) . '" />';                                
-            } elseif (isset($results['error'])) {
-                //Import unsuccessful with specific error message
-                do_action('multisite_migration_log_processed_events', 'Import error found', $blogid_to_import, 'import', 'multisiteMigrationImportProcessor', $this);
-                
+                do_action('prime_mover_log_processed_events', 'Import error found', $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
+                $stop_tracking = true;
                 $status = 'stoptracking';
                 $response['status']	= false ;
                 $error_message		= $results['error'];
                 $response['import_not_successful'] = esc_js($error_message);
-            } else {
-                //Generic import error
+                
+            } elseif (isset($results['diff'])) {
+                
+                $stop_tracking = true;
+                $status = 'diffdetected';
+                $nonce_to_user = wp_create_nonce('prime_mover_continue_import');
+                $diff = $results['diff'];
+                $diff_friendly = $this->getSystemFunctions()->printFriendlyDiffMessages($diff);
+                
+                $response['diff_detected'] = true ;
+                $response['diff'] = $diff_friendly;
+                $response['continue_nonce']	= $nonce_to_user;
+                $response['results'] = $results;
+                $response['next_method'] = $results['next_method'];
+                $response['current_method'] = $results['current_method'];
+                if ( ! empty($results['unzipped_directory']) ) {
+                    $response['unzipped_directory'] = $results['unzipped_directory'];
+                }
+                $response['process_id'] = $this->getSystemInitialization()->getImportId(); 
+                do_action('prime_mover_log_processed_events', 'Diff detected', $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);                
+            } elseif (isset($results['ongoing_import']) && isset($results['next_method']) && isset($results['current_method'])) {
+                
+                $response['ongoing_import'] = $results['ongoing_import'];
+                $response['next_method'] = $results['next_method'];
+                $response['current_method'] = $results['current_method'];
+                if ( ! empty($results['unzipped_directory']) ) {
+                    $response['unzipped_directory'] = $results['unzipped_directory'];
+                }
+                $response['process_id'] = $this->getSystemInitialization()->getImportId();               
+                return wp_send_json($response);                
+            } elseif ((isset($results['import_success'])) && ((true === $results['import_success']))) {         
+                
+                do_action('prime_mover_log_processed_events', 'Import success, returning stoptracking', $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
+                $stop_tracking = true;
+                $status = 'stoptracking';
+                $response['status']				= true ;
+                $response['import_successful']	= '<img src="' . esc_url_raw(plugins_url('res/img/done.png', dirname(__FILE__))) . '" />'; 
+                
+            } else {   
+                
+                $stop_tracking = true;
                 $response['status']= false ;
                 $status = 'stoptracking';
                 $response['import_not_successful'] = esc_js(__('Import failed for unknown reason.', 'prime-mover'));
             }  
             
-            do_action('multisite_migration_log_processed_events', 'Saving import result output:', $blogid_to_import, 'import', 'multisiteMigrationImportProcessor', $this);
-            do_action('multisite_migration_log_processed_events', $response, $blogid_to_import, 'import', 'multisiteMigrationImportProcessor', $this);
-            
-            $this->saveImportResultForOutput($response, $status);            
+            if ($stop_tracking) {
+                do_action('prime_mover_log_processed_events', 'Saving import result output:', $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
+                do_action('prime_mover_log_processed_events', $response, $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
+                
+                $this->saveImportResultForOutput($response, $status);  
+            }           
         } 
         wp_die();
+    }
+    
+    /**
+     * Is Process already initiated
+     * @param string $mode
+     * @param array $process_input
+     * @return array
+     */
+    protected function isProcessAlreadyInitiated($mode = 'export', $process_input = [])
+    {
+        $initiated = false;
+        $methods = $this->getSystemInitialization()->getPrimeMoverExportMethods();
+        if ('import' === $mode) {
+            $methods = $this->getSystemInitialization()->getPrimeMoverImportMethods();
+        }        
+        $method = $methods[0];
+        $key = "prime_mover_next_{$mode}_method";
+        if ( ! empty($process_input[$key])) {
+            $initiated = true;
+            $method = $process_input[$key];
+        }
+        
+        return [ 'process_initiated' => $initiated , 'next_process_method' => $method];
     }
     
     /**
@@ -614,8 +673,8 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         $this->getSystemFunctions()->updateSiteOption($option, $response);
         if ($status) {
             $this->getProgressHandlers()->updateTrackerProgress($status);
-        }
-        sleep(3); 
+        }        
+        $this->getSystemInitialization()->setProcessingDelay(3);
     }
     
     /**
@@ -627,90 +686,130 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itDoesNotAllowExportProcessorCallIfNonceFailed()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itDoesNotAllowExportProcessorCallIfOptionInvalid()
      */
-    public function multisiteMigrationExportProcessor()
+    public function primeMoverExportProcessor()
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
         $all_clear	= false;        
-        $args = apply_filters( 'multisite_migration_export_processor_args' , 
+        $args = apply_filters( 'prime_mover_export_processor_args' , 
             [
-                'multisite_migration_export_nonce' => FILTER_SANITIZE_STRING, 
+                'prime_mover_export_nonce' => FILTER_SANITIZE_STRING, 
                 'multisite_blogid_to_export' => FILTER_SANITIZE_NUMBER_INT, 
                 'multisite_export_options' => FILTER_SANITIZE_STRING,
-                'multisite_migration_export_targetid' => FILTER_SANITIZE_NUMBER_INT
+                'prime_mover_export_targetid' => FILTER_SANITIZE_NUMBER_INT,
+                'prime_mover_next_export_method' => FILTER_SANITIZE_STRING,
+                'prime_mover_current_export_method' => FILTER_SANITIZE_STRING
             ]);
 
-        $multisite_export_options = '';       
-        
+        $multisite_export_options = '';        
         $response	= [];        
         $export_ajax_input = $this->getSystemInitialization()->getUserInput('post', $args, 'export_processor_ajax', 'export');
         
-        if (isset($export_ajax_input['multisite_migration_export_nonce'])) {
-            if (wp_verify_nonce($export_ajax_input['multisite_migration_export_nonce'], 'multisite_migration_export_nonce')) {
-                //Nonce passed
-                if (isset($export_ajax_input[ 'multisite_blogid_to_export' ])) {
-                    //Validate ID
-                    $blogid_to_export	= $export_ajax_input[ 'multisite_blogid_to_export' ];
-                    $blogid_to_export	= intval($blogid_to_export);
-                    
-                    $multisite_export_options = apply_filters('multisite_migration_get_export_option', $export_ajax_input['multisite_export_options'], $blogid_to_export);
-                    if (($blogid_to_export > 0) && (true === $this->getSystemChecks()->multisiteMigrationEssentialRequisites()) && $multisite_export_options) {
-                        $all_clear	= true;
-                        do_action('multisite_migration_log_processed_events', 'Export parameters cleared and validated, starting the export.', $blogid_to_export, 'export', 'multisiteMigrationExportProcessor', $this);
-                    }
-                }
-            }
+        $initiating_variables = $this->isProcessAlreadyInitiated('export', $export_ajax_input);
+        $export_method = $initiating_variables['next_process_method'];
+        $export_initiated = $initiating_variables['process_initiated'];
+        
+        if ( ! empty($export_ajax_input['prime_mover_export_nonce']) && wp_verify_nonce($export_ajax_input['prime_mover_export_nonce'], 'prime_mover_export_nonce') && 
+            ! empty($export_ajax_input[ 'multisite_blogid_to_export' ]) ) {                    
+            $blogid_to_export	= $export_ajax_input[ 'multisite_blogid_to_export' ];
+            $blogid_to_export	= intval($blogid_to_export);
+            
+            $multisite_export_options = apply_filters('prime_mover_get_export_option', $export_ajax_input['multisite_export_options'], $blogid_to_export);
+            if (($blogid_to_export > 0) && (true === $this->getSystemChecks()->primeMoverEssentialRequisites()) && $multisite_export_options) {
+                $this->getSystemInitialization()->setExportBlogID($blogid_to_export);
+                $all_clear	= true;
+                do_action('prime_mover_log_processed_events', 'Export parameters cleared and validated, starting the export.', $blogid_to_export, 'export', 'primeMoverExportProcessor', $this);
+            }                            
         }
-        if (true === $all_clear) {            
+        
+        if (true === $all_clear) {   
+            $export_options_array = [];
+
             $this->getProgressHandlers()->initializeProgressTracker($blogid_to_export, 'export');
-            set_time_limit(0);
-            do_action('multisite_migration_before_doing_export', $blogid_to_export);
-            $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Starting export', 'prime-mover'), 'export');            
-            
-            $export_options_array = ['multisite_export_options' => $multisite_export_options ];
-            if ( ! empty($export_ajax_input['multisite_migration_export_targetid'] ) ) {
-                $export_options_array['multisite_migration_export_targetid'] = $export_ajax_input['multisite_migration_export_targetid'];
+            do_action('prime_mover_before_doing_export', $blogid_to_export, $export_initiated);
+            if ( ! $export_initiated ) {
+             $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Starting export', 'prime-mover'), 'export');
             }
+            $export_options_array = ['multisite_export_options' => $multisite_export_options ];
+            if ( ! empty($export_ajax_input['prime_mover_export_targetid'] ) ) {
+                $export_options_array['prime_mover_export_targetid'] = $export_ajax_input['prime_mover_export_targetid'];
+            }           
+
+            set_time_limit(0);
+            $processor_array = apply_filters( 'prime_mover_export_processor_array', $export_options_array, $blogid_to_export, $export_ajax_input);
             
-            $processor_array = apply_filters( 'multisite_migration_export_processor_array', $export_options_array, $blogid_to_export, $export_ajax_input);
-            $results = apply_filters('multisite_migration_do_export', $processor_array, $blogid_to_export);
+            $results = apply_filters("prime_mover_export_{$export_method}", $processor_array, $blogid_to_export);
+            $stop_tracking = false;
             
-            do_action('multisite_migration_log_processed_events', 'Stop tracking requested', $blogid_to_export, 'export', 'multisiteMigrationExportProcessor', $this);
-            do_action('multisite_migration_log_processed_events', 'Export result:', $blogid_to_export, 'export', 'multisiteMigrationExportProcessor', $this);
-            do_action('multisite_migration_log_processed_events', $results, $blogid_to_export, 'export', 'multisiteMigrationExportProcessor', $this);
-            
-            if (isset($results['error'])) {                 
+            if (isset($results['error'])) {
+                $stop_tracking = true;
                 $response['status']	= false ;
                 $error_message		= $results['error'];
-                $response['export_not_successful'] = esc_js($error_message); 
-                do_action('multisite_migration_log_processed_events', 'Export result error found:' . $error_message, $blogid_to_export, 'export', 'multisiteMigrationExportProcessor', $this);
-            } elseif ( isset($results['multisite_export_location']) && 'export_directory' === $results['multisite_export_location']) { 
-                do_action('multisite_migration_log_processed_events', 'Export location defined', $blogid_to_export, 'export', 'multisiteMigrationExportProcessor', $this);
+                $response['export_not_successful'] = esc_js($error_message);
+                do_action('prime_mover_log_processed_events', 'Export result error found:' . $error_message, $blogid_to_export, 'export', 'primeMoverExportProcessor', $this);
+            } elseif (isset($results['ongoing_export']) && isset($results['next_method']) && isset($results['current_method'])) {                
+                $response['ongoing_export'] = $results['ongoing_export'];
+                $response['next_method'] = $results['next_method'];
+                $response['current_method'] = $results['current_method'];
+                if ( ! empty($results['temp_folder_path']) ) {
+                    $response['temp_folder_path'] = $results['temp_folder_path'];
+                }
+                $response['process_id'] = $this->getSystemInitialization()->getExportId();
+                return wp_send_json($response);                
+            } elseif (isset($results['multisite_export_location']) && 'export_directory' === $results['multisite_export_location']) { 
+                $stop_tracking = true;
+                do_action('prime_mover_log_processed_events', 'Export location defined', $blogid_to_export, 'export', 'primeMoverExportProcessor', $this);
                 $response['status'] = true ;
                 $response['export_location'] = 'export_directory';
                 $response['restore_url'] = esc_url_raw($results['download_url']);
-                $response['message'] = apply_filters('multisite_migration_filter_custom_export_success_message', esc_js(__('Export saved !', 'prime-mover')), $blogid_to_export);                
-              
+                $response['message'] = apply_filters('prime_mover_filter_custom_export_success_message', esc_js(__('Export saved !', 'prime-mover')), $blogid_to_export);                   
             } elseif (isset($results['download_url'])) {  
-                do_action('multisite_migration_log_processed_events', 'Download URL defined', $blogid_to_export, 'export', 'multisiteMigrationExportProcessor', $this);
+                $stop_tracking = true;
+                do_action('prime_mover_log_processed_events', 'Download URL defined', $blogid_to_export, 'export', 'primeMoverExportProcessor', $this);
                 $download_url				= $results['download_url'];
                 $response['status']			= true ;
                 $response['download_link']	= esc_url_raw($download_url);                
             } else {
-                do_action('multisite_migration_log_processed_events', 'Generic export not successful logged', $blogid_to_export, 'export', 'multisiteMigrationExportProcessor', $this);
+                $stop_tracking = true;
+                do_action('prime_mover_log_processed_events', 'Generic export not successful logged', $blogid_to_export, 'export', 'primeMoverExportProcessor', $this);
                 $response['status']= false ;
                 $response['export_not_successful'] = esc_js(__('Export failed', 'prime-mover'));               
             }            
             
-            do_action('multisite_migration_log_processed_events', 'Saving export result output:', $blogid_to_export, 'export', 'multisiteMigrationExportProcessor', $this);
-            do_action('multisite_migration_log_processed_events', $response, $blogid_to_export, 'export', 'multisiteMigrationExportProcessor', $this);
-            
-            $this->saveExportResultForOutput($response, 'stoptracking');                        
+            if ($stop_tracking) {
+                $this->logStopTracking($blogid_to_export, $results);
+                $this->saveCompletedExportResponse($blogid_to_export, $response);
+            }            
         }
         wp_die();
     }
+    
+    /**
+     * Log stop tracking
+     * @param number $blogid_to_export
+     * @param array $results
+     */
+    protected function logStopTracking($blogid_to_export = 0, $results = [])
+    {
+        do_action('prime_mover_log_processed_events', 'Stop tracking requested', $blogid_to_export, 'export', 'logStopTracking', $this);
+        do_action('prime_mover_log_processed_events', 'Export result:', $blogid_to_export, 'export', 'logStopTracking', $this);
+        do_action('prime_mover_log_processed_events', $results, $blogid_to_export, 'export', 'logStopTracking', $this);
+    }
 
+    /**
+     * Save completed export response
+     * @param number $blogid_to_export
+     * @param array $response
+     */
+    protected function saveCompletedExportResponse($blogid_to_export = 0, $response = [])
+    {
+        do_action('prime_mover_log_processed_events', 'Saving export result output:', $blogid_to_export, 'export', 'primeMoverExportProcessor', $this);
+        do_action('prime_mover_log_processed_events', $response, $blogid_to_export, 'export', 'primeMoverExportProcessor', $this);
+        
+        $this->saveExportResultForOutput($response, 'stoptracking');         
+    }
+    
     /**
      * Save export result for outputting
      * @param array $response
@@ -728,7 +827,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         $this->getSystemFunctions()->updateSiteOption($option, $response);
         if ($status) {
             $this->getProgressHandlers()->updateTrackerProgress($status, 'export');
-        }
-        sleep(3); 
+        }        
+        $this->getSystemInitialization()->setProcessingDelay(3);
     }
 }

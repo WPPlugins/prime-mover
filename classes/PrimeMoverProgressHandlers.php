@@ -30,7 +30,7 @@ class PrimeMoverProgressHandlers
     private $shutdown_utilities;
     private $active_processes;
     
-    const SINGLESITE_PLUGINS = 'multisite_migration_standalone_plugins';
+    const SINGLESITE_PLUGINS = 'prime_mover_standalone_plugins';
     const PRIMEMOVER_MAINTENANCE = 'prime_mover_maintenance';
     
     /**
@@ -97,57 +97,59 @@ class PrimeMoverProgressHandlers
         /**
          * On shutdown progress hooks
          */
-        add_action('multisite_migration_shutdown', [$this,'multisiteMigrationDeleteImportId'], 10, 2);
-        add_action('multisite_migration_shutdown', [$this,'multisiteMigrationDeleteExportId'], 10, 2);        
-        add_action('multisite_migration_shutdown', [$this,'multisiteMigrationDeleteExportResultId'], 10, 2);
-        add_action('multisite_migration_shutdown', [$this,'multisiteMigrationDeleteImportResultId'], 10, 2);        
-        add_action('multisite_migration_shutdown', [$this,'multisiteMigrationDeleteDownloadResultId'], 10, 2);        
-        add_action('multisite_migration_shutdown', [$this,'multisiteMigrationDeleteDownloadSizeId'], 10, 2);
-        add_action('multisite_migration_shutdown', [$this,'multisiteMigrationDeleteDownloadTmpFileId'], 10, 2);
-        add_action('multisite_migration_shutdown', [$this,'multisiteMigrationDeleteUploadDropBoxSize'], 10, 2);
-        add_action('multisite_migration_shutdown', [$this,'multisiteMigrationDeleteMaintenanceOption'], 10, 2);
-        add_action('multisite_migration_shutdown', [$this,'primeMoverDeleteAssemblyOption'], 10, 2);
-        add_action('multisite_migration_shutdown', [$this,'primeMoverDeleteAssembledOption'], 10, 2);
-        add_action('multisite_migration_shutdown', [$this,'primeMoverDeleteUploadProgressOption'], 10, 2);
+        add_action('prime_mover_shutdown', [$this,'primeMoverDeleteImportId'], 10, 2);
+        add_action('prime_mover_shutdown', [$this,'primeMoverDeleteExportId'], 10, 2);        
+        add_action('prime_mover_shutdown', [$this,'primeMoverDeleteExportResultId'], 10, 2);
+        add_action('prime_mover_shutdown', [$this,'primeMoverDeleteImportResultId'], 10, 2);        
+        add_action('prime_mover_shutdown', [$this,'primeMoverDeleteDownloadResultId'], 10, 2);        
+        add_action('prime_mover_shutdown', [$this,'primeMoverDeleteDownloadSizeId'], 10, 2);
+        add_action('prime_mover_shutdown', [$this,'primeMoverDeleteDownloadTmpFileId'], 10, 2);
+        add_action('prime_mover_shutdown', [$this,'primeMoverDeleteUploadDropBoxSize'], 10, 2);
+        add_action('prime_mover_shutdown', [$this,'primeMoverDeleteMaintenanceOption'], 10, 2);
+        add_action('prime_mover_shutdown', [$this,'primeMoverDeleteAssemblyOption'], 10, 2);
+        add_action('prime_mover_shutdown', [$this,'primeMoverDeleteAssembledOption'], 10, 2);
+        add_action('prime_mover_shutdown', [$this,'primeMoverDeleteUploadProgressOption'], 10, 2);
+        add_action('prime_mover_shutdown', [$this,'primeMoverDeleteUserProgressMeta'], 10, 2);
         
         /**
          * On boot-up progress hooks
          */
-        add_action('multisite_migration_bootup', [$this,'multisiteMigrationDeleteRunTimeErrorLog'], 0, 2);        
-        add_action('multisite_migration_bootup', [$this,'multisiteMigrationDeleteImportId'], 10, 2);
-        add_action('multisite_migration_bootup', [$this,'multisiteMigrationDeleteExportId'], 10, 2);
-        add_action('multisite_migration_bootup', [$this,'multisiteMigrationDeleteExportResultId'], 10, 2);
-        add_action('multisite_migration_bootup', [$this,'multisiteMigrationDeleteImportResultId'], 10, 2);
-        add_action('multisite_migration_bootup', [$this,'multisiteMigrationDeleteDownloadResultId'], 10, 2);        
-        add_action('multisite_migration_bootup', [$this,'multisiteMigrationDeleteDownloadSizeId'], 10, 2);
-        add_action('multisite_migration_bootup', [$this,'multisiteMigrationDeleteDownloadTmpFileId'], 10, 2);
-        add_action('multisite_migration_bootup', [$this,'multisiteMigrationDeleteUploadDropBoxSize'], 10, 2);
-        add_action('multisite_migration_bootup', [$this,'multisiteMigrationDeleteMaintenanceOption'], 10, 2);
-        add_action('multisite_migration_bootup', [$this,'primeMoverDeleteAssemblyOption'], 10, 2);
-        add_action('multisite_migration_bootup', [$this,'primeMoverDeleteAssembledOption'], 10, 2);
-        add_action('multisite_migration_bootup', [$this,'primeMoverDeleteUploadProgressOption'], 10, 2);
+        add_action('prime_mover_bootup', [$this,'primeMoverDeleteRunTimeErrorLog'], 0, 2);        
+        add_action('prime_mover_bootup', [$this,'primeMoverDeleteImportId'], 10, 2);
+        add_action('prime_mover_bootup', [$this,'primeMoverDeleteExportId'], 10, 2);
+        add_action('prime_mover_bootup', [$this,'primeMoverDeleteExportResultId'], 10, 2);
+        add_action('prime_mover_bootup', [$this,'primeMoverDeleteImportResultId'], 10, 2);
+        add_action('prime_mover_bootup', [$this,'primeMoverDeleteDownloadResultId'], 10, 2);        
+        add_action('prime_mover_bootup', [$this,'primeMoverDeleteDownloadSizeId'], 10, 2);
+        add_action('prime_mover_bootup', [$this,'primeMoverDeleteDownloadTmpFileId'], 10, 2);
+        add_action('prime_mover_bootup', [$this,'primeMoverDeleteUploadDropBoxSize'], 10, 2);
+        add_action('prime_mover_bootup', [$this,'primeMoverDeleteMaintenanceOption'], 10, 2);
+        add_action('prime_mover_bootup', [$this,'primeMoverDeleteAssemblyOption'], 10, 2);
+        add_action('prime_mover_bootup', [$this,'primeMoverDeleteAssembledOption'], 10, 2);
+        add_action('prime_mover_bootup', [$this,'primeMoverDeleteUploadProgressOption'], 10, 2);        
+        add_action('prime_mover_bootup', [$this,'primeMoverDeleteUserProgressMeta'], 10, 2);
         
         /**
          * Must be after all boot-up actions
          */
-        add_action('multisite_migration_bootup', [$this,'multisiteMigrationBooted'], 999, 3);
+        add_action('prime_mover_bootup', [$this,'primeMoverBooted'], 999, 3);
         
         /**
          * Other hooks
          */
-        add_filter('multisite_migration_ajax_rendered_js_object', [$this, 'setProgressShutDownNonces'], 10, 1 );        
-        add_filter('multisite_migration_ajax_rendered_js_object', [$this, 'setProgressError'], 35, 1 );        
-        add_action('multisite_migration_doing_package_download', [$this, 'setTempFilePath'], 10, 1);
+        add_filter('prime_mover_ajax_rendered_js_object', [$this, 'setProgressShutDownNonces'], 10, 1 );        
+        add_filter('prime_mover_ajax_rendered_js_object', [$this, 'setProgressError'], 35, 1 );        
+        add_action('prime_mover_doing_package_download', [$this, 'setTempFilePath'], 10, 1);
         
-        add_action('multisite_migration_before_doing_import', [$this,'multisiteMigrationDeactivateAllPlugins']);
-        add_action('multisite_migration_before_doing_import', [$this,'putPublicSiteToMaintenance'], 15, 1);
+        add_action('prime_mover_before_doing_import', [$this,'primeMoverDeactivateAllPlugins'], 10, 2);
+        add_action('prime_mover_before_doing_import', [$this,'putPublicSiteToMaintenance'], 15, 1);
         
-        add_action('multisite_migration_do_things_tmp_deleted', [$this,'multisiteMigrationReactivateAllPlugins'], 10, 1);
-        add_action('multisite_migration_after_renamedb_prefix', [$this,'putPublicSiteToMaintenance'], 10, 1);
-        add_action('multisite_migration_shutdown_actions', [$this, 'removePublicMaintenanceOnRunTimeErrors']);
+        add_action('prime_mover_do_things_tmp_deleted', [$this,'primeMoverReactivateAllPlugins'], 10, 1);
+        add_action('prime_mover_after_renamedb_prefix', [$this,'putPublicSiteToMaintenance'], 10, 1);
+        add_action('prime_mover_shutdown_actions', [$this, 'removePublicMaintenanceOnRunTimeErrors']);
         
-        add_action('multisite_migration_before_db_dump_export', [$this,'putPublicSiteToMaintenance'], 10, 1);
-        add_action('multisite_migration_after_db_dump_export', [$this,'deleteMaintenanceOption'], 10, 1);
+        add_action('prime_mover_before_db_dump_export', [$this,'putPublicSiteToMaintenance'], 10, 1);
+        add_action('prime_mover_after_db_dump_export', [$this,'deleteMaintenanceOption'], 10, 1);
         
         $this->getSystemFunctions()->switchToBlog(get_current_blog_id());
         $enabled = get_option(self::PRIMEMOVER_MAINTENANCE);
@@ -228,7 +230,7 @@ class PrimeMoverProgressHandlers
      * @param number $process_id
      * @param number $blog_id
      */
-    public function multisiteMigrationDeleteMaintenanceOption($process_id = 0, $blog_id = 0)
+    public function primeMoverDeleteMaintenanceOption($process_id = 0, $blog_id = 0)
     {
         $this->deleteMaintenanceOption($blog_id); 
     }
@@ -271,7 +273,7 @@ class PrimeMoverProgressHandlers
      */
     public function removePublicMaintenanceOnRunTimeErrors()
     {
-        $blog_id = $this->getShutDownUtilities()->multisiteMigrationGetProcessedID();
+        $blog_id = $this->getShutDownUtilities()->primeMoverGetProcessedID();
         $this->deleteMaintenanceOption($blog_id);        
     }
     
@@ -304,7 +306,7 @@ class PrimeMoverProgressHandlers
     /**
      * Reactivate all plugins when user rejects diff
      */
-    public function multisiteMigrationReactivateAllPlugins($delete_tmpfile_post = [])
+    public function primeMoverReactivateAllPlugins($delete_tmpfile_post = [])
     {
         if (is_multisite() || empty($delete_tmpfile_post['diff_reject'])) {
             return;
@@ -323,8 +325,10 @@ class PrimeMoverProgressHandlers
     
     /**
      * Deactivate all plugins before import
+     * @param number $blogid_to_import
+     * @param boolean $import_initiated
      */
-    public function multisiteMigrationDeactivateAllPlugins()
+    public function primeMoverDeactivateAllPlugins($blogid_to_import = 0, $import_initiated = false)
     {
         if (is_multisite()) {
             return;
@@ -332,6 +336,14 @@ class PrimeMoverProgressHandlers
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
+        /**
+         * This must be a single site
+         * We want to deactivate plugins only if import is not yet initiated
+         */
+        if ($import_initiated) {
+            return;
+        }
+
         $activated_plugins = $this->getSystemFunctions()->getActivatedPlugins();
         $corecomponents = $this->getSystemInitialization()->getCoreComponents();
         
@@ -349,9 +361,9 @@ class PrimeMoverProgressHandlers
      * @param string $process_id
      * @param number $blog_id
      */
-    public function multisiteMigrationDeleteRunTimeErrorLog($process_id = '', $blog_id = 0)
+    public function primeMoverDeleteRunTimeErrorLog($process_id = '', $blog_id = 0)
     {
-        $this->getShutDownUtilities()->multisiteMigrationDeleteErrorLog($blog_id);
+        $this->getShutDownUtilities()->primeMoverDeleteErrorLog($blog_id, false);
     }
     
     /**
@@ -375,7 +387,7 @@ class PrimeMoverProgressHandlers
             return $response;
         }
         $error_log = $this->getSystemInitialization()->getErrorLogFile($blog_id);
-        if ( $this->getShutDownUtilities()->multisiteMigrationErrorLogExist( false, $blog_id, $error_log) ) {
+        if ( $this->getShutDownUtilities()->primeMoverErrorLogExist( false, $blog_id, $error_log) ) {
             $errorlog_url = $this->getShutDownUtilities()->getDownloadErrorLogURL( $blog_id );
             
             $response['logexist'] = true;
@@ -392,7 +404,7 @@ class PrimeMoverProgressHandlers
      * @param boolean $diffmode
      * @param string $mode
      */
-    public function multisiteMigrationBooted($process_id = '', $blog_id = 0, $diffmode = false, $mode = 'import')
+    public function primeMoverBooted($process_id = '', $blog_id = 0, $diffmode = false, $mode = 'import')
     {
         if ( ! $process_id || ! $mode ) {
             return;
@@ -407,7 +419,7 @@ class PrimeMoverProgressHandlers
      */
     public function setProgressError( array $args )
     {
-        $args['multisite_migration_progress_error_message'] = esc_js(
+        $args['prime_mover_progress_error_message'] = esc_js(
             sprintf(__('Progress reporting fails for blog ID {{BLOGID}}. Retry is attempted but still fails. %s',
                 'prime-mover'),
                 '<strong>' . __('Server Error : {{PROGRESSSERVERERROR}}', 'prime-mover') . '</strong>'));
@@ -440,8 +452,8 @@ class PrimeMoverProgressHandlers
      */
     public function setProgressShutDownNonces( array $args )
     {
-        $args['multisite_migration_import_shutdown_nonce'] = wp_create_nonce('multisite_migration_import_shutdown_nonce');
-        $args['multisite_migration_export_shutdown_nonce'] = wp_create_nonce('multisite_migration_export_shutdown_nonce');
+        $args['prime_mover_import_shutdown_nonce'] = wp_create_nonce('prime_mover_import_shutdown_nonce');
+        $args['prime_mover_export_shutdown_nonce'] = wp_create_nonce('prime_mover_export_shutdown_nonce');
         
         return $args;
     }
@@ -455,7 +467,7 @@ class PrimeMoverProgressHandlers
     {
         //Initialize response
         $response = [];        
-        $shutdown_nonce = 'multisite_migration_' . $mode . '_shutdown_nonce';
+        $shutdown_nonce = 'prime_mover_' . $mode . '_shutdown_nonce';
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             wp_send_json( $response );
         }
@@ -492,12 +504,12 @@ class PrimeMoverProgressHandlers
         delete_option(self::PRIMEMOVER_MAINTENANCE);
         $this->getSystemFunctions()->restoreCurrentBlog();
 
-        do_action('multisite_migration_log_processed_events', "Shutdown request fully validated, ready to shutdown $mode process", $blog_id, $mode, 'commonShutDownProcessor', $this);        
-        do_action('multisite_migration_shutdown', $process_id, $blog_id);
+        do_action('prime_mover_log_processed_events', "Shutdown request fully validated, ready to shutdown $mode process", $blog_id, $mode, 'commonShutDownProcessor', $this);        
+        do_action('prime_mover_shutdown', $process_id, $blog_id);
         $response['status'] = 'shutdown_processed';
         
-        do_action('multisite_migration_log_processed_events', "Shutdown request completed, response:", $blog_id, $mode, 'commonShutDownProcessor', $this);
-        do_action('multisite_migration_log_processed_events', $response, $blog_id, $mode, 'commonShutDownProcessor', $this);
+        do_action('prime_mover_log_processed_events', "Shutdown request completed, response:", $blog_id, $mode, 'commonShutDownProcessor', $this);
+        do_action('prime_mover_log_processed_events', $response, $blog_id, $mode, 'commonShutDownProcessor', $this);
         
         wp_send_json( $response );
     }
@@ -553,7 +565,7 @@ class PrimeMoverProgressHandlers
         $output_string = $mode . '_result';
         $download_string = 'download_result';
         
-        $progress_nonce = 'multisite_migration_' . $mode . '_progress_nonce';
+        $progress_nonce = 'prime_mover_' . $mode . '_progress_nonce';
         
         $response[$status_string] = '';
         $response[$output_string] = '';
@@ -595,13 +607,13 @@ class PrimeMoverProgressHandlers
             $trackercount = (int) $progress_post['trackercount']; 
             $diffmode = (bool)$progress_post['diffmode'];
             if (1 === $trackercount) {                
-                do_action('multisite_migration_bootup', $process_id, $blog_id, $diffmode, $mode);
-                do_action('multisite_migration_log_processed_events', "Tracker count: " . $trackercount . ' BOOT-UP EVENT -DIFF MODE: ' . $diffmode,  $blog_id, $mode, 'commonProgressProcessor', $this);
+                do_action('prime_mover_bootup', $process_id, $blog_id, $diffmode, $mode);
+                do_action('prime_mover_log_processed_events', "Tracker count: " . $trackercount . ' BOOT-UP EVENT -DIFF MODE: ' . $diffmode,  $blog_id, $mode, 'commonProgressProcessor', $this);
                 
                 $response['bootup'] = true;
                 return wp_send_json( $response );                
             }
-            do_action('multisite_migration_log_processed_events', "Tracker count: " . $trackercount,  $blog_id, $mode, 'commonProgressProcessor', $this);
+            do_action('prime_mover_log_processed_events', "Tracker count: " . $trackercount,  $blog_id, $mode, 'commonProgressProcessor', $this);
         }        
         
         //Catch fatal runtime errors
@@ -611,17 +623,17 @@ class PrimeMoverProgressHandlers
         }
         
         $latest = $this->getTrackerProgressNonCached($blog_id, $mode);
-        do_action('multisite_migration_log_processed_events', "Getting latest progress: $latest with process id: $process_id", $blog_id, $mode, 'commonProgressProcessor', $this);
+        do_action('prime_mover_log_processed_events', "Getting latest progress: $latest with process id: $process_id", $blog_id, $mode, 'commonProgressProcessor', $this);
         if ($latest) {
             $response[$status_string] = $latest;            
         }
         $standard_processes = ['diffdetected', 'stoptracking'];
         if (in_array($latest, $standard_processes)) {
             $response[$output_string] = $this->getSystemFunctions()->getSiteOption($mode . '_' . $process_id);
-            do_action('multisite_migration_log_processed_events', "Standard process detected: $latest", $blog_id, $mode, 'commonProgressProcessor', $this);             
+            do_action('prime_mover_log_processed_events', "Standard process detected: $latest", $blog_id, $mode, 'commonProgressProcessor', $this);             
             
             if ('stoptracking' === $latest) {                
-                do_action('multisite_migration_log_processed_events', $response, $blog_id, $mode, 'commonProgressProcessor', $this);                
+                do_action('prime_mover_log_processed_events', $response, $blog_id, $mode, 'commonProgressProcessor', $this);                
             }            
         }
         if ('package_downloaded' === $latest) {            
@@ -629,11 +641,11 @@ class PrimeMoverProgressHandlers
             $download_process_id = 'download_' . $process_id;
             $response[$download_string] = $this->getSystemFunctions()->getSiteOption($download_process_id);
             
-            do_action('multisite_migration_log_processed_events', "Package download event detected: $download_process_id", $blog_id, $mode, 'commonProgressProcessor', $this);           
-            do_action('multisite_migration_log_processed_events', $response, $blog_id, $mode, 'commonProgressProcessor', $this);
+            do_action('prime_mover_log_processed_events', "Package download event detected: $download_process_id", $blog_id, $mode, 'commonProgressProcessor', $this);           
+            do_action('prime_mover_log_processed_events', $response, $blog_id, $mode, 'commonProgressProcessor', $this);
         }       
         
-        $response = apply_filters('multisite_migration_filter_progress_response', $response, $latest, $process_id, $blog_id, $mode);
+        $response = apply_filters('prime_mover_filter_progress_response', $response, $latest, $process_id, $blog_id, $mode);
         
         //Update client of the status
         wp_send_json( $response );
@@ -659,8 +671,8 @@ class PrimeMoverProgressHandlers
         
         $progress = $this->getSystemFunctions()->getSiteOption($process_id, '', false);
         
-        do_action('multisite_migration_log_processed_events', "Tracker progress non-cached request", $blog_id, $mode, 'commonProgressProcessor', $this);
-        do_action('multisite_migration_log_processed_events', "getSiteOption($process_id) = $progress", $blog_id, $mode, 'commonProgressProcessor', $this);
+        do_action('prime_mover_log_processed_events', "Tracker progress non-cached request", $blog_id, $mode, 'commonProgressProcessor', $this);
+        do_action('prime_mover_log_processed_events', "getSiteOption($process_id) = $progress", $blog_id, $mode, 'commonProgressProcessor', $this);
         
         return $progress;
     }
@@ -688,8 +700,7 @@ class PrimeMoverProgressHandlers
         $user_id = get_current_user_id();
         $browser = $_SERVER['HTTP_USER_AGENT'];
         
-        $string = $browser . $user_ip . $user_id . $blog_id . $mode;
-        
+        $string = $browser . $user_ip . $user_id . $blog_id . $mode;        
         
         return hash('sha256', $string);
     }
@@ -706,7 +717,7 @@ class PrimeMoverProgressHandlers
             return;
         }
         
-        do_action('multisite_migration_log_processed_events', "Initializing progress tracker", $blog_id, $mode, 'initializeProgressTracker', $this); 
+        do_action('prime_mover_log_processed_events', "Initializing progress tracker", $blog_id, $mode, 'initializeProgressTracker', $this); 
         
         //Generate import id for this import
         $process_id = $this->generateTrackerId($blog_id, $mode);
@@ -743,7 +754,7 @@ class PrimeMoverProgressHandlers
                 add_action( "update_site_option_{$import_id}", [$this, 'dontCache'], 10, 1);
                 $this->getSystemFunctions()->updateSiteOption($import_id , $progress);
                 $blog_id = $this->getActiveProcessBlogId($import_id);
-                do_action('multisite_migration_log_processed_events', "Update tracker progress: updateSiteOption($import_id, $progress);", $blog_id, 'import', 'updateTrackerProgress', $this);
+                do_action('prime_mover_log_processed_events', "Update tracker progress: updateSiteOption($import_id, $progress);", $blog_id, 'import', 'updateTrackerProgress', $this);
             }
         }
         if ('export' === $mode ) {
@@ -755,7 +766,7 @@ class PrimeMoverProgressHandlers
                 add_action( "update_site_option_{$export_id }", [$this, 'dontCache'], 10, 1);
                 $this->getSystemFunctions()->updateSiteOption($export_id, $progress);
                 $blog_id = $this->getActiveProcessBlogId($export_id);
-                do_action('multisite_migration_log_processed_events', "Update tracker progress: updateSiteOption($export_id, $progress);", $blog_id, 'export', 'updateTrackerProgress', $this);
+                do_action('prime_mover_log_processed_events', "Update tracker progress: updateSiteOption($export_id, $progress);", $blog_id, 'export', 'updateTrackerProgress', $this);
             }
         }  
     }
@@ -777,12 +788,12 @@ class PrimeMoverProgressHandlers
      * @param number $import_id
      * @param number $blog_id
      */
-    public function multisiteMigrationDeleteDownloadResultId($import_id = 0, $blog_id = 0)
+    public function primeMoverDeleteDownloadResultId($import_id = 0, $blog_id = 0)
     {
         $option = 'download_' . $import_id;
         delete_site_option($option);    
         
-        do_action('multisite_migration_log_processed_events', "Deleted download result ID: $option", $blog_id, 'import', 'multisiteMigrationDeleteDownloadResultId', $this);        
+        do_action('prime_mover_log_processed_events', "Deleted download result ID: $option", $blog_id, 'import', 'primeMoverDeleteDownloadResultId', $this);        
     }
     
     /**
@@ -790,12 +801,12 @@ class PrimeMoverProgressHandlers
      * @param number $export_id
      * @param number $blog_id
      */
-    public function multisiteMigrationDeleteExportResultId($export_id = 0, $blog_id = 0)
+    public function primeMoverDeleteExportResultId($export_id = 0, $blog_id = 0)
     {
         $export_result_id = 'export_' . $export_id;
         
         delete_site_option($export_result_id); 
-        do_action('multisite_migration_log_processed_events', "Deleted export result ID: $export_id", $blog_id, 'export', 'multisiteMigrationDeleteExportResultId', $this);
+        do_action('prime_mover_log_processed_events', "Deleted export result ID: $export_id", $blog_id, 'export', 'primeMoverDeleteExportResultId', $this);
     }
     
     /**
@@ -803,11 +814,11 @@ class PrimeMoverProgressHandlers
      * @param number $import_id
      * @param number $blog_id
      */
-    public function multisiteMigrationDeleteImportResultId($import_id = 0, $blog_id = 0)
+    public function primeMoverDeleteImportResultId($import_id = 0, $blog_id = 0)
     {
         $import_result_id = 'import_' . $import_id;
         delete_site_option($import_result_id);
-        do_action('multisite_migration_log_processed_events', "Deleted import result ID:  $import_result_id", $blog_id, 'import', 'multisiteMigrationDeleteImportResultId', $this);
+        do_action('prime_mover_log_processed_events', "Deleted import result ID:  $import_result_id", $blog_id, 'import', 'primeMoverDeleteImportResultId', $this);
     }
     
     /**
@@ -816,10 +827,10 @@ class PrimeMoverProgressHandlers
      * @param number $import_id
      * @param number $blog_id
      */
-    public function multisiteMigrationDeleteImportId($import_id = 0, $blog_id = 0)
+    public function primeMoverDeleteImportId($import_id = 0, $blog_id = 0)
     {
         delete_site_option($import_id);
-        do_action('multisite_migration_log_processed_events', "Deleted import ID:  $import_id", $blog_id, 'import', 'multisiteMigrationDeleteImportId', $this);
+        do_action('prime_mover_log_processed_events', "Deleted import ID:  $import_id", $blog_id, 'import', 'primeMoverDeleteImportId', $this);
     }
     
     /**
@@ -829,10 +840,10 @@ class PrimeMoverProgressHandlers
      * @param number $export_id
      * @param number $blog_id
      */
-    public function multisiteMigrationDeleteExportId($export_id = 0, $blog_id = 0)
+    public function primeMoverDeleteExportId($export_id = 0, $blog_id = 0)
     {        
         delete_site_option($export_id);
-        do_action('multisite_migration_log_processed_events', "Deleted export ID:  $export_id", $blog_id, 'export', 'multisiteMigrationDeleteExportId', $this);
+        do_action('prime_mover_log_processed_events', "Deleted export ID:  $export_id", $blog_id, 'export', 'primeMoverDeleteExportId', $this);
     }
     
     /**
@@ -840,12 +851,12 @@ class PrimeMoverProgressHandlers
      * @param number $import_id
      * @param number $blog_id
      */
-    public function multisiteMigrationDeleteDownloadSizeId($import_id = 0, $blog_id = 0)
+    public function primeMoverDeleteDownloadSizeId($import_id = 0, $blog_id = 0)
     {
         $option = 'download_size_' . $import_id;
         delete_site_option($option);
         
-        do_action('multisite_migration_log_processed_events', "Deleted download size ID: $option", $blog_id, 'import', 'multisiteMigrationDeleteDownloadSizeId', $this);         
+        do_action('prime_mover_log_processed_events', "Deleted download size ID: $option", $blog_id, 'import', 'primeMoverDeleteDownloadSizeId', $this);         
     }
     
     /**
@@ -853,12 +864,12 @@ class PrimeMoverProgressHandlers
      * @param number $export_id
      * @param number $blog_id
      */
-    public function multisiteMigrationDeleteUploadDropBoxSize($export_id = 0, $blog_id = 0)
+    public function primeMoverDeleteUploadDropBoxSize($export_id = 0, $blog_id = 0)
     {
         $option = 'dropboxupload_size_' . $export_id;
         delete_site_option($option);
         
-        do_action('multisite_migration_log_processed_events', "Deleted dropbox upload size ID: $option", $blog_id, 'export', 'multisiteMigrationDeleteUploadDropBoxSize', $this);
+        do_action('prime_mover_log_processed_events', "Deleted dropbox upload size ID: $option", $blog_id, 'export', 'primeMoverDeleteUploadDropBoxSize', $this);
     }
  
     /**
@@ -866,12 +877,12 @@ class PrimeMoverProgressHandlers
      * @param number $import_id
      * @param number $blog_id
      */
-    public function multisiteMigrationDeleteDownloadTmpFileId($import_id = 0, $blog_id = 0)
+    public function primeMoverDeleteDownloadTmpFileId($import_id = 0, $blog_id = 0)
     {
         $option = 'download_tmp_path_' . $import_id;
         delete_site_option($option);
         
-        do_action('multisite_migration_log_processed_events', "Deleted download tmp file ID: $option", $blog_id, 'import', 'multisiteMigrationDeleteDownloadTmpFileId', $this);
+        do_action('prime_mover_log_processed_events', "Deleted download tmp file ID: $option", $blog_id, 'import', 'primeMoverDeleteDownloadTmpFileId', $this);
     }
     
     /**
@@ -939,5 +950,19 @@ class PrimeMoverProgressHandlers
         
         add_action( "update_site_option_{$key}", [$this, 'dontCache'], 10, 1);        
         $this->getSystemFunctions()->updateSiteOption($key, $r['filename']);         
+    }
+    
+    /**
+     * Delete user progress meta
+     * @param number $process_id
+     * @param number $blog_id
+     */
+    public function primeMoverDeleteUserProgressMeta($process_id = 0, $blog_id = 0)
+    {
+        $user_id = get_current_user_id();
+        if ( ! $user_id ) {
+            return;
+        }
+        delete_user_meta($user_id, $process_id);
     }
 }

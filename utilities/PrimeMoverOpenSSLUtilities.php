@@ -81,10 +81,10 @@ class PrimeMoverOpenSSLUtilities
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        add_filter('multisite_migration_validate_imported_package', [$this, 'verifySignature'], 10, 2);
-        add_action('multisite_migration_encrypted_db_command_generated', [ $this, 'addKeySignature'], 10, 2);
+        add_filter('prime_mover_validate_imported_package', [$this, 'verifySignature'], 10, 2);
+        add_action('prime_mover_encrypted_db_command_generated', [ $this, 'addKeySignature'], 10, 2);
         add_filter('prime_mover_filter_export_db_data', [$this, 'encryptData'], 10, 1);
-        add_filter('multisite_migration_decrypt_data', [$this, 'decryptData'], 10, 1);
+        add_filter('prime_mover_decrypt_data', [$this, 'decryptData'], 10, 1);
         add_action('prime_mover_before_zipping_package', [$this, 'addMediaKeySignature'], 10, 3);
     }
 
@@ -121,8 +121,8 @@ class PrimeMoverOpenSSLUtilities
         $db_encryption_key = $this->getSystemInitialization()->getDbEncryptionKey();
         
         $target_blog_id = $blog_id;
-        if ( ! empty($ret['multisite_migration_export_targetid']) ) {
-            $target_blog_id = $ret['multisite_migration_export_targetid'];
+        if ( ! empty($ret['prime_mover_export_targetid']) ) {
+            $target_blog_id = $ret['prime_mover_export_targetid'];
         }
         $signature = $this->openSSLEncrypt($target_blog_id, $db_encryption_key);
         $wp_filesystem->put_contents($path . $filename, $signature);
