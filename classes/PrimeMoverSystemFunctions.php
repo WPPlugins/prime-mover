@@ -204,7 +204,7 @@ class PrimeMoverSystemFunctions
     /**
      * System hooks
      * @compatible 5.6
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itLoadsSystemhooks() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itLoadsSystemhooks() (1.0.4 updated)
      */
     public function systemHooks()
     {
@@ -1626,6 +1626,8 @@ class PrimeMoverSystemFunctions
     
     /**
      * Single-site compatible restoreCurrentBlog
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itRestoresCurrentBlogOnMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itSkipsCurrentRestoreBlogOnSingleSite()
      */
     public function restoreCurrentBlog()
     {
@@ -1640,6 +1642,9 @@ class PrimeMoverSystemFunctions
      * Single-site compatible getBlogOption
      * @param number $blog_id
      * @param string $option
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsBlogOptionOnMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsBlogOptionOnSingleSite() 
+     * 
      */
     public function getBlogOption($blog_id = 0, $option = '')
     {
@@ -1655,6 +1660,9 @@ class PrimeMoverSystemFunctions
      * @param number $blog_id
      * @param string $option
      * @param mixed $value
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itUpdatesBlogOptionInMultisite() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itUpdatesBlogOptionInSingleSite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotUpdateBlogOptionUnauthorized()
      */
     public function updateBlogOption($blog_id = 0, $option = '', $value)
     {
@@ -1673,6 +1681,10 @@ class PrimeMoverSystemFunctions
      * @param string $option
      * @param boolean $force_delete_cache
      * @param boolean $multisite
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itForcesDeleteOptionCachesInMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itForcesDeleteOptionCachesSingleSite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotForcesDeleteOptionCachesUnauthorized()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotForceDeleteCacheWhenFalse()
      */
     public function maybeForceDeleteOptionCaches($option = '', $force_delete_cache = false, $multisite = false )
     {
@@ -1703,6 +1715,8 @@ class PrimeMoverSystemFunctions
      * @param boolean $use_cache
      * @param boolean $force_delete_cache
      * @return mixed
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsSiteOptionWhenMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsSiteOptionWhenSingleSite() 
      */
     public function getSiteOption($option = '', $default = false, $use_cache = true, $force_delete_cache = false)
     {        
@@ -1719,6 +1733,9 @@ class PrimeMoverSystemFunctions
      * Single-site compatible update site option 
      * @param string $key
      * @param mixed $value
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itUpdatesSiteOptionWhenMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itUpdatesSiteOptionWhenSingleSite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotUpdatesSiteOptionWhenUnauthorized() 
      */
     public function updateSiteOption($key = '', $value, $force_delete_cache = false) 
     {
@@ -1737,6 +1754,10 @@ class PrimeMoverSystemFunctions
     /**
      * Checks if maybe we need to load menu assets
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itLoadsMenuAssetsIfMultisiteAndNetworkAdmin() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itLoadsMenuAssetsIfSingleSiteAndAdmin()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotLoadMenuAssetsIfMultisiteNotNetworkAdmin()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotLoadMenuAssetsIfSingleSiteNotAdmin()
      */
     public function maybeLoadMenuAssets()
     {

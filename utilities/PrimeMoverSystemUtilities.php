@@ -108,7 +108,7 @@ class PrimeMoverSystemUtilities
     /**
      * Initialized hooks
      * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itAddsInitHooks()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itAddsInitHooks() (1.0.4 updated)
      */
     public function initHooks()
     {

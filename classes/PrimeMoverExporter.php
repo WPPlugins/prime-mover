@@ -118,7 +118,7 @@ class PrimeMoverExporter implements PrimeMoverExport
     /**
      * Exporter hooks
      * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itAddsExporterHooks()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itAddsExporterHooks() (1.0.4 updated)
      * @audited
      */
     public function exporterHooks()

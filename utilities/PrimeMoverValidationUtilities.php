@@ -66,6 +66,7 @@ class PrimeMoverValidationUtilities
        
     /**
     * Initialize hooks
+    * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itAddsInitHooks()
     */
     public function initHooks()
     {
@@ -95,6 +96,7 @@ class PrimeMoverValidationUtilities
     /**
      * Return validation ajax actions
      * @return string[][]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itReturnsAjaxActionsForValidation()
      */
     public function returnValidationAjaxActions()
     {
@@ -107,6 +109,7 @@ class PrimeMoverValidationUtilities
     /**
      * Return validation contact page redirect
      * @return string[][]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itReturnsValidationPageContactParameters()
      */
     public function returnValidationContactPageParameters()
     {
@@ -114,8 +117,9 @@ class PrimeMoverValidationUtilities
             'page' => ['migration-panel-settings-contact']
         ];
     }
+    
     /**
-     * 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itReturnsValidationMaintenanceControlParameters() 
      * @return string[]|string[][]
      */
     public function returnValidationMaintenanceControlParameters()
@@ -131,6 +135,7 @@ class PrimeMoverValidationUtilities
      * Delete tmp dir validation
      * @reviewed
      * @return string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itReturnsValidationControlDecryptVerify()
      */
     public function returnValidationProtocolDecryptVerify()
     {
@@ -146,6 +151,7 @@ class PrimeMoverValidationUtilities
      * Validation protocol for authorization headers
      * @return array
      * @reviewed
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itReturnsValidationAuthorizationHeaders()
      */
     public function returnValidationAuthorizationHeaders()
     {
@@ -159,6 +165,8 @@ class PrimeMoverValidationUtilities
     /**
      * Sanitize log
      * @param string $log
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itSanitizesLog() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itDoesNotSanitizeLogWhenNotDbDump()
      */
     public function sanitizeLog($log = '', $source = '')
     {        
@@ -179,6 +187,7 @@ class PrimeMoverValidationUtilities
      * Get validation protocol for error log exist check
      * @return string[]
      * @reviewed
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itReturnsValidationErrorLogExists() 
      */
     public function returnValidationErrorLogExist()
     {
@@ -190,6 +199,7 @@ class PrimeMoverValidationUtilities
     
     /**
      * Return validation of commmon progress
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itReturnsValidationCommonProgress()
      * @return string[]
      * @reviewed
      */
@@ -207,6 +217,7 @@ class PrimeMoverValidationUtilities
     /**
      * @reviewed
      * @return string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itReturnsValidationCommonShutdown()
      */
     public function returnValidationCommonShutDown()
     {
@@ -221,6 +232,7 @@ class PrimeMoverValidationUtilities
     /**
      * @reviewed
      * @return string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itReturnsValidationChunkUpload()
      */
     public function returnValidationChunkUpload()
     {
@@ -238,6 +250,7 @@ class PrimeMoverValidationUtilities
     /**
      * @reviewed
      * @return string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itReturnsValidationDownloadStream()
      */
     public function returnValidationDownloadStream()
     {
@@ -251,6 +264,7 @@ class PrimeMoverValidationUtilities
     /**
      * @reviewed
      * @return string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itReturnsValidationShutdownErrorLog()
      */
     public function returnValidationShutdownErrorLog()
     {
@@ -264,6 +278,7 @@ class PrimeMoverValidationUtilities
      * Delete tmp dir validation
      * @reviewed
      * @return string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itReturnsValidationProtocolDeleteTmpFile()
      */
     public function returnValidationProtocolDeleteTmpFile()
     {
@@ -280,6 +295,7 @@ class PrimeMoverValidationUtilities
     /**
      * Delete fragment of zip file being download at tmp dir but corrupted
      * @return string[]|string[][]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itReturnsValidationProtocolDeleteZipTmpDir()
      */
     public function returnValidationProtocolDeleteZipInTmpDir()
     {
@@ -297,6 +313,7 @@ class PrimeMoverValidationUtilities
      * Diff validation protocol
      * @return string[]
      * @reviewed
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itReturnsValidationProtocolDiffProcessor()
      */
     public function returnValidationProtocolDiffImportProcessor()
     {
@@ -313,6 +330,7 @@ class PrimeMoverValidationUtilities
      * Return validation protocol for export processor
      * @return string[]|string[][]
      * @reviewed
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itReturnsValidationImportProcessor() 
      */
     public function returnValidationProtocolImportProcessor()
     {
@@ -329,6 +347,7 @@ class PrimeMoverValidationUtilities
     * Return validation protocol for export processor
     * @return string[]|string[][]
     * @reviewed
+    * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itReturnsValidationExportProcessor()
     */
     public function returnValidationProtocolExportProcessor()
     {

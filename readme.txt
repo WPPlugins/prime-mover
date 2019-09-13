@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.2.2
 Requires PHP: 5.6
-Stable tag: 1.0.4
+Stable tag: 1.0.5
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -86,6 +86,10 @@ For more common questions, please read the [plugin FAQ listed in the developer s
 Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
+
+= 1.0.5 =
+* Fixed: Uncaught exception 'Exception' with message 'Unable to locate placement anchor.'
+* Fixed: Broken unit tests.
 
 = 1.0.4 =
 * Fixed: Long running exporter ajax issue causing process hang-up.

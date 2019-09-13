@@ -148,7 +148,8 @@ class PrimeMover
     /**
      * Hook in methods
      * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMover::testInithooks() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itAddsInitHooksOnMultisite() (updated 1.0.4)
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itAddsInitHooksOnSingleSite() (updated 1.0.4)
      */
     public function primeMoverLoadHooks()
     {

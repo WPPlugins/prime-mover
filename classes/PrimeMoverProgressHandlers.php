@@ -90,7 +90,11 @@ class PrimeMoverProgressHandlers
     /**
      * Initialize hooks
      * @compatibility 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itAddsInitHooks()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itAddsShutdownProgressInitHooks() (1.0.4 updated)
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itAddsBootUpProgressHooks() (1.0.4 updated)
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itAddsOtherProgressHooks() (1.0.4 updated)
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itAddsMaintenanceHooksWhenEnabled() (1.0.4 updated)
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDoesNotAddMaintenanceHooksWhenDisabled() (1.0.4 updated)
      */
     public function initHooks() 
     {

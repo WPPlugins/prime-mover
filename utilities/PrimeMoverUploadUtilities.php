@@ -67,7 +67,7 @@ class PrimeMoverUploadUtilities
     /**
      * Init hooks
      * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itAddsInitHooks()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itAddsInitHooks()  (1.0.4 updated)
      */
     public function initHooks() 
     {

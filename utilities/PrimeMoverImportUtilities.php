@@ -83,7 +83,7 @@ class PrimeMoverImportUtilities
     /**
      * Init hooks
      * @compatibility 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverImportUtilities::itAddsInitHooks()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverImportUtilities::itAddsInitHooks() (1.0.4 updated)
      */
     public function initHooks()
     {

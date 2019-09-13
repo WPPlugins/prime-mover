@@ -95,7 +95,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
     /**
      * System hooks
      * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemChecks::itAddsInitHooks() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemChecks::itAddsInitHooks()  (1.0.4 updated)
      */
     public function systemCheckHooks()
     {

@@ -55,6 +55,7 @@ class PrimeMoverConfigUtilities
     
     /**
      * Initialize hooks
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverPrimeMoverConfigUtilities::itAddsInitHooks() (1.0.4 updated)
      */
     public function initHooks()
     {
@@ -77,6 +78,10 @@ class PrimeMoverConfigUtilities
      * Append site URL and home URL to WP Config to avoid breaking ajax requests during restoration dB processing.
      * @param number $blog_id
      * @param boolean $import_initiated
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverPrimeMoverConfigUtilities::itAppendsSiteUrlToWpConfigSingleSite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverPrimeMoverConfigUtilities::itDoesNotAppendSiteURLWpConfigWhenMultisite() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverPrimeMoverConfigUtilities::itDoesNotAppendSiteUrlWpConfigWhenImportInitiated() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverPrimeMoverConfigUtilities::itAddsSiteUrlAndHomeUrlWhenConfigDoesNotExist() 
      */
     public function appendSiteURLToWPConfigSiteRestore($blog_id = 0, $import_initiated = false)
     {
@@ -109,13 +114,13 @@ class PrimeMoverConfigUtilities
         if ( $config_transformer->exists( 'constant', 'WP_SITEURL' ) ) {
             $config_transformer->update( 'constant', 'WP_SITEURL', $site_url);
         } else {
-            $config_transformer->add( 'constant', 'WP_SITEURL', $home_url);
+            $config_transformer->add( 'constant', 'WP_SITEURL', $site_url, ["anchor" => '$table_prefix']);
         }
         
         if ( $config_transformer->exists( 'constant', 'WP_HOME' ) ) {
             $config_transformer->update( 'constant', 'WP_HOME', $home_url);
         } else {
-            $config_transformer->add( 'constant', 'WP_HOME', $home_url);
+            $config_transformer->add( 'constant', 'WP_HOME', $home_url, ["anchor" => '$table_prefix']);
         }
     }
     

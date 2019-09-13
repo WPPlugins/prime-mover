@@ -113,7 +113,7 @@ class PrimeMoverImporter implements PrimeMoverImport
     /**
      * Importer hooks
      * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverImporter::itAddsImporterHooks()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itAddsImporterHooks() (1.0.4 updated)
      * @audited
      */
     public function importerHooks()

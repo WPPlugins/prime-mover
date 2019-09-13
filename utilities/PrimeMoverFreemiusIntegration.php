@@ -103,6 +103,7 @@ class PrimeMoverFreemiusIntegration
         
     /**
      * Init hook class
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itAddsInitHooks()
      */
     public function initHooks()
     {      
@@ -132,6 +133,9 @@ class PrimeMoverFreemiusIntegration
      * Always Exclude Prime Mover Plugin in Diffs
      * @param array $ret
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itAlwaysExcludePrimeMoverItselfInDiff()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itDoesNotExcludePluginsNotAuthorized() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itDoesNotExcludePluginsIfNotPrimeMover() 
      */
     public function primeMoverAlwaysExcludeItselfInDiff($ret = [])
     {
@@ -158,6 +162,9 @@ class PrimeMoverFreemiusIntegration
      * Returns TRUE if logged-in customer, otherwise FALSE
      * @param boolean $ret
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itReturnsTrueIfLoggedInCustomer()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itReturnsFalseIfNonAuthorizedUser()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itReturnsFalseIfNonCustomer()
      */
     public function primeMoverCheckIfLoggedInCustomer($ret = false)
     {
@@ -175,6 +182,13 @@ class PrimeMoverFreemiusIntegration
      * Activate only one Prime Mover version at 
      * import based on customer information
      * This should work in both single-site and multisite
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itSkipsDeactivationIfCoreExistAndActive()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itSkipsDeactivationIfProExistAndActive()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itActivatesProVersionOnlyIfCustomer() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itActivatesFreeVersionOnlyIfNotCustomer()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itReturnsRunTimeErrorIfNoVersionsExists()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itReturnsRunTimeErrorIfBothDeactivatedButExists()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itDoesNotDoAnythingWhenNotAuthorized()
      */
     public function activateOnlyOneVersion()
     {
@@ -235,6 +249,8 @@ class PrimeMoverFreemiusIntegration
      * is activated after import due to differing versions.
      * @param array $export_system_footprint
      * @return void|string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itAddsBothPrimeMoverVersionsToPlugins()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itDoesNotAddAnythingIfNotAuthorized()
      */
     public function addBothPrimeMoverVersionsToPlugins($export_system_footprint = [])
     {
@@ -252,6 +268,9 @@ class PrimeMoverFreemiusIntegration
     
     /**
      * Redirect to external contact page
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itRedirectsToExternalContactPage()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itDoesNotRedirectIfNotContactPage()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itDoesNotProcessRedirectionsIfNotAuthorized() 
      */
     public function redirectToExternalContactPage()
     {
@@ -274,6 +293,7 @@ class PrimeMoverFreemiusIntegration
     
     /**
      * Redirect to site contact page
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itRedirectsToExternalContactPage()
      */
     protected function redirecToSiteContact()
     {
@@ -283,6 +303,8 @@ class PrimeMoverFreemiusIntegration
     
     /**
      * Output support menu
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itOutputsContactSupportMenuIfCustomer() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itOutputsWordPressForumIfNotCustomer() 
      */
     public function outputSupportMenu() {
         if ( $this->isCustomer()) {
@@ -295,6 +317,7 @@ class PrimeMoverFreemiusIntegration
     /**
      * Check if customer is paying through Freemius
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itReturnsFalseIfNonCustomer()
      */
     private function isCustomer()
     {        

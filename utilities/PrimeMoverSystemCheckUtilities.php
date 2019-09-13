@@ -81,7 +81,7 @@ class PrimeMoverSystemCheckUtilities
     /**
      * Initialize hooks
      * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemCheckUtilities::itAddsInitHoooks()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemCheckUtilities::itAddsInitHoooks() (1.0.4 updated)
      */
     public function initHooks() 
     {

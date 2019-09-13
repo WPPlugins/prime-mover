@@ -106,7 +106,7 @@ class PrimeMoverExportUtilities
     /**
      * Init hooks
      * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverExportUtilities::itAddsInitHooks() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExportUtilities::itAddsInitHooks() (1.0.4 updated)
      */
     public function initHooks()
     {

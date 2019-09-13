@@ -1197,9 +1197,9 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * Get domain | host
      * @param string $url
      * @return array|false
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSettings::itGetsDomainOfCurrentSite()
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSettings::itReturnsEmptyStringOnParseURLError()
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSettings::itGetsDomainOfPassedURL()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsDomainOfCurrentSite() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itReturnsEmptyStringOnParseURLError()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsDomainOfPassedURL() 
      */
     public function getDomain($url = '')
     {
@@ -1310,6 +1310,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Set randomize dB prefix
      * @param boolean $encrypt
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itRandomizesDbPrefix()
      */
     public function setRandomizeDbPrefix($randomize = false)
     {
@@ -1321,6 +1322,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Checks if we need to randomize dB prefix
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itRandomizesDbPrefix()
      */
     public function getMaybeRandomizeDbPrefix()
     {
@@ -1337,6 +1339,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Sets random prefix
      * @param string $random_prefix
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsRandomDbPrefix()
      */
     public function setRandomDbPrefix($random_prefix = '')
     {
@@ -1346,6 +1349,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Gets random prefix
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsRandomDbPrefix()
      */
     public function getRandomPrefix()
     {
@@ -1376,6 +1380,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Common wrong target site error
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itReturnsWrongSiteImportError()
      */
     public function returnCommonWrongTargetSiteError()
     {
@@ -1385,6 +1390,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Get common media decryption error
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itReturnsCommonMediaDecryptionError()
      */
     public function returnCommonMediaDecryptionError()
     {
