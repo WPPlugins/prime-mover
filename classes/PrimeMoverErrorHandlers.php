@@ -259,7 +259,7 @@ class PrimeMoverErrorHandlers
      * @param number $blog_id
      * @param string $mode
      * @param string $source
-     * @param $object
+     * @param mixed $object
      */
     public function primeMoverLogEvents($log, $blog_id = 0, $mode = '', $source = '', $object)
     {
@@ -267,13 +267,13 @@ class PrimeMoverErrorHandlers
             return;
         }
         $troubleshooting_path = $this->getSystemInitialization()->getTroubleShootingLogPath('migration');        
-        if ( ! $troubleshooting_path || ! $mode || ! $source  || ! is_object($object) ) {
+        if ( ! $troubleshooting_path || ! $mode || ! $source ) {
             return;
         }
         if ( ! $this->isLogPathValid($troubleshooting_path) ) {
             return;
         }
-        $disabled_by_default = true;
+        $disabled_by_default = false;
         if ($troubleshooting_path) {
             $disabled_by_default = false;
         }
@@ -287,7 +287,12 @@ class PrimeMoverErrorHandlers
             $log = $this->printError($log);
         }
         $time = date("Y-m-d H:i:s");
-        $object_logged = get_class($object);
+        if (is_object($object)) {
+            $object_logged = get_class($object);
+        } else {
+            $object_logged = $object;
+        }
+        
         $log = "$time => Logged $mode event for blog ID $blog_id from $object_logged::$source method: " . $log . PHP_EOL;
         $this->errorLog(apply_filters('prime_mover_filter_error_log', $log, $source), $troubleshooting_path);
     }
@@ -396,7 +401,7 @@ class PrimeMoverErrorHandlers
     }
     
     /**
-     * Multisite migration log errors
+     * Prime Mover log errors
      * Designed to work even WP_DEBUG is false
      * Hooked to `prime_mover_shutdown_actions`
      * @param array $error
@@ -501,8 +506,8 @@ class PrimeMoverErrorHandlers
     }
     
     /**
-     * Multisite migration error handlers on shutdown
-     * This fires successfully when a fatal error is detected inside Multisite migration plugin
+     * Prime Mover error handlers on shutdown
+     * This fires successfully when a fatal error is detected inside Prime Mover plugin
      * Hooked to `shutdown`
      * @compatible 5.6
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itRunsErrorHandlerWhenItsFatalError() 
@@ -542,7 +547,7 @@ class PrimeMoverErrorHandlers
     }
     
     /**
-     /* Multisite migration deletes maintenance file
+     /* Prime Mover deletes maintenance file
       * Hooked to `prime_mover_shutdown_actions`
       * @param array $error
       * @compatible 5.6

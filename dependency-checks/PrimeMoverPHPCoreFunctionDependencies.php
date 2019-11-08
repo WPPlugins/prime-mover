@@ -73,6 +73,8 @@ class PrimeMoverPHPCoreFunctionDependencies
      * Checks all internal PHP core functions and if enabled
      * @return boolean
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirementsSingleSite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirementsMultisite()
      */
     public function functionRequisiteCheck()
     {

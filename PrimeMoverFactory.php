@@ -39,6 +39,12 @@ use Codexonics\PrimeMoverFramework\utilities\PrimeMoverConfigUtilities;
 use Codexonics\PrimeMoverFramework\utilities\PrimeMoverComponentAuxiliary;
 use Codexonics\PrimeMoverFramework\utilities\PrimeMoverFreemiusIntegration;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCompatibility;
+use Codexonics\PrimeMoverFramework\streams\PrimeMoverResumableDownloadStream;
+use Codexonics\PrimeMoverFramework\streams\PrimeMoverIterators;
+
+if (! defined('ABSPATH')) {
+    exit;
+}
 
 /**
  *  Instantiate new plugin object
@@ -88,9 +94,12 @@ class PrimeMoverFactory
         $upload_utilities->initHooks();
         $stream_entity = new PrimeMoverStreamFilters();
         
-        $importer = new PrimeMoverImporter($system_authorization, $system_functions, $system_initialization, $system_checks, $progress_handlers);
+        $error_handlers = new PrimeMoverErrorHandlers($system_functions, $system_initialization, $shutdown_utilities, $system_authorization );
+        $error_handlers->initHooks();
         
-        $exporter = new PrimeMoverExporter($system_authorization, $system_initialization, $system_checks, $system_functions, $progress_handlers, $stream_entity);
+        $importer = new PrimeMoverImporter($system_authorization, $system_functions, $system_initialization, $system_checks, $progress_handlers);
+        $iterators = new PrimeMoverIterators($system_authorization, $system_functions);
+        $exporter = new PrimeMoverExporter($system_authorization, $system_initialization, $system_checks, $system_functions, $progress_handlers, $stream_entity, $iterators);
         $export_utilities = new PrimeMoverExportUtilities($exporter);
         $export_utilities->initHooks();            
         
@@ -117,17 +126,15 @@ class PrimeMoverFactory
             $system_functions,
             $system_checks
         );
-        $prime_mover->primeMoverLoadHooks();        
-        $error_handlers = new PrimeMoverErrorHandlers($system_functions, $system_initialization, $shutdown_utilities, $system_authorization );
-        $error_handlers->initHooks();
-        
+        $prime_mover->primeMoverLoadHooks();                
         $import_utilities = new PrimeMoverImportUtilities($importer, $export_utilities, $lock_utilities);
         $import_utilities->initHooks();
         
         $config_utilities = new PrimeMoverConfigUtilities($system_authorization, $import_utilities);
         $config_utilities->initHooks();
         
-        $download_utilities = new PrimeMoverDownloadUtilities($system_authorization, $system_initialization, $system_functions);
+        $resume_download_stream = new PrimeMoverResumableDownloadStream($system_authorization, $system_functions);
+        $download_utilities = new PrimeMoverDownloadUtilities($system_authorization, $system_initialization, $system_functions, $resume_download_stream);
         $download_utilities->initHooks();
 
         $search_utilities = new PrimeMoverSearchReplaceUtilities($system_authorization, $system_initialization);

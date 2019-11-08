@@ -122,6 +122,9 @@ class PrimeMoverSystemUtilities
      * @param string $msg
      * @param array $diff
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itReturnsNoErrorMsgIfChildThemeExist() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itReturnsErrorIfChildThemeDoesNotExist()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itReturnsEmptylIfNotUsingChildTheme() 
      */
     public function ifNotUsingChildDoesItExist($msg = '', array $diff)
     {
@@ -136,6 +139,7 @@ class PrimeMoverSystemUtilities
         
         return $msg;
     }
+    
     /**
      * Checks if theme exist
      * @param string $source_parent_theme
@@ -469,6 +473,7 @@ class PrimeMoverSystemUtilities
      * @param string $source_plugin_name
      * @return string
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itGetsPluginAbsolutePath()
      */
     public function getPluginAbsolutePath($source_plugin_name = '')
     {
@@ -480,6 +485,7 @@ class PrimeMoverSystemUtilities
      * @param string $source_plugin_name
      * @return string
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itGetsAbsoluteThemePath() 
      */
     public function getThemeAbsolutePath($source_theme = '')
     {

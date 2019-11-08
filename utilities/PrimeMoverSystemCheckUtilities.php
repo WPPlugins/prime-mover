@@ -15,6 +15,7 @@ use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions;
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization;
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization;
 use WP_Error;
+use ZipArchive;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -368,21 +369,44 @@ class PrimeMoverSystemCheckUtilities
     }
     
     /**
+     * Process file helper of copyDir() method
+     * @param string $source
+     * @param string $destination
+     * @param boolean $move
+     * @return boolean
+     */
+    protected function processFile($source = '', $destination = '', $move = false)
+    {
+        if ( ! $source || ! $destination ) {
+            return false;
+        }
+        global $wp_filesystem;
+        if ($move) {
+            $wp_filesystem->copy( $source, $destination, true, FS_CHMOD_FILE );
+            return $wp_filesystem->delete( $source, true);
+        } else {
+            return $wp_filesystem->copy( $source, $destination, true, FS_CHMOD_FILE );
+        }
+    }
+    
+    /**
      * Cross platform compatible copy dir function
      * Derived as improvement from WordPress core version:
      * Source: https://developer.wordpress.org/reference/functions/copy_dir/
-     * Bug: https://core.trac.wordpress.org/ticket/46581
      * @param string $from
      * @param string $to
      * @param array $skip_list
-     * @param array $excluded_files
+     * @param array $excluded_filetypes
+     * @param boolean $copy_by_parts
+     * @param boolean $move
+     * @param number $start
      * @return \WP_Error|boolean|\WP_Error|boolean
      */
-    public function copyDir( $from = '', $to = '', $skip_list = [], $excluded_filetypes = []) 
+    public function copyDir( $from = '', $to = '', $skip_list = [], $excluded_filetypes = [], $copy_by_parts = false, $move = false, $start = 0, $blog_id = 0, $processed = 0) 
     {
         global $wp_filesystem;
-        
-        $dirlist = $wp_filesystem->dirlist( $from );
+        clearstatcache();
+        $dirlist = $wp_filesystem->dirlist($from);       
         
         $from = rtrim($from, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
         $to   = rtrim($to, DIRECTORY_SEPARATOR) . DIRECTORY_SEPARATOR;
@@ -391,26 +415,49 @@ class PrimeMoverSystemCheckUtilities
         if ('\\' === DIRECTORY_SEPARATOR) {
             $escape = '\\\\';
         }
-        foreach ( (array) $dirlist as $filename => $fileinfo ) {
+        foreach ( (array) $dirlist as $filename => $fileinfo ) {            
             $filename = (string)$filename;
             if ( in_array( $filename, $skip_list, true ) ) {
+                $processed++;
                 continue;
-            }            
-            if ( 'f' == $fileinfo['type'] ) {
+            }
+            if ( 'f' == $fileinfo['type'] ) {                
                 $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
                 if (in_array($ext, $excluded_filetypes, true)) {
+                    $processed++;
                     continue;
-                }                              
-                if ( ! $wp_filesystem->copy( $from . $filename, $to . $filename, true, FS_CHMOD_FILE ) ) {                    
+                }             
+                
+                if ( ! $this->processFile($from . $filename, $to . $filename, $move) ) {                    
                     $wp_filesystem->chmod( $to . $filename, FS_CHMOD_FILE );
-                    if ( ! $wp_filesystem->copy( $from . $filename, $to . $filename, true, FS_CHMOD_FILE ) ) {
+                    if ( ! $this->processFile($from . $filename, $to . $filename, $move) ) {
                         return new WP_Error( 'copy_failed_copy_dir', __( 'Could not copy file.' ), $to . $filename );
                     }
+                } else {
+                          
+                    $processed++;
+                    $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, 'copyDir');
+                    if ($copy_by_parts && ((microtime(true) - $start) > $retry_timeout)) {
+                                               
+                        do_action('prime_mover_log_processed_events', "$retry_timeout seconds time out reached, retrying for another copying requests. In this batch, $processed has been copied.", $blog_id, 'import', 'copyDir', $this);
+                        return $processed;
+                    }
+                    
                 }
             } elseif ( 'd' == $fileinfo['type'] ) {
                 if ( ! $wp_filesystem->is_dir( $to . $filename ) ) {
                     if ( ! $wp_filesystem->mkdir( $to . $filename, FS_CHMOD_DIR ) ) {
                         return new WP_Error( 'mkdir_failed_copy_dir', __( 'Could not create directory.' ), $to . $filename );
+                    } else {
+                        
+                        if ($copy_by_parts) {                            
+                            $processed++;
+                        }
+                    }
+                } else {
+ 
+                    if ($copy_by_parts) {
+                        $processed++;
                     }
                 }
                 $sub_skip_list = array();
@@ -419,12 +466,90 @@ class PrimeMoverSystemCheckUtilities
                         $sub_skip_list[] = preg_replace( '!^' . preg_quote( $filename, '!' ) . $escape . '!i', '', $skip_item );
                     }
                 }                
-                $result = $this->copyDir( $from . $filename, $to . $filename, $sub_skip_list, $excluded_filetypes);
-                if ( is_wp_error( $result ) ) {
+                $result = $this->copyDir( $from . $filename, $to . $filename, $sub_skip_list, $excluded_filetypes, $copy_by_parts, $move, $start, $blog_id, $processed);                
+               
+                if ( is_wp_error( $result ) || is_integer($result) && $result > 0) {
                     return $result;
+                } 
+                if (true === $result) {
+                    $wp_filesystem->delete($from . $filename, true);
                 }
             }
         }
+        
         return true;
+    }
+    
+    /**
+     * Extract zip by parts
+     * @param string $media_path
+     * @param array $ret
+     * @param string $extraction_path
+     * @param number $blogid_to_import
+     * @param number $extract_start
+     * @param string $mode
+     * @return array
+     */
+    public function primeMoverExtractZipByParts($media_path = '', $ret = [], $extraction_path = '', $blogid_to_import = 0, $extract_start = 0, $mode = '')
+    {
+        $return = [];
+        if ( ! $mode ) {
+            $mode = esc_html__('Media', 'prime-mover');
+        }
+        if ( ! $media_path ) {
+            $return['error'] = sprintf(esc_html__('%s archive path does not exist', 'prime-mover'), $mode);
+            return $return;
+        }
+        if ( ! $extraction_path) {
+            $return['error'] = sprintf(esc_html__('%s extraction path does not exist', 'prime-mover'), $mode);
+            return $return;
+        }
+        $zip = new ZipArchive();
+        if (true !== $zip->open($media_path)) {
+            $return['error'] = sprintf(esc_html__('%s Error opening zip path', 'prime-mover'), $mode);
+            return $return;
+        }
+        
+        $zip = $this->getSystemInitialization()->setEncryptionPassword($zip);
+        $extraction_failed = sprintf(esc_html__('%s Extraction failed.', 'prime-mover'), $mode);        
+        
+        $index = 0;
+        if ( ! empty($ret['media_zip_last_index'])) {
+            $index = (int) $ret['media_zip_last_index'];
+            $index = $index + 1;
+        }
+        
+        $total_numfiles_zip = $zip->numFiles;  
+        $return['total_numfiles_zip'] = $total_numfiles_zip;        
+        
+        for($i = $index; $i < $total_numfiles_zip; $i++) {            
+            $result = $zip->extractTo($extraction_path, [$zip->getNameIndex($i)]);            
+            if ($result) {                
+                $finished = microtime(true) - $extract_start;     
+                $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, 'primeMoverExtractZipByParts');
+                if ($finished > $retry_timeout) {
+                    do_action('prime_mover_log_processed_events', "$retry_timeout seconds time out reached, retrying for another $mode extraction requests. Last index is $i. Actual finished time is: $finished seconds", $blogid_to_import, 'import', 'primeMoverExtractZipByParts', $this);
+                    $return['media_zip_last_index'] = $i;
+                    $zip->close();
+                    return $return;
+                }
+            } else {
+                $error = $zip->getStatusString();
+                if ($error) {
+                    do_action('prime_mover_log_processed_events', "Some $mode extraction error found.", $blogid_to_import, 'import', 'primeMoverExtractZipByParts', $this);
+                    $extraction_failed = $extraction_failed . ' ' . $error;
+                }
+                
+                $return['error'] = $extraction_failed;
+                $zip->close();
+                
+                return $return;
+            }
+        }      
+        
+        $return['media_zip_extraction_done'] = true;
+        $zip->close();        
+        
+        return $return;
     }
 }

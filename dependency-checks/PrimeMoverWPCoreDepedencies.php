@@ -25,6 +25,8 @@ class PrimeMoverWPCoreDependencies
      * Checks if WordPress version meets the minimum requirement
      * @return boolean
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirementsSingleSite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirementsMultisite()
      */
     public function wpPasses()
     {

@@ -38,6 +38,7 @@ class Mysqldump
     const GZIP  = 'Gzip';
     const BZIP2 = 'Bzip2';
     const NONE  = 'None';
+    const GZIPSTREAM = 'Gzipstream';
 
     // List of available connection strings.
     const UTF8    = 'utf8';
@@ -72,6 +73,7 @@ class Mysqldump
     private $views = array();
     private $triggers = array();
     private $procedures = array();
+    private $functions = array();
     private $events = array();
     private $dbHandler = null;
     private $dbType = "";
@@ -275,20 +277,35 @@ class Mysqldump
     /**
      * Returns the LIMIT for the table.  Must be numeric to be returned.
      * @param $tableName
+     * @param $chunk_mode
      * @return boolean
      */
-    public function getTableLimit($tableName)
+    public function getTableLimit($tableName, $chunk_mode = false)
     {
         if (empty($this->tableLimits[$tableName])) {
             return false;
         }
-
+        
         $limit = $this->tableLimits[$tableName];
-        if (!is_numeric($limit)) {
-            return false;
+        
+        if ($chunk_mode) {
+            if ( ! is_string($limit)) {
+                return false;
+            }            
+            $exploded = explode(",", $limit);
+            $filtered = array_filter( $exploded, 'is_numeric' );
+            
+            if (count($filtered) !== count($exploded) || 2 !== count($filtered)) {
+                return false;
+            }
+        } else {
+            
+            if (!is_numeric($limit)) {
+                return false;
+            }                    
         }
-
-        return $limit;
+        
+        return $limit;   
     }
 
     /**
@@ -385,58 +402,57 @@ class Mysqldump
     }
 
     /**
-     * Primary function, triggers dumping.
-     *
-     * @param string $filename  Name of file to write sql dump to
-     * @return null
-     * @throws \Exception
+     * Dump File header section
      */
-    public function start($filename = '')
+    private function dumpFileHeaderSection()
     {
-        // Output file can be redefined here
-        if (!empty($filename)) {
-            $this->fileName = $filename;
-        }
-
-        // Connect to database
-        $this->connect();
-
-        // Create output file
-        $this->compressManager->open($this->fileName);
-
-        // Write some basic info to output file
         $this->compressManager->write($this->getDumpFileHeader());
-
         // Store server settings and use sanner defaults to dump
         $this->compressManager->write(
             $this->typeAdapter->backup_parameters()
-        );
-
+            );
         if ($this->dumpSettings['databases']) {
             $this->compressManager->write(
                 $this->typeAdapter->getDatabaseHeader($this->dbName)
-            );
+                );
             if ($this->dumpSettings['add-drop-database']) {
                 $this->compressManager->write(
                     $this->typeAdapter->add_drop_database($this->dbName)
-                );
+                    );
             }
-        }
-
-        // Get table, view, trigger, procedures and events structures from
+        }        
+    }
+    
+    /**
+     * Get database structures
+     * @param boolean $only_structure_tables
+     */
+    private function getDatabaseStructures($only_structure_tables = false)
+    {
+        // Get table, view, trigger, procedures, functions and events structures from
         // database.
-        $this->getDatabaseStructureTables();
-        $this->getDatabaseStructureViews();
-        $this->getDatabaseStructureTriggers();
-        $this->getDatabaseStructureProcedures();
-        $this->getDatabaseStructureEvents();
-
+        $this->getDatabaseStructureTables();  
+        if ( false === $only_structure_tables) {
+            $this->getDatabaseStructureViews();
+            $this->getDatabaseStructureTriggers();
+            $this->getDatabaseStructureProcedures();
+            $this->getDatabaseStructureFunctions();
+            $this->getDatabaseStructureEvents();  
+        }      
+    }
+    
+    /**
+     * Output header end
+     * @throws Exception
+     */
+    private function outputHeaderEnd()
+    {
         if ($this->dumpSettings['databases']) {
             $this->compressManager->write(
                 $this->typeAdapter->databases($this->dbName)
-            );
+                );
         }
-
+        
         // If there still are some tables/views in include-tables array,
         // that means that some tables or views weren't found.
         // Give proper error and exit.
@@ -444,23 +460,101 @@ class Mysqldump
         if (0 < count($this->dumpSettings['include-tables'])) {
             $name = implode(",", $this->dumpSettings['include-tables']);
             throw new Exception("Table (".$name.") not found in database");
-        }
-
-        $this->exportTables();
+        }        
+    }
+    
+    /**
+     * Do export
+     */
+    private function doExport()
+    {
         $this->exportTriggers();
-        $this->exportViews();
+        $this->exportFunctions();
         $this->exportProcedures();
-        $this->exportEvents();
-
+        $this->exportViews();
+        $this->exportEvents();        
+    }
+    
+    /**
+     * Do close
+     */
+    private function doClose()
+    {
         // Restore saved parameters.
         $this->compressManager->write(
             $this->typeAdapter->restore_parameters()
-        );
+            );
         // Write some stats to output file.
         $this->compressManager->write($this->getDumpFileFooter());
         // Close output file.
-        $this->compressManager->close();
+        $this->compressManager->close();        
+    }
+    
+    /**
+     * Primary function, triggers dumping.
+     * @param string $filename  Name of file to write sql dump to
+     * @param boolean $chunk_mode
+     * @param number $chunk_index
+     * @param number $batch_size
+     * @param string $table
+     * @param array $tables
+     * @param number $table_count
+     * @return void|NULL
+     */
+    public function start($filename = '', $chunk_mode = false, $chunk_index = 0, $batch_size = 10, $table = '', $tables = [], $table_count = 0)
+    {
+        // Output file can be redefined here
+        if (!empty($filename)) {
+            $this->fileName = $filename;
+        }
 
+        if ($chunk_mode && $table) {
+            $this->setTableLimits([$table => "$chunk_index, $batch_size"]);
+        }
+        
+        $write_header = false;
+        $updated_tables_count = count($tables);
+        if ($chunk_mode && $updated_tables_count === $table_count) {
+            $write_header = true;
+        }
+        // Connect to database
+        $this->connect();
+
+        // Create output file
+        $this->compressManager->open($this->fileName, $chunk_mode);
+
+        // Write some basic info to output file        
+        if ($chunk_mode && $write_header) {
+            $this->dumpFileHeaderSection();
+            $this->getDatabaseStructures(true);
+            $this->outputHeaderEnd();            
+        }
+        
+        if ( ! $chunk_mode) {
+            $this->dumpFileHeaderSection();
+            $this->getDatabaseStructures();
+            $this->outputHeaderEnd(); 
+        }   
+        
+        if ($chunk_mode && ! $write_header) {
+            if (1 === count($tables)) {
+                $this->getDatabaseStructures(false);
+            } else {
+                $this->getDatabaseStructures(true);
+            }            
+        }
+        
+        $count = $this->exportTables($chunk_mode, $batch_size, $chunk_index);
+        if ($chunk_mode && $count) {
+            // Still has some data to dump, return to update..
+            return $count;
+        }
+        
+        if ((1 === count($tables) && $chunk_mode) || ! $chunk_mode )  {            
+            $this->doExport();            
+            $this->doClose();         
+        }
+        
         return;
     }
 
@@ -604,6 +698,23 @@ class Mysqldump
     }
 
     /**
+     * Reads functions names from database.
+     * Fills $this->tables array so they will be dumped later.
+     *
+     * @return null
+     */
+    private function getDatabaseStructureFunctions()
+    {
+        // Listing all functions from database
+        if ($this->dumpSettings['routines']) {
+            foreach ($this->dbHandler->query($this->typeAdapter->show_functions($this->dbName)) as $row) {
+                array_push($this->functions, $row['function_name']);
+            }
+        }
+        return;
+    }
+
+    /**
      * Reads event names from database.
      * Fills $this->tables array so they will be dumped later.
      *
@@ -644,25 +755,32 @@ class Mysqldump
 
     /**
      * Exports all the tables selected from database
-     *
-     * @return null
+     * @param boolean $chunk_mode
+     * @param number $batch_size
+     * @param number $chunk_index
+     * @return number
      */
-    private function exportTables()
+    private function exportTables($chunk_mode = false, $batch_size = 10, $chunk_index = 0)
     {
+        $count = 0;
         // Exporting tables one by one
         foreach ($this->tables as $table) {
             if ($this->matches($table, $this->dumpSettings['exclude-tables'])) {
                 continue;
             }
-            $this->getTableStructure($table);
+            $this->getTableStructure($table, $chunk_index, $chunk_mode);
             if (false === $this->dumpSettings['no-data']) { // don't break compatibility with old trigger
-                $this->listValues($table);
+                $count = $this->listValues($table, $chunk_mode, $batch_size);
             } elseif (true === $this->dumpSettings['no-data']
                  || $this->matches($table, $this->dumpSettings['no-data'])) {
                 continue;
             } else {
-                $this->listValues($table);
+                $count = $this->listValues($table, $chunk_mode, $batch_size);
             }
+        }
+        
+        if ($chunk_mode) {
+            return $count;
         }
     }
 
@@ -718,6 +836,19 @@ class Mysqldump
     }
 
     /**
+     * Exports all the functions found in database
+     *
+     * @return null
+     */
+    private function exportFunctions()
+    {
+        // Exporting triggers one by one
+        foreach ($this->functions as $function) {
+            $this->getFunctionStructure($function);
+        }
+    }
+
+    /**
      * Exports all the events found in database
      *
      * @return null
@@ -732,14 +863,13 @@ class Mysqldump
 
     /**
      * Table structure extractor
-     *
-     * @todo move specific mysql code to typeAdapter
-     * @param string $tableName  Name of table to export
-     * @return null
+     * @param $tableName
+     * @param number $chunk_index
+     * @param boolean $chunk_mode
      */
-    private function getTableStructure($tableName)
+    private function getTableStructure($tableName, $chunk_index = 0, $chunk_mode = false)
     {
-        if (!$this->dumpSettings['no-create-info']) {
+        if (!$this->dumpSettings['no-create-info'] && !$chunk_mode || !$this->dumpSettings['no-create-info'] && $chunk_mode && 0 === $chunk_index ) {            
             $ret = '';
             if (!$this->dumpSettings['skip-comments']) {
                 $ret = "--".PHP_EOL.
@@ -923,6 +1053,29 @@ class Mysqldump
     }
 
     /**
+     * Function structure extractor
+     *
+     * @param string $functionName  Name of function to export
+     * @return null
+     */
+    private function getFunctionStructure($functionName)
+    {
+        if (!$this->dumpSettings['skip-comments']) {
+            $ret = "--".PHP_EOL.
+                "-- Dumping routines for database '".$this->dbName."'".PHP_EOL.
+                "--".PHP_EOL.PHP_EOL;
+            $this->compressManager->write($ret);
+        }
+        $stmt = $this->typeAdapter->show_create_function($functionName);
+        foreach ($this->dbHandler->query($stmt) as $r) {
+            $this->compressManager->write(
+                $this->typeAdapter->create_function($r)
+            );
+            return;
+        }
+    }
+
+    /**
      * Event structure extractor
      *
      * @param string $eventName  Name of event to export
@@ -1028,12 +1181,12 @@ class Mysqldump
 
     /**
      * Table rows extractor
-     *
-     * @param string $tableName  Name of table to export
-     *
-     * @return null
+     * @param $tableName
+     * @param boolean $chunk_mode
+     * @param number $batch_size
+     * @return number
      */
-    private function listValues($tableName)
+    private function listValues($tableName, $chunk_mode = false, $batch_size = 10)
     {
         $this->prepareListValues($tableName);
 
@@ -1056,7 +1209,7 @@ class Mysqldump
             $stmt .= " WHERE {$condition}";
         }
 
-        $limit = $this->getTableLimit($tableName);
+        $limit = $this->getTableLimit($tableName, $chunk_mode);
 
         if ($limit) {
             $stmt .= " LIMIT {$limit}";
@@ -1099,7 +1252,15 @@ class Mysqldump
             $this->compressManager->write(";".PHP_EOL);
         }
 
-        $this->endListValues($tableName, $count);
+        if ($chunk_mode && 0 === $count) {
+            $this->endListValues($tableName, $count);
+        }
+        
+        if ( ! $chunk_mode ) {
+            $this->endListValues($tableName, $count);
+        }
+        
+        return $count;
     }
 
     /**
@@ -1124,7 +1285,7 @@ class Mysqldump
             $this->dbHandler->exec($this->typeAdapter->start_transaction());
         }
 
-        if ($this->dumpSettings['lock-tables']) {
+        if ($this->dumpSettings['lock-tables'] && !$this->dumpSettings['single-transaction']) {
             $this->typeAdapter->lock_table($tableName);
         }
 
@@ -1176,7 +1337,7 @@ class Mysqldump
             $this->dbHandler->exec($this->typeAdapter->commit_transaction());
         }
 
-        if ($this->dumpSettings['lock-tables']) {
+        if ($this->dumpSettings['lock-tables'] && !$this->dumpSettings['single-transaction']) {
             $this->typeAdapter->unlock_table($tableName);
         }
 
@@ -1254,9 +1415,10 @@ class Mysqldump
 abstract class CompressMethod
 {
     public static $enums = array(
-        "None",
-        "Gzip",
-        "Bzip2"
+        Mysqldump::NONE,
+        Mysqldump::GZIP,
+        Mysqldump::BZIP2,
+        Mysqldump::GZIPSTREAM,
     );
 
     /**
@@ -1314,7 +1476,8 @@ class CompressBzip2 extends CompressManagerFactory
 
     public function write($str)
     {
-        if (false === ($bytesWritten = bzwrite($this->fileHandler, $str))) {
+        $bytesWritten = bzwrite($this->fileHandler, $str);
+        if (false === $bytesWritten) {
             throw new Exception("Writting to file failed! Probably, there is no more free space left?");
         }
         return $bytesWritten;
@@ -1352,7 +1515,8 @@ class CompressGzip extends CompressManagerFactory
 
     public function write($str)
     {
-        if (false === ($bytesWritten = gzwrite($this->fileHandler, $str))) {
+        $bytesWritten = gzwrite($this->fileHandler, $str);
+        if (false === $bytesWritten) {
             throw new Exception("Writting to file failed! Probably, there is no more free space left?");
         }
         return $bytesWritten;
@@ -1369,11 +1533,19 @@ class CompressNone extends CompressManagerFactory
     private $fileHandler = null;
 
     /**
-     * @param string $filename
+     * 
+     * @param $filename
+     * @param boolean $chunk_mode
+     * @throws Exception
+     * @return boolean
      */
-    public function open($filename)
+    public function open($filename, $chunk_mode = false)
     {
-        $this->fileHandler = fopen($filename, "wb");
+        $mode = "wb";
+        if ($chunk_mode) {
+            $mode = "ab";
+        }
+        $this->fileHandler = fopen($filename, $mode);
         if (false === $this->fileHandler) {
             throw new Exception("Output file is not writable");
         }
@@ -1383,7 +1555,8 @@ class CompressNone extends CompressManagerFactory
 
     public function write($str)
     {
-        if (false === ($bytesWritten = fwrite($this->fileHandler, $str))) {
+        $bytesWritten = fwrite($this->fileHandler, $str);
+        if (false === $bytesWritten) {
             throw new Exception("Writting to file failed! Probably, there is no more free space left?");
         }
         return $bytesWritten;
@@ -1393,6 +1566,43 @@ class CompressNone extends CompressManagerFactory
     {
         return fclose($this->fileHandler);
     }
+}
+
+class CompressGzipstream extends CompressManagerFactory
+{
+  private $fileHandler = null;
+
+  private $compressContext;
+
+  /**
+   * @param string $filename
+   */
+  public function open($filename)
+  {
+    $this->fileHandler = fopen($filename, "wb");
+    if (false === $this->fileHandler) {
+      throw new Exception("Output file is not writable");
+    }
+
+    $this->compressContext = deflate_init(ZLIB_ENCODING_GZIP, array('level' => 9));
+    return true;
+  }
+
+  public function write($str)
+  {
+
+    $bytesWritten = fwrite($this->fileHandler, deflate_add($this->compressContext, $str, ZLIB_NO_FLUSH));
+    if (false === $bytesWritten) {
+      throw new Exception("Writting to file failed! Probably, there is no more free space left?");
+    }
+    return $bytesWritten;
+  }
+
+  public function close()
+  {
+    fwrite($this->fileHandler, deflate_add($this->compressContext, '', ZLIB_FINISH));
+    return fclose($this->fileHandler);
+  }
 }
 
 /**
@@ -1513,6 +1723,15 @@ abstract class TypeAdapterFactory
         return "";
     }
 
+    /**
+     * function create_function Modify function code, add delimiters, etc
+     * @todo make it do something with sqlite
+     */
+    public function create_function($functionName)
+    {
+        return "";
+    }
+
     public function show_tables()
     {
         return "SELECT tbl_name FROM sqlite_master WHERE type='table'";
@@ -1540,6 +1759,11 @@ abstract class TypeAdapterFactory
     }
 
     public function show_procedures()
+    {
+        return "";
+    }
+
+    public function show_functions()
     {
         return "";
     }
@@ -1742,6 +1966,11 @@ class TypeAdapterMysql extends TypeAdapterFactory
         return "SHOW CREATE PROCEDURE `$procedureName`";
     }
 
+    public function show_create_function($functionName)
+    {
+        return "SHOW CREATE FUNCTION `$functionName`";
+    }
+
     public function show_create_event($eventName)
     {
         return "SHOW CREATE EVENT `$eventName`";
@@ -1825,6 +2054,16 @@ class TypeAdapterMysql extends TypeAdapterFactory
                 "Please check 'https://bugs.mysql.com/bug.php?id=14564'");
         }
         $procedureStmt = $row['Create Procedure'];
+        if ( $this->dumpSettings['skip-definer'] ) {
+            if ($procedureStmtReplaced = preg_replace(
+                '/^(CREATE)\s+('.self::DEFINER_RE.')?\s+(PROCEDURE\s.*)$/s',
+                '\1 \3',
+                $procedureStmt,
+                1
+            )) {
+                $procedureStmt = $procedureStmtReplaced;
+            }
+        }
 
         $ret .= "/*!50003 DROP PROCEDURE IF EXISTS `".
             $row['Procedure']."` */;".PHP_EOL.
@@ -1832,6 +2071,37 @@ class TypeAdapterMysql extends TypeAdapterFactory
             "/*!40101 SET character_set_client = ".$this->dumpSettings['default-character-set']." */;".PHP_EOL.
             "DELIMITER ;;".PHP_EOL.
             $procedureStmt." ;;".PHP_EOL.
+            "DELIMITER ;".PHP_EOL.
+            "/*!40101 SET character_set_client = @saved_cs_client */;".PHP_EOL.PHP_EOL;
+
+        return $ret;
+    }
+
+    public function create_function($row)
+    {
+        $ret = "";
+        if (!isset($row['Create Function'])) {
+            throw new Exception("Error getting function code, unknown output. ".
+                "Please check 'https://bugs.mysql.com/bug.php?id=14564'");
+        }
+        $functionStmt = $row['Create Function'];
+        if ( $this->dumpSettings['skip-definer'] ) {
+            if ($functionStmtReplaced = preg_replace(
+                '/^(CREATE)\s+('.self::DEFINER_RE.')?\s+(FUNCTION\s.*)$/s',
+                '\1 \3',
+                $functionStmt,
+                1
+            )) {
+                $functionStmt = $functionStmtReplaced;
+            }
+        }
+
+        $ret .= "/*!50003 DROP FUNCTION IF EXISTS `".
+            $row['Function']."` */;".PHP_EOL.
+            "/*!40101 SET @saved_cs_client     = @@character_set_client */;".PHP_EOL.
+            "/*!40101 SET character_set_client = ".$this->dumpSettings['default-character-set']." */;".PHP_EOL.
+            "DELIMITER ;;".PHP_EOL.
+            $functionStmt." ;;".PHP_EOL.
             "DELIMITER ;".PHP_EOL.
             "/*!40101 SET character_set_client = @saved_cs_client */;".PHP_EOL.PHP_EOL;
 
@@ -1927,6 +2197,15 @@ class TypeAdapterMysql extends TypeAdapterFactory
             "WHERE ROUTINE_TYPE='PROCEDURE' AND ROUTINE_SCHEMA='${args[0]}'";
     }
 
+    public function show_functions()
+    {
+        $this->check_parameters(func_num_args(), $expected_num_args = 1, __METHOD__);
+        $args = func_get_args();
+        return "SELECT SPECIFIC_NAME AS function_name ".
+            "FROM INFORMATION_SCHEMA.ROUTINES ".
+            "WHERE ROUTINE_TYPE='FUNCTION' AND ROUTINE_SCHEMA='${args[0]}'";
+    }
+
     /**
      * Get query string to ask for names of events from current database.
      *
@@ -1949,8 +2228,10 @@ class TypeAdapterMysql extends TypeAdapterFactory
 
     public function start_transaction()
     {
-        return "START TRANSACTION";
+        return "START TRANSACTION " .
+            "/*!40100 WITH CONSISTENT SNAPSHOT */";
     }
+
 
     public function commit_transaction()
     {

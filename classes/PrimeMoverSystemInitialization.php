@@ -139,6 +139,13 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     
     /** @var array */
     private $prime_mover_import_methods;
+    
+    /** @var string */
+    private $signature_file;
+    
+    /** @var string */
+    private $media_encrypted_signature;
+    
     /**
      * Constructor
      * @param PrimeMoverSystemAuthorization $system_authorization
@@ -190,6 +197,8 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->error_log_file = 'prime_mover_error.log';  
         $this->current_gearbox_packages = 'prime_mover_current_gearbox_packages';
         $this->prime_mover_current_settings = 'prime_mover_current_settings';
+        $this->signature_file = 'signature.enc';
+        $this->media_encrypted_signature = 'media.enc';
         
         $this->prime_mover_ajax_actions = [
             'prime_mover_process_export' => 'primeMoverExportProcessor',
@@ -207,10 +216,12 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->prime_mover_export_methods = [
             'createTempfolderForThisSiteExport',
             'dumpDbForExport',
-            'copyBlogsdirFilesToTempfolder',
+            'zipDbDump',
+            'generateMediaFilesList',
+            'copyMediaFiles',
             'generateExportFootprintConfig',
             'optionallyExportPluginsThemes',
-            'optionallyRenameToTargetIds',
+            'finalizingMediaArchive',
             'zippedFolder',
             'deleteTemporaryFolder',
             'generateDownloadUrl',
@@ -222,21 +233,44 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             'unzipImportedZipPackageMigration',
             'validateImportedSiteVsPackage',
             'compareSystemFootprintImport',
+            'extractZipPackage',
             'updateTargetMediaFilesWithNew',
             'markTargetSiteUploadsInformation',
             'multisiteOptionallyImportPluginsThemes',
             'importDb',
             'renameDbPrefix',
+            'countTableRows',
             'searchAndReplace',
             'activatePluginsIfNotActivated',
             'restoreCurrentUploadsInformation',
-            'markImportSuccess'            
+            'markImportSuccess' 
         ];        
+    }
+    
+    /**
+     * Get media encrypted signature
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsEncryptedMediaSignature() 
+     */
+    public function getMediaEncryptedSignature()
+    {
+        return $this->media_encrypted_signature;
+    }
+    
+    /**
+     * Get signature file
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsSignatureFile()
+     */
+    public function getSignatureFile()
+    {
+        return $this->signature_file;
     }
     
     /**
      * Get Prime Mover import methods
      * @return array|string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsImportMethods() 
      */
     public function getPrimeMoverImportMethods()
     {
@@ -246,6 +280,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Get Prime Mover export methods
      * @return array|string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsExportMethods()
      */
     public function getPrimeMoverExportMethods()
     {
@@ -255,6 +290,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Get Prime Mover ajax actions
      * @return array|string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsAjaxActions()
      */
     public function getPrimeMoverAjaxActions()
     {
@@ -264,6 +300,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Get migration current settings
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsMigrationCurrentSettings()
      */
     public function getMigrationCurrentSettings()
     {
@@ -273,6 +310,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * 
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsCurrentGearBoxPackagesMetaKey()
      */
     public function getCurrentGearBoxPackagesMetaKey()
     {
@@ -282,6 +320,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Get upload tmp path slug
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsUploadTmpPathSlug()
      */
     public function getUploadTmpPathSlug()
     {
@@ -292,6 +331,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * Get error log file
      * @param number $blog_id
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGeneratesErrorLogFile()
      */
     public function getErrorLogFile($blog_id = 0)
     {
@@ -339,6 +379,10 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function setProcessingDelay($sleep = 0)
     {
+        if ("cli" === php_sapi_name()) {
+            return;
+        } 
+        
         $sleep = (int)$sleep;
         sleep($sleep);
     }
@@ -1122,6 +1166,8 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Generate hash by user
      * @return boolean|string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGeneratesHashByUser() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itReturnsFalseToGenerateHashIfUnauthorized()
      */
     public function generateHashByUser()
     {
@@ -1134,7 +1180,12 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         }
         $user_id = get_current_user_id();
         $browser = $_SERVER['HTTP_USER_AGENT'];
-        $string = $browser . $user_ip . $user_id;
+        
+        if (defined('SECURE_AUTH_SALT') && SECURE_AUTH_SALT) {
+            $string = $browser . $user_ip . $user_id . SECURE_AUTH_SALT;
+        } else {
+            $string = $browser . $user_ip . $user_id;
+        }
         
         return hash('sha256', $string);
     }
@@ -1181,15 +1232,16 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getTroubleShootingLogPath($logtype = 'migration')
     {        
-        if ('migration' === $logtype && $this->coreLoggingMode()) {            
-            if (defined('PRIME_MOVER_LOG_PATH') && PRIME_MOVER_LOG_PATH) {
-                return PRIME_MOVER_LOG_PATH;
-            } else {
-                return '';
-            }
+        $corelogmode = false;
+        if ('migration' === $logtype && $this->coreLoggingMode()) {
+            $corelogmode = true;
+        }
+        if ($corelogmode && defined('PRIME_MOVER_LOG_PATH') && PRIME_MOVER_LOG_PATH) {         
+            return PRIME_MOVER_LOG_PATH;             
         }
         $export_path = $this->getMultisiteExportFolderPath();
         $log_file = $this->generateTroubleShootingLogFileName($logtype);
+
         return $export_path . $log_file;
     }
 
@@ -1218,6 +1270,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Get error hash option
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsErrorHashOption()
      */
     public function getErrorHashOption()
     {
@@ -1227,6 +1280,8 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Checks if uploading chunk
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itReturnsTrueIfUploadingChunk() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itReturnsFalseIfNotUploadingChunk()
      */
     public function isUploadingChunk()
     {
@@ -1239,6 +1294,10 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Return uploader identity
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsUploaderIdentityIfUploadingInAdmin() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsEmptyIdentityIfNotUploadingInAdmin()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsEmptyIdentityIfUnauthorized()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsEmptyIdentityIfUploadingIsFalse()
      */
     public function getUploaderIdentity()
     {
@@ -1248,6 +1307,10 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Set user uploader identity
      * @param boolean $uploading
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsUploaderIdentityIfUploadingInAdmin() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsEmptyIdentityIfNotUploadingInAdmin()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsEmptyIdentityIfUnauthorized()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsEmptyIdentityIfUploadingIsFalse()
      */
     public function setUploaderIdentity($uploading = false)
     {        
@@ -1282,6 +1345,8 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Set encrypt export data
      * @param boolean $encrypt
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itReturnsFalseEncryptionExportDataUnauthorized()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsEncryptionExportDataIfAuthorized() 
      */
     public function setEncryptExportData($encrypt = false)
     {
@@ -1294,14 +1359,15 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Checks if we need to encrypt export data
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsEncryptedExportDataFromProgress()
      */
     public function getMaybeEncryptExportData()
     {
         $blog_id = $this->getExportBlogID();
         if ($blog_id && ! $this->encrypt_export_data) {
             $ret = apply_filters('prime_mover_get_export_progress', [], $blog_id);
-            if (isset($ret['enable_encryption'])) {
-                return $ret['enable_encryption'];
+            if (isset($ret['enable_db_encryption'])) {
+                return $ret['enable_db_encryption'];
             }
         }
         return $this->encrypt_export_data;        
@@ -1323,6 +1389,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * Checks if we need to randomize dB prefix
      * @return boolean
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itRandomizesDbPrefix()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsRandomPrefixFromSavedProgress() 
      */
     public function getMaybeRandomizeDbPrefix()
     {
@@ -1367,6 +1434,8 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * Set encrypted password for zip
      * @param \ZipArchive $zip
      * @return \\ZipArchive
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsEncryptionPassword()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itDoesNotSetEncryptionPasswordKeyNotSet()
      */
     public function setEncryptionPassword(\ZipArchive $zip)
     {
@@ -1395,5 +1464,25 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     public function returnCommonMediaDecryptionError()
     {
         return esc_html__('This package cannot be restored because of media decryption error. To fix this, please upgrade Libzip version to 1.2.0 or higher.', 'prime-mover');
+    }
+    
+    /**
+     * Get prime mover large filesize
+     * @return mixed|NULL|array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsPrimeMoverLargeFileSize() 
+     */
+    public function getPrimeMoverLargeFileSize()
+    {
+        return apply_filters('prime_mover_large_filesize', PRIME_MOVER_LARGE_FILESIZE);
+    }
+    
+    /**
+     * Get start time
+     * @return mixed
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsValidStartTime()
+     */
+    public function getStartTime()
+    {
+        return microtime(true);
     }
 }

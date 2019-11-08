@@ -86,6 +86,7 @@ class PrimeMoverComponentAuxiliary
     
     /**
      * Init hook class
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itAddsInitHooks()
      */
     public function initHooks()
     {
@@ -100,9 +101,10 @@ class PrimeMoverComponentAuxiliary
     }
     
     /**
-     * Restore all multisite migration settings
+     * Restore all Prime Mover settings
      * @param array $settings
      * @moved
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itRestoresAllPrimeMoverSettings()
      */
     public function restoreAllPrimeMoverSettings($settings = [])
     {
@@ -192,7 +194,7 @@ class PrimeMoverComponentAuxiliary
     }
     
      /**
-     * Get all multisite migration settings
+     * Get all Prime Mover settings
      * @return mixed|boolean|NULL|array
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverSettings::itGetsAllPrimeMoverSettings()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverSettings::itReturnsOriginalValueIfEncryptedKeyNotSet()

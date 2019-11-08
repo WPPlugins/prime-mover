@@ -248,7 +248,7 @@ class PrimeMoverShutdownUtilities
     }
     
     /**
-     * Get multisite migration error log path
+     * Get Prime Mover error log path
      * @param int $blog_id
      * @param string $errorfilename
      * @return string

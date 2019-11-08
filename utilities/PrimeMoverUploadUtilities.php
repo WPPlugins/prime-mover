@@ -86,6 +86,7 @@ class PrimeMoverUploadUtilities
      * 
      * @param array $args
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itSetsMinutesText()
      */
     public function setMinutesText( array $args )
     {
@@ -98,6 +99,7 @@ class PrimeMoverUploadUtilities
      * Setup an upload refresh interval
      * @param array $args
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itSetsUploadRefreshInterval() 
      */
     public function setUploadRefreshInterval( array $args ) 
     {
@@ -110,6 +112,7 @@ class PrimeMoverUploadUtilities
      * Setup an upload error
      * @param array $args
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itSetsUploadError()
      */
     public function setUploadError( array $args )
     {

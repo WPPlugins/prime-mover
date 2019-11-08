@@ -75,6 +75,7 @@ class PrimeMoverOpenSSLUtilities
     
     /**
      * Init hooks
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverOpenSSLUtilities::itAddsInitHooks() 
      */
     public function initHooks()
     {
@@ -85,7 +86,7 @@ class PrimeMoverOpenSSLUtilities
         add_action('prime_mover_encrypted_db_command_generated', [ $this, 'addKeySignature'], 10, 2);
         add_filter('prime_mover_filter_export_db_data', [$this, 'encryptData'], 10, 1);
         add_filter('prime_mover_decrypt_data', [$this, 'decryptData'], 10, 1);
-        add_action('prime_mover_before_zipping_package', [$this, 'addMediaKeySignature'], 10, 3);
+        add_action('prime_mover_after_copying_media', [$this, 'addMediaKeySignature'], 10, 3);
     }
 
     /**
@@ -93,11 +94,12 @@ class PrimeMoverOpenSSLUtilities
      * @param boolean $enable_media_encryption
      * @param number $blog_id
      * @param array $ret
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverOpenSSLUtilities::itAddsMediaKeySignatureToPackageIfEncrypted()
      */
     public function addMediaKeySignature($enable_media_encryption = false, $blog_id = 0, $ret = [])
     {
         if (isset($ret['encrypted_media']) && true === $ret['encrypted_media']) {
-            $this->keySignatureGenerator($ret, $blog_id, 'media.enc');
+            $this->keySignatureGenerator($ret, $blog_id, $this->getSystemInitialization()->getMediaEncryptedSignature());
         }       
     }
     
@@ -106,6 +108,7 @@ class PrimeMoverOpenSSLUtilities
      * @param array $ret
      * @param number $blog_id
      * @param string $filename
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverOpenSSLUtilities::itAddsMediaKeySignatureToPackageIfEncrypted()
      */
     protected function keySignatureGenerator($ret = [], $blog_id = 0, $filename = '')
     {
@@ -162,7 +165,7 @@ class PrimeMoverOpenSSLUtilities
      */
     public function addKeySignature($ret = [], $blog_id = 0)
     {        
-        $this->keySignatureGenerator($ret, $blog_id, 'signature.enc');
+        $this->keySignatureGenerator($ret, $blog_id, $this->getSystemInitialization()->getSignatureFile());
     }
     
     /**
@@ -182,7 +185,7 @@ class PrimeMoverOpenSSLUtilities
         }
         
         $unzipped_directory	= $ret['unzipped_directory'];
-        $signature_file	= $unzipped_directory . 'signature.enc';
+        $signature_file	= $unzipped_directory . $this->getSystemInitialization()->getSignatureFile();
         
         global $wp_filesystem;
         clearstatcache();
@@ -251,7 +254,7 @@ class PrimeMoverOpenSSLUtilities
         if (true !== $zip) {
             return false;
         }
-        $signature_index = $za->locateName('signature.enc', \ZIPARCHIVE::FL_NODIR);
+        $signature_index = $za->locateName($this->getSystemInitialization()->getSignatureFile(), \ZIPARCHIVE::FL_NODIR);
         if ( ! $signature_index ) {
             return '';
         }        

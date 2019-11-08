@@ -568,6 +568,9 @@ class PrimeMoverHookedMethods
     
     /**
      * Remove distractions on Getting Started / Settings page
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itRemovesDistractionsOnSettingsPage()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itDoesNotRemoveDistractionsAnywhere()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itDoesNotRemoveDistractionsNotAuthorized() 
      */
     public function removeDistractionsOnSettingsPage()
     {
@@ -583,6 +586,7 @@ class PrimeMoverHookedMethods
     
     /**
      * Load plugin text domain
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itLoadsPluginTextDomain()
      */
     public function loadPluginTextdomain()
     {

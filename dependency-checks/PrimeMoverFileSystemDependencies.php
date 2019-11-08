@@ -82,6 +82,8 @@ class PrimeMoverFileSystemDependencies
      * File system permission checks
      * @return boolean
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirementsSingleSite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirementsMultisite()
      */
     public function fileSystemPermissionsRequisiteCheck()
     {

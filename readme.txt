@@ -3,9 +3,9 @@ Contributors: codexonics, freemius
 Donate link: https://codexonics.com
 Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backup, database backup, migration
 Requires at least: 4.9.8
-Tested up to: 5.2.2
+Tested up to: 5.3
 Requires PHP: 5.6
-Stable tag: 1.0.5
+Stable tag: 1.0.6
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -87,6 +87,32 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.0.6 =
+
+ * Fixed: Compatibility with WordPress 5.3
+ * Fixed: Improved support for exporting and importing sites with very large uploads directory. 
+ * Fixed: Added progress indicator for large media uploads.
+ * Fixed: Add media files, database and configuration files directly to archive, to save disk space during export.
+ * Fixed: Added export type as requirement for export.
+ * Fixed: Improved support for exporting and importing large database.
+ * Fixed: Added progress indicator for large database export and restore.
+ * Fixed: Automatically add support for MySQL dump shell method.
+ * Fixed: Added support for migrating multisite package with different blog id to another multisite sub-site.
+ * Fixed: Bug on memory leak on core package uploading.
+ * Fixed: Bug on search replace found during testing. 
+ * Fixed: Skip search and replace process if restoring to a site with same parameters.
+ * Fixed: Improved support for doing extensive search and replace on database.
+ * Fixed: Added progress indicator on ongoing long search and replace process.
+ * Fixed: Improved support for large export generation and restore from remote URL API and Dropbox.
+ * Fixed: Improved support for importing many plugins and added import progress indicator.
+ * Fixed: Slow down progress ajax request, this is a protection for shared/cheap hosting flagging a rapid ajax import/export progress as DOS attack.
+ * Fixed: Upgrade Freemius SDK to latest version.
+ * Fixed: Make download resumable for core export.
+ * Fixed: Required sites using Prime Mover to have complete WordPress security keys.
+ * Fixed: Enabled migration logs by default.
+ * Fixed: If export and restore does not pass validation, returns fatal runtime error.
+ * Fixed: Improved support for low memory hosting servers.
+ 
 = 1.0.5 =
 * Fixed: Uncaught exception 'Exception' with message 'Unable to locate placement anchor.'
 * Fixed: Broken unit tests.

@@ -39,7 +39,7 @@ class PrimeMoverValidationUtilities
     }
     
     /**
-     * Get multisite migration
+     * Get Prime Mover
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMover
      */
     public function getPrimeMover()
@@ -158,7 +158,8 @@ class PrimeMoverValidationUtilities
         $current_domain = $this->getPrimeMover()->getSystemInitialization()->getDomain();
         return [
             'HTTP_X_PRIME_MOVER_DOMAIN' => [$current_domain],
-            'HTTP_X_PRIME_MOVER_AUTHORIZATION' => 'sha512'
+            'HTTP_X_PRIME_MOVER_AUTHORIZATION' => 'sha512',
+            'HTTP_X_RESUME_BYTES_DOWNLOADING' => 'positive_int'
         ];
     }
     

@@ -34,6 +34,8 @@ class PrimeMoverPluginSlugDependencies
     /**
      * Checks if minimum PHP version is meet
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirementsSingleSite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirementsMultisite()
      */
     public function slugPasses()
     {

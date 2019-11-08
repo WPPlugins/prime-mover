@@ -1,12 +1,12 @@
 [
     {
         "name": "ifsnop/mysqldump-php",
-        "version": "dev-master",
-        "version_normalized": "9999999-dev",
+        "version": "dev-chunked-dump",
+        "version_normalized": "dev-chunked-dump",
         "source": {
             "type": "git",
-            "url": "https://github.com/ifsnop/mysqldump-php",
-            "reference": "30f07f4f0b0fdfcd74e6e57de933248d47f2dd61"
+            "url": "https://github.com/codex-m/mysqldump-php",
+            "reference": "ae801090f99bb38da95b2aafaa354253b56da431"
         },
         "require": {
             "php": ">=5.3.0"
@@ -15,7 +15,7 @@
             "phpunit/phpunit": "4.8.36",
             "squizlabs/php_codesniffer": "1.*"
         },
-        "time": "2019-02-18 23:38:33",
+        "time": "2019-09-27T13:12:18+00:00",
         "type": "library",
         "installation-source": "source",
         "autoload": {
@@ -56,7 +56,7 @@
         "source": {
             "type": "git",
             "url": "https://github.com/wp-cli/wp-config-transformer",
-            "reference": "fc3e8add2b167ad0a581cff71c46ff574bf2c8b2"
+            "reference": "1ca98343443a8e4585865db5f50e8e6121fee70b"
         },
         "require": {
             "php": ">=5.3.29"
@@ -64,9 +64,9 @@
         "require-dev": {
             "composer/composer": "^1.5.6",
             "phpunit/phpunit": "^6.5.5",
-            "wp-coding-standards/wpcs": "^0.14.0"
+            "wp-coding-standards/wpcs": "^0.14.0 || ^1.0.0 || ^2.0.0"
         },
-        "time": "2019-03-19 12:38:04",
+        "time": "2019-07-23T17:24:43+00:00",
         "type": "library",
         "installation-source": "source",
         "autoload": {

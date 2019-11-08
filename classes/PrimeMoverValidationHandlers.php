@@ -75,7 +75,7 @@ class PrimeMoverValidationHandlers
     }
     
     /**
-     * Get multisite migration
+     * Get Prime Mover instance
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMover
      */
     public function getMultisteMigration()
@@ -94,6 +94,7 @@ class PrimeMoverValidationHandlers
     
     /**
      * Initialize hooks
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverValidationHandlers::itAddsInitHooks() 
      */
     public function initHooks()
     {

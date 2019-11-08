@@ -30,12 +30,17 @@ class PrimeMoverRequirementsCheck
      */
     private $filesystem_dependency;
     
-
     /**
      *
      * @var PrimeMoverPluginSlugDependencies
      */
     private $foldernamedependency;
+  
+    /**
+     *
+     * @var PrimeMoverCoreSaltDependencies
+     */
+    private $coresaltdependency;
     
     /**
      * 
@@ -44,14 +49,25 @@ class PrimeMoverRequirementsCheck
      * @param PrimeMoverPHPCoreFunctionDependencies $phpfuncdependency
      * @param PrimeMoverFileSystemDependencies $filesystem_dependency
      * @param PrimeMoverPluginSlugDependencies $foldernamedependency
+     * @param PrimeMoverCoreSaltDependencies $coresaltdependency
      */
-    public function __construct( $phpversiondependencies, $corewpdependencies, $phpfuncdependency, $filesystem_dependency, $foldernamedependency )
+    public function __construct( $phpversiondependencies, $corewpdependencies, $phpfuncdependency, $filesystem_dependency, $foldernamedependency, $coresaltdependency)
     {
         $this->phpversiondependencies = $phpversiondependencies;
         $this->corewpdependencies = $corewpdependencies;
         $this->phpfuncdependency = $phpfuncdependency;
         $this->filesystem_dependency = $filesystem_dependency;
         $this->foldernamedependency = $foldernamedependency;
+        $this->coresaltdependency = $coresaltdependency;
+    }
+    
+    /**
+     * 
+     * @return PrimeMoverCoreSaltDependencies
+     */
+    public function getCoreSaltDependency()
+    {
+        return $this->coresaltdependency;
     }
 
     /**
@@ -102,7 +118,8 @@ class PrimeMoverRequirementsCheck
      * Do an overall sanity checks if all dependencies required are meet
      * @return boolean
      * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirements()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirementsSingleSite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirementsMultisite()
      */
     public function passes()
     {
@@ -113,8 +130,9 @@ class PrimeMoverRequirementsCheck
         $phpfunction_check = $this->getPHPCoreFunctionDependencies()->functionRequisiteCheck();
         $filesystem_check = $this->getFileSystemPermissionChecks()->fileSystemPermissionsRequisiteCheck();
         $pluginfoldername_check = $this->getPluginFolderNameDependency()->slugPasses();
+        $coresaltdependency_check = $this->getCoreSaltDependency()->saltPasses();
         
-        if ( $phpversion_check && $wpversion_check && $phpfunction_check && $filesystem_check && $pluginfoldername_check) {
+        if ( $phpversion_check && $wpversion_check && $phpfunction_check && $filesystem_check && $pluginfoldername_check && $coresaltdependency_check) {
             $passes = true;
         }
         
@@ -145,7 +163,6 @@ class PrimeMoverRequirementsCheck
     /**
      * Deactivate plugin
      * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itDeactivatesPlugin()
      */
     public function deactivate()
     {

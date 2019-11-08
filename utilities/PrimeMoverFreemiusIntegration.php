@@ -127,6 +127,30 @@ class PrimeMoverFreemiusIntegration
         
         add_filter('prime_mover_filter_config_after_diff_check', [$this, 'primeMoverAlwaysExcludeItselfInDiff'], 10, 1);
         add_filter('prime_mover_input_footprint_package_array', [$this, 'addBothPrimeMoverVersionsToPlugins'], 35, 1);
+        add_filter('prime_mover_ajax_rendered_js_object', [$this, 'correctUpgradeMessageBrowserLimit'], 10, 1);
+    }
+    
+    /**
+     * Correct upgrade message for browser limit
+     * @param array $msg
+     * @return array
+     */
+    public function correctUpgradeMessageBrowserLimit($msg = [])
+    {
+        if ( ! isset($msg['prime_mover_exceeded_browser_limit']) ) {
+            return $msg;
+        }
+        if ($this->isCustomer()) {
+            $msg['prime_mover_exceeded_browser_limit'] = esc_js(
+                sprintf(esc_html__('Restoring package beyond 4GB is not supported by browser uploads. Please use %s .', 'prime-mover'), 
+                    '<a href="' . esc_url(PRIME_MOVER_RESTORE_URL_DOC) . '">' . esc_html__('remote URL restore feature', 'prime-mover') . '</a>'));
+        } else {
+            $msg['prime_mover_exceeded_browser_limit'] = esc_js(
+                sprintf(esc_html__('Restoring package beyond 4GB is not supported by browser uploads. Please %s and use %s .', 'prime-mover'),
+                    '<a href="' . esc_url(PRIME_MOVER_PRICING_PAGE) . '">' . esc_html__('upgrade to premium version', 'prime-mover') . '</a>',  
+                    '<a href="' . esc_url(PRIME_MOVER_RESTORE_URL_DOC) . '">' . esc_html__('remote URL restore feature', 'prime-mover') . '</a>'));
+        }
+        return $msg;
     }
  
     /**
@@ -357,7 +381,7 @@ class PrimeMoverFreemiusIntegration
                     <?php if ($this->isCustomer() && ! defined('PRIME_MOVER_DB_ENCRYPTION_KEY')) : ?>
                           <p><?php printf( esc_html__( 'Thank you for using %s ! This version includes encryption support which you can optionally enable by adding this constant to your wp-config.php :', 
                             'prime-mover' ), "<strong>$plan</strong>" );?></p>
-                          <p><code>defined('PRIME_MOVER_DB_ENCRYPTION_KEY', 'YOUR_ENCRYPTION_KEY')</code></p>   
+                          <p><code>define('PRIME_MOVER_DB_ENCRYPTION_KEY', 'YOUR_ENCRYPTION_KEY')</code></p>   
                           <p><strong><?php esc_html_e( 'It is recommended to add the same encryption keys to all of your sites wp-config.php', 'prime-mover' ); ?></strong>.</p>  
                           <p><?php printf( esc_html__( 'To start creating backups / packages, go to %s', 'prime-mover' ), $target );?> : </p>               
                     <?php else : ?>
@@ -406,7 +430,7 @@ Plus many more useful features you can get with Pro version. %s.
                          <p><?php printf( esc_html__( '%s. You can also read the %s .', 
                              'prime-mover' ), 
                              $support,
-                             '<a href="' . CODEXONICS_DOCUMENTATION . '">' . esc_html__('documentation here', 'prime-mover') . '</a>'                             
+                             '<a target="_blank" class="prime-mover-external-link" href="' . CODEXONICS_DOCUMENTATION . '">' . esc_html__('documentation here', 'prime-mover') . '</a>'                             
                              );
                          ?>
                          </p>
@@ -422,7 +446,7 @@ Plus many more useful features you can get with Pro version. %s.
                          Contact us if you like to report bugs, suggest features, ask technical support by clicking the button below.', 
                              'prime-mover' ), 
                              $support,
-                              '<a href="' . CODEXONICS_DOCUMENTATION . '">' . esc_html__('documentation here', 'prime-mover') . '</a>');
+                              '<a target="_blank" class="prime-mover-external-link" href="' . CODEXONICS_DOCUMENTATION . '">' . esc_html__('documentation here', 'prime-mover') . '</a>');
                          ?>
                          </p>                        
                          <?php endif; ?>
@@ -439,6 +463,19 @@ Plus many more useful features you can get with Pro version. %s.
     }
     
     /**
+     * Get settings URL
+     * @return string
+     */
+    public function getSettingsPageUrl()
+    {
+        $settings = admin_url( 'admin.php?page=migration-panel-basic-settings');
+        if ($this->isNetworkAdmin()) {
+            $settings = network_admin_url( 'admin.php?page=migration-panel-basic-settings');
+        }
+        return $settings;
+    }
+    
+    /**
      * Show Getting started guide on Free users
      */
     public function showGettingStartedOnFreeUsers()
@@ -447,7 +484,7 @@ Plus many more useful features you can get with Pro version. %s.
         $plan = "Prime Mover Free version";
         
         $support = sprintf( esc_html__( '%s is available with the free version', 'prime-mover' ), 
-            '<a href="https://wordpress.org/support/plugin/prime-mover/">' . esc_html__('Community support', 'prime-mover') . '</a>');
+            '<a target="_blank" class="prime-mover-external-link" href="https://wordpress.org/support/plugin/prime-mover/">' . esc_html__('Community support', 'prime-mover') . '</a>');
         $settings = "#";
         
         if ($this->isCustomer()) {
@@ -455,10 +492,7 @@ Plus many more useful features you can get with Pro version. %s.
             $support = esc_html__( 'Technical support is included with the Pro version', 'prime-mover' );
             
             $pro = true;
-            $settings = admin_url( 'admin.php?page=migration-panel-basic-settings');
-            if ($this->isNetworkAdmin()) {
-                $settings = network_admin_url( 'admin.php?page=migration-panel-basic-settings');
-            }
+            $settings = $this->getSettingsPageUrl();
         }
         
         $upgrade_url = admin_url( 'admin.php?page=migration-panel-settings-pricing');

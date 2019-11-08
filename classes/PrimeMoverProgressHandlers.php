@@ -756,7 +756,7 @@ class PrimeMoverProgressHandlers
             }            
             if ($import_id) {
                 add_action( "update_site_option_{$import_id}", [$this, 'dontCache'], 10, 1);
-                $this->getSystemFunctions()->updateSiteOption($import_id , $progress);
+                $this->getSystemFunctions()->updateSiteOption($import_id , $progress, true);
                 $blog_id = $this->getActiveProcessBlogId($import_id);
                 do_action('prime_mover_log_processed_events', "Update tracker progress: updateSiteOption($import_id, $progress);", $blog_id, 'import', 'updateTrackerProgress', $this);
             }
@@ -768,7 +768,7 @@ class PrimeMoverProgressHandlers
             }           
             if ($export_id) {
                 add_action( "update_site_option_{$export_id }", [$this, 'dontCache'], 10, 1);
-                $this->getSystemFunctions()->updateSiteOption($export_id, $progress);
+                $this->getSystemFunctions()->updateSiteOption($export_id, $progress, true);
                 $blog_id = $this->getActiveProcessBlogId($export_id);
                 do_action('prime_mover_log_processed_events', "Update tracker progress: updateSiteOption($export_id, $progress);", $blog_id, 'export', 'updateTrackerProgress', $this);
             }
@@ -934,6 +934,7 @@ class PrimeMoverProgressHandlers
     /**
      * Set temp file path
      * @param array $r
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itSetsTmpFilePathIfAuthorized()
      */
     public function setTempFilePath($r = [])
     {
@@ -960,6 +961,8 @@ class PrimeMoverProgressHandlers
      * Delete user progress meta
      * @param number $process_id
      * @param number $blog_id
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeletesUserProgressMetaWhenUserIsSet()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDoesNotDeletesUserProgressMetaWhenUserIsNotSet() 
      */
     public function primeMoverDeleteUserProgressMeta($process_id = 0, $blog_id = 0)
     {

@@ -70,6 +70,79 @@ class PrimeMoverSearchReplaceUtilities
     public function initHooks()
     {
         add_filter('prime_mover_filter_replaceables', [$this, 'adjustLegacySSLReplace'], 999, 2);
+        add_filter('prime_mover_skip_search_replace', [$this, 'skipSearchReplaceWhenSiteParametersSame'], 9999, 4);
+        
+        add_filter('prime_mover_filter_export_footprint', [$this, 'addAlternativeUploadInfoToSystemFootprint'], 1000, 1);
+    }
+ 
+    /**
+     * Add alternative upload url info to footprint for multisites only
+     * @param array $footprint
+     * @return array
+     * @since 1.0.6
+     */
+    public function addAlternativeUploadInfoToSystemFootprint($footprint = [])
+    {
+        if ( ! is_multisite() ) {
+            return $footprint;
+        }        
+        
+        if (empty($footprint['site_url']) || empty($footprint['upload_information_url'])) {
+            return $footprint;
+        }
+        
+        $subsite_url = $footprint['site_url'];
+        $upload_information_url = $footprint['upload_information_url'];
+        
+        $parsed = wp_parse_url($upload_information_url);
+        if ( ! $parsed || ! isset($parsed['host'])) {
+            return $footprint;
+        }
+        
+        $host = $parsed['host'];
+        if ($host === $subsite_url) {
+            return $footprint;
+        }
+        
+        $alternative_uploads_url = str_replace($subsite_url, $host, $upload_information_url);
+        if ($alternative_uploads_url === $upload_information_url) {
+            return $footprint;
+        }
+        $footprint['alternative_upload_information_url'] = $alternative_uploads_url;
+        
+        return $footprint;
+    }
+    
+    /**
+     * Skip search replace when site parameters the same
+     * @param boolean $return
+     * @param array $ret
+     * @param number $blogid_to_import
+     * @param array $replaceables
+     * @since 1.0.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSearchReplaceUtilities::itSkipsSearchReplaceWhenSiteParametersTheSame()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSearchReplaceUtilities::itDoesNotSkipSearchReplaceParametersUnequal()
+     */
+    public function skipSearchReplaceWhenSiteParametersSame($return = false, $ret = [], $blogid_to_import = 0, $replaceables = [])
+    {
+        if (true === $return) {
+            return $return;
+        }
+        
+        if ( ! isset($replaceables['wpupload_path']['search']) ||  ! isset($replaceables['wpupload_path']['replace'] ) ) {
+            return $return;
+        }
+        
+        if ( ! isset($replaceables['wpupload_url']['search']) ||  ! isset($replaceables['wpupload_url']['replace'] ) ) {
+            return $return;
+        }
+  
+        if ( ! isset($replaceables['domain_replace']['search']) ||  ! isset($replaceables['domain_replace']['replace'] ) ) {
+            return $return;
+        }
+        
+        return ($replaceables['wpupload_path']['search'] === $replaceables['wpupload_path']['replace'] && $replaceables['wpupload_url']['search'] === $replaceables['wpupload_url']['replace'] && 
+            $replaceables['domain_replace']['search'] === $replaceables['domain_replace']['replace']);
     }
     
     /**

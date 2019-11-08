@@ -60,16 +60,17 @@ class PrimeMoverConfigUtilities
     public function initHooks()
     {
         add_filter('prime_mover_skip_search_replace', [$this, 'maybeRestoringDevPackage'], 10, 3);
-        add_action('prime_mover_skipped_search_replace', [$this, 'updateHomeAndSiteURLConfig'], 10, 2);        
-        add_filter('prime_mover_filter_other_information', [$this, 'setSiteAndHomeURL'], 10, 2);
+        add_filter('prime_mover_skip_search_replace', [$this, 'maybeRestoringCompletePackageWhichIsDev'], 15, 3);
         
-        add_action('prime_mover_skipped_search_replace', [$this, 'markedOldAttachments'], 15, 3);        
+        add_action('prime_mover_skipped_search_replace', [$this, 'updateHomeAndSiteURLConfig'], 10, 2); 
+        add_action('prime_mover_skipped_search_replace', [$this, 'markedOldAttachments'], 15, 3);  
+        
+        add_filter('prime_mover_filter_other_information', [$this, 'setSiteAndHomeURL'], 10, 2);              
         add_filter('wp_get_attachment_url', [$this, 'autoAdjustOldAttachments'], 10, 2);
         add_filter('wp_get_attachment_thumb_url', [$this, 'autoAdjustOldAttachments'], 10, 2);
         
         add_filter('wp_get_attachment_image_attributes', [$this, 'autoAdjustmentOldImageAttributes'], 10, 2);
-        add_filter('wp_calculate_image_srcset', [$this, 'autoAdjustmentOldSrcSets'], 10, 5);
-        add_filter('prime_mover_skip_search_replace', [$this, 'maybeRestoringCompletePackageWhichIsDev'], 15, 3);
+        add_filter('wp_calculate_image_srcset', [$this, 'autoAdjustmentOldSrcSets'], 10, 5);        
         
         add_action('prime_mover_before_doing_import', [$this, 'appendSiteURLToWPConfigSiteRestore'], 10, 2);
     }    
@@ -152,6 +153,8 @@ class PrimeMoverConfigUtilities
         
         if ($db_site_domain !== $origin_site_domain) {
             $this->doing_devpackage_migration = true;
+            do_action('prime_mover_log_processed_events', "Restoring dev package.", $blogid_to_import , 'import', 'maybeRestoringCompletePackageWhichIsDev', $this);
+            
             return true;
         }        
         return $skipped;
@@ -411,6 +414,7 @@ class PrimeMoverConfigUtilities
         }
         
         $this->doing_devpackage_migration = true;
+        do_action('prime_mover_log_processed_events', "Restoring dev package.", $blogid_to_import , 'import', 'maybeRestoringDevPackage', $this);
         return true;
     }
     
@@ -445,7 +449,7 @@ class PrimeMoverConfigUtilities
         $home_url = $ret['dev_home_url']; 
         
         delete_blog_option($blogid_to_import, 'siteurl');
-        delete_blog_option($blogid_to_import, 'home');
+        delete_blog_option($blogid_to_import, 'home');        
         
         $this->getSystemFunctions()->updateBlogOption($blogid_to_import, 'siteurl', $site_url);
         $this->getSystemFunctions()->updateBlogOption($blogid_to_import, 'home', $home_url);     
@@ -468,6 +472,7 @@ class PrimeMoverConfigUtilities
         if ( ! isset($ret['dev_home_url'])) {
             return $ret;
         }
+        do_action('prime_mover_log_processed_events', "Updating site and home URL after skipping search replace, required for dev package restore.", $blogid_to_import , 'import', 'updateHomeAndSiteURLConfig', $this);
         
         if (is_multisite()) {
             $this->updateHomeAndSiteURLConfigSubSite($ret, $blogid_to_import);

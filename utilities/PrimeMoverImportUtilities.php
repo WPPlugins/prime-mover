@@ -91,7 +91,7 @@ class PrimeMoverImportUtilities
             return;
         }
         add_action('prime_mover_render_import_button', [$this, 'showCoreImportButton'], 10, 1);
-        add_action('prime_mover_import_plugins', [ $this, 'primeMoverImportPluginsFunc' ], 10, 2);
+        add_filter('prime_mover_import_plugins', [ $this, 'primeMoverImportPluginsFunc' ], 10, 3);
         add_action('prime_mover_import_themes', [ $this, 'primeMoverImportThemesFunc' ], 10, 2);
         
         add_action('prime_mover_do_after_import_button', [ $this, 'importWarnMismatchSite'], 3, 1);
@@ -370,6 +370,13 @@ class PrimeMoverImportUtilities
           <p class="js-prime-mover-upload-option-selected prime-mover-upload-option-selected">
           <?php echo esc_html__('It will take around ', 'prime-mover') . ' ' . "<span id='js-prime-mover-computed-uploadtime'></span>" . ' ' . 
           esc_html__('to upload this package based on your upload speed.', 'prime-mover'); ?></p>
+          <?php if ( false === apply_filters('prime_mover_is_loggedin_customer', false)) { ?>
+          <p class="js-prime-mover-upload-option-selected prime-mover-upload-option-selected">
+              <a target="_blank" class="prime-mover-external-link" href="<?php echo esc_url(PRIME_MOVER_PRICING_PAGE); ?>">
+              <?php echo esc_html__('Upgrade to premium version to use faster migration options.', 'prime-mover');?></a></p>  
+          <?php 
+          }
+          ?>        
     	  <p><?php esc_html_e('Import process deletes old site and will be replaced with the imported package.', 'prime-mover') ?></p>
     	  <p><?php esc_html_e('Please verify that the following restoration information is correct:', 'prime-mover') ?></p>
     	  
@@ -463,14 +470,6 @@ class PrimeMoverImportUtilities
     {
         global $wp_filesystem;
         
-        //Theme hash check, skip this process if target and source are basically the same..
-        $source_hash = $this->getImporter()->getSystemFunctions()->hashEntity($template_path_package);
-        $target_hash = $this->getImporter()->getSystemFunctions()->hashEntity($template_path_wpcontent);
-        if ($source_hash === $target_hash) {
-            do_action('prime_mover_log_processed_events', "THEME HASHES MATCHED, NO NEED TO COPY: $template_path_package TO: $template_path_wpcontent", $blog_id, 'import', 'handleThemeImport', $this);
-            return;
-        }
-        
         $this->getImporter()->getSystemFunctions()->enableMaintenanceDuringImport();        
         $this->getImporter()->getSystemFunctions()->primeMoverDoDelete($template_path_wpcontent);
         
@@ -515,43 +514,73 @@ class PrimeMoverImportUtilities
         }
         return ['plugins' => $plugins, 'include_plugins' => $include_plugins];
     }
-    
+        
     /**
      * Import plugins based on the package
-     * @compatibility 5.6
      * @param array $import_data
      * @param number $blog_id
+     * @param boolean $copying_plugins_started
+     * @return array
      */
-    public function primeMoverImportPluginsFunc($import_data = [], $blog_id = 0)
+    public function primeMoverImportPluginsFunc($import_data = [], $blog_id = 0, $copying_plugins_started = false)
     {                
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $import_data['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $import_data;
         }
+        
         if (false === $this->maybeImportPlugins($import_data)) {
-            return;
+            return $import_data;
         }
         
-        $plugin_details = $this->maybeImportPlugins($import_data);
-        $plugins = $plugin_details['plugins'];
-        $include_plugins = $plugin_details['include_plugins'];
+        if ( ! $copying_plugins_started ) {
+            $plugin_details = $this->maybeImportPlugins($import_data);
+            $plugins = $plugin_details['plugins'];
+            $include_plugins = $plugin_details['include_plugins'];
+            
+            $import_data['plugins_to_copy'] = $plugins;
+            $import_data['package_include_plugins'] = $include_plugins;
+            
+        } else {                
+            $plugins = $import_data['plugins_to_copy'];
+            $include_plugins = $import_data['package_include_plugins'];            
+        }
         
+        if ( ! $copying_plugins_started && is_array($plugins) ) {
+            $plugins = array_keys($plugins);            
+            $import_data['total_plugins_to_copy'] = count($plugins);
+        }
+       
         $lock_file = $this->getImporter()->getSystemInitialization()->getProcessingPluginPath();        
         global $wp_filesystem;
 
         $fp = $this->getLockUtilities()->openLockFile($lock_file, false);
         if ( ! $fp ) {
             do_action('prime_mover_log_processed_events', "ERROR: Failed to open plugins copy lock file.", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
-            return;
+            $import_data['error'] = esc_html__('Failed to open plugins copy lock file.', 'prime-mover');
+            return $import_data;
         }
         
         if ($this->getLockUtilities()->createProcessLockFile($fp)) {
             do_action('prime_mover_log_processed_events', "Obtained plugin lock file. Starting copying plugins..", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
-            $this->getImporter()->getProgressHandlers()->updateTrackerProgress(esc_html__('Importing plugins..', 'prime-mover'));
-            foreach ($plugins as $plugin => $version) {
-                //Formulate plugin path at plugins dir
+
+            $counted = count($import_data['plugins_to_copy']); 
+            $percent = "0%";
+            if ($copying_plugins_started && isset($import_data['total_plugins_to_copy'])) {
+                $progress = $import_data['total_plugins_to_copy'] - $counted;
+                $percent = round(($progress / $import_data['total_plugins_to_copy']) * 100, 0) . '%';
+            }
+            
+            $this->getImporter()->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Importing %d plugins, %s done.', 'prime-mover'), $counted, $percent), 'import' );
+           
+            $count = 0;
+            foreach ($plugins as $k => $plugin) { 
+                if (1 === $count) {                    
+                    break;
+                } 
+                
                 $plugin_path_target = $this->getExportUtilities()->getPluginFullPath($plugin, false);
                 
-                //Formulate plugin path at imported package dir
                 $ds = DIRECTORY_SEPARATOR;
                 if ($this->getExportUtilities()->isPluginFile($plugin_path_target)) {
                     $ds = '';
@@ -563,38 +592,33 @@ class PrimeMoverImportUtilities
                 $plugins_imported_package_path = $include_plugins . $plugin_dirname;
                 
                 if (! $wp_filesystem->exists($plugins_imported_package_path)) {
+                    $count++;
+                    unset($plugins[$k]);
                     continue;
-                }
+                }               
                 
-                //Hash comparison
-                $source_hash = $this->getImporter()->getSystemFunctions()->hashEntity($plugins_imported_package_path);
-                $target_hash = $this->getImporter()->getSystemFunctions()->hashEntity($plugin_path_target);
-                if ($source_hash === $target_hash) {
-                    do_action('prime_mover_log_processed_events', "PLUGIN HASHES MATCHED, NO NEED TO COPY: $plugins_imported_package_path TO: $plugin_path_target", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
-                    continue;
-                }
-                
-                //Plugin exist in package, delete old plugin at plugins directory
                 $this->getImporter()->getSystemFunctions()->enableMaintenanceDuringImport();
                 $this->getImporter()->getSystemFunctions()->primeMoverDoDelete($plugin_path_target);
                 
-                //Re-create blank plugin directory
                 if ($ds) {
                     $plugin_make_directory_result = $wp_filesystem->mkdir($plugin_path_target);
                     if (false === $plugin_make_directory_result) {
+                        $count++;
+                        unset($plugins[$k]);
                         continue;
                     }
                 }
                 
-                //Copy plugin files from import package to plugins dir
                 $copy_directory_result = '';
                 
                 if ($ds) {
                     $copy_directory_result	= $this->getSystemCheckUtilities()->copyDir($plugins_imported_package_path, $plugin_path_target);
                 } else {
                     $copy_directory_result	= $wp_filesystem->copy($plugins_imported_package_path, $plugin_path_target, true);
-                }
+                }                
                 if (is_wp_error($copy_directory_result)) {
+                    $count++;
+                    unset($plugins[$k]);
                     continue;
                 }
                 
@@ -603,19 +627,37 @@ class PrimeMoverImportUtilities
                 do_action('prime_mover_log_processed_events', $copy_directory_result, $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
                 
                 $this->getImporter()->getSystemFunctions()->disableMaintenanceDuringImport();
-            }
+                
+                unset($plugins[$k]);
+                $count++;
+            }   
             
-            $unlock = $this->getLockUtilities()->unLockFile($fp);
-            if ($unlock) {
-                do_action('prime_mover_log_processed_events', "Plugin processing completed, lock successfully released.", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
-            }            
+            $this->unLockFilePlugin($fp, $blog_id = 0);
+            
         } else {
-            do_action('prime_mover_log_processed_events', "ERROR: Failed to obtain Dropbox lock file.", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);            
-            return;
+            do_action('prime_mover_log_processed_events', "ERROR: Failed to obtain plugin lock file.", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);  
+            $import_data['error'] = esc_html__('Failed to obtain plugin lock file.', 'prime-mover');
+            return $import_data;
         }       
+        
+        $import_data['plugins_to_copy'] = $plugins;    
         $this->getLockUtilities()->closeLock($fp);
+        
+        return $import_data;
     }
   
+    /**
+     * Unlock File 
+     * @param resource $fp
+     */
+    private function unLockFilePlugin($fp, $blog_id = 0)
+    {
+        $unlock = $this->getLockUtilities()->unLockFile($fp);
+        if ($unlock) {
+            do_action('prime_mover_log_processed_events', "Plugin processing completed, lock successfully released.", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
+        } 
+    }
+    
     /**
      * Checks if package includes themes to import
      * @param array $import_data
@@ -664,7 +706,7 @@ class PrimeMoverImportUtilities
         }
         $unzipped_directory = $import_data['unzipped_directory'];
         $plugins_foldername = $this->getExportUtilities()->getPluginFoldername();
-        $plugins_package_path = $unzipped_directory . $plugins_foldername . DIRECTORY_SEPARATOR;
+        $plugins_package_path = $unzipped_directory . $plugins_foldername . '/';
         
         return $plugins_package_path;
     }
@@ -828,7 +870,7 @@ class PrimeMoverImportUtilities
      */
     public function isZipPackageDbEncrypted($tmp_path = '')
     {
-        return $this->getImporter()->getSystemFunctions()->isZipPackageHasEntityEncrypted($tmp_path, 'signature.enc');
+        return $this->getImporter()->getSystemFunctions()->isZipPackageHasEntityEncrypted($tmp_path, $this->getImporter()->getSystemInitialization()->getSignatureFile());
     }
 
     /**
@@ -838,7 +880,7 @@ class PrimeMoverImportUtilities
      */
     public function isZipPackageMediaEncrypted($tmp_path = '')
     {
-        return $this->getImporter()->getSystemFunctions()->isZipPackageHasEntityEncrypted($tmp_path, 'media.enc');
+        return $this->getImporter()->getSystemFunctions()->isZipPackageHasEntityEncrypted($tmp_path, $this->getImporter()->getSystemInitialization()->getMediaEncryptedSignature());
     }
     
     /**
