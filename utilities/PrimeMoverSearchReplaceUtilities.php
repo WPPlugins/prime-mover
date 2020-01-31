@@ -11,7 +11,6 @@ namespace Codexonics\PrimeMoverFramework\utilities;
  * source code.
  */
 
-use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization;
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization;
 
 if (! defined('ABSPATH')) {
@@ -25,30 +24,25 @@ if (! defined('ABSPATH')) {
  */
 class PrimeMoverSearchReplaceUtilities
 {
-    private $system_authorization;
     private $system_initialization;
     
 
     /**
      * Constructor
-     * @param PrimeMoverSystemAuthorization $system_authorization
      * @param PrimeMoverSystemInitialization $system_initialization
      */
-    public function __construct(PrimeMoverSystemAuthorization $system_authorization, PrimeMoverSystemInitialization $system_initialization)
+    public function __construct(PrimeMoverSystemInitialization $system_initialization)
     {
-        $this->system_authorization = $system_authorization;
         $this->system_initialization = $system_initialization;
     }
     
     /**
-     *
      * Get system authorization
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization
-     * @compatible 5.6
      */
     public function getSystemAuthorization()
     {
-        return $this->system_authorization;
+        return $this->getSystemInitialization()->getSystemAuthorization();
     }
  
     /**
@@ -87,29 +81,21 @@ class PrimeMoverSearchReplaceUtilities
             return $footprint;
         }        
         
-        if (empty($footprint['site_url']) || empty($footprint['upload_information_url'])) {
+        if (empty($footprint['site_url']) || empty($footprint['upload_information_url']) || empty($footprint['scheme'])) {
             return $footprint;
         }
         
         $subsite_url = $footprint['site_url'];
         $upload_information_url = $footprint['upload_information_url'];
+        $main_site_url = network_site_url();
         
-        $parsed = wp_parse_url($upload_information_url);
-        if ( ! $parsed || ! isset($parsed['host'])) {
-            return $footprint;
-        }
-        
-        $host = $parsed['host'];
-        if ($host === $subsite_url) {
-            return $footprint;
-        }
-        
-        $alternative_uploads_url = str_replace($subsite_url, $host, $upload_information_url);
+        $scheme = $footprint['scheme'];
+        $source_site_url = trailingslashit($scheme . $subsite_url);
+        $alternative_uploads_url = str_replace($main_site_url, $source_site_url, $upload_information_url);
         if ($alternative_uploads_url === $upload_information_url) {
             return $footprint;
         }
-        $footprint['alternative_upload_information_url'] = $alternative_uploads_url;
-        
+        $footprint['alternative_upload_information_url'] = $alternative_uploads_url;        
         return $footprint;
     }
     

@@ -26,6 +26,7 @@ class PrimeMoverValidationUtilities
 {     
     private $prime_mover;
     private $import_utilities;
+    private $utilities;
     
     /**
      * Construct
@@ -36,6 +37,25 @@ class PrimeMoverValidationUtilities
     {
         $this->prime_mover = $prime_mover;
         $this->import_utilities = $utilities['import_utilities'];
+        $this->utilities = $utilities;
+    }
+    
+    /**
+     * Get utilities
+     * @return array
+     */
+    public function getUtilities()
+    {
+        return $this->utilities;
+    }
+    
+    /**
+     * Get gearbox screen options
+     */
+    public function getGearBoxScreenOptions()
+    {
+        $utilities = $this->getUtilities();        
+        return $utilities['screen_options'];
     }
     
     /**
@@ -90,9 +110,42 @@ class PrimeMoverValidationUtilities
         add_filter("prime_mover_get_validation_id_verify_contact_page", [$this, 'returnValidationContactPageParameters'], 10);
         add_filter("prime_mover_get_validation_id_disable_session", [$this, 'returnValidationAjaxActions'], 10);
         
-        add_filter("prime_mover_get_validation_id_delete_tmp_file", [$this, 'returnValidationProtocolDeleteZipInTmpDir'], 10);
+        add_filter("prime_mover_get_validation_id_delete_tmp_file", [$this, 'returnValidationProtocolDeleteZipInTmpDir'], 10); 
+        add_filter("prime_mover_get_validation_id_prime_mover_backups", [$this, 'returnValidationProtocolBackupsMenu'], 10);
+        
+        add_filter("prime_mover_get_validation_id_gearbox_screen_option", [$this, 'returnValidationGearBoxScreenOption']);
     }
 
+    /**
+     * Screen option basic validation
+     * @return string[]|string[][]
+     * @reviewed
+     */
+    public function returnValidationGearBoxScreenOption()
+    {
+        $screen_option = $this->getGearBoxScreenOptions();
+        $setting = $screen_option::SCREEN_OPTION_SETTING;
+        
+        return [
+            $setting => ['yes'],
+            'prime_mover_screen_option_nonce' => 'nonce'
+        ];
+    }
+    
+    /**
+     * Return validation backups menu
+     * @return string[]
+     */
+    public function returnValidationProtocolBackupsMenu()
+    {
+        return [
+            '_wpnonce' => 'nonce',
+            'prime_mover_backup' => 'prime_mover_menu_backups',
+            'prime-mover-blog-id-menu' => 'positive_int',
+            'prime-mover-select-blog-to-query' => 'positive_int'
+        ];
+    }
+    
     /**
      * Return validation ajax actions
      * @return string[][]
@@ -159,7 +212,8 @@ class PrimeMoverValidationUtilities
         return [
             'HTTP_X_PRIME_MOVER_DOMAIN' => [$current_domain],
             'HTTP_X_PRIME_MOVER_AUTHORIZATION' => 'sha512',
-            'HTTP_X_RESUME_BYTES_DOWNLOADING' => 'positive_int'
+            'HTTP_X_RESUME_BYTES_DOWNLOADING' => 'positive_int',
+            'REQUEST_METHOD' => 'prime_mover_valid_request_method'
         ];
     }
     
@@ -244,7 +298,10 @@ class PrimeMoverValidationUtilities
             'end' => 'float',
             'chunk' => 'positive_int',
             'chunks' => 'positive_int',
-            'missing_chunk_to_fix' => 'positive_int'
+            'missing_chunk_to_fix' => 'positive_int',
+            'resume_parts_index' => 'positive_int',
+            'resume_filepath' => 'merging_zip_path',
+            'resume_chunks' => 'positive_int'
         ];
     }
     
@@ -365,5 +422,5 @@ class PrimeMoverValidationUtilities
         ]; 
         
         return $args;
-    }
+    }    
 }

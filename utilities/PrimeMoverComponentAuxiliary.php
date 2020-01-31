@@ -1,9 +1,6 @@
 <?php
 namespace Codexonics\PrimeMoverFramework\utilities;
 
-use Codexonics\PrimeMoverFramework\classes\PrimeMoverExporter;
-use Codexonics\PrimeMoverFramework\classes\PrimeMoverImporter;
-
 /*
  * This file is part of the Codexonics.PrimeMoverFramework package.
  *
@@ -25,18 +22,45 @@ if (! defined('ABSPATH')) {
  */
 class PrimeMoverComponentAuxiliary
 {        
-    private $exporter;
-    private $importer;
+    private $import_utilities;
+    private $download_utilities;
+    private $backup_utilities;
     
     /**
      * Constructor
-     * @param PrimeMoverExporter $exporter
-     * @param PrimeMoverImporter $importer
+     * @param PrimeMoverImportUtilities $import_utilities
      */
-    public function __construct(PrimeMoverExporter $exporter, PrimeMoverImporter $importer)
+    public function __construct(PrimeMoverImportUtilities $import_utilities, PrimeMoverDownloadUtilities $download_utilities, PrimeMoverBackupUtilities $backup_utilities)
     {
-        $this->exporter = $exporter;
-        $this->importer = $importer;
+        $this->import_utilities = $import_utilities;
+        $this->download_utilities = $download_utilities;
+        $this->backup_utilities = $backup_utilities;
+    }
+    
+    /**
+     * Get backup utilities
+     * @return \Codexonics\PrimeMoverFramework\utilities\PrimeMoverBackupUtilities
+     */
+    public function getBackupUtilities()
+    {
+        return $this->backup_utilities;
+    }
+    
+    /**
+     * Get download utilities
+     */
+    public function getDownloadUtilities()
+    {
+        return $this->download_utilities;
+    }
+    
+    /**
+     * Get import utilities
+     * @return \Codexonics\PrimeMoverFramework\utilities\PrimeMoverImportUtilities
+     */
+    public function getImportUtilities()
+    {
+        return $this->import_utilities;
     }
     
     /**
@@ -45,7 +69,7 @@ class PrimeMoverComponentAuxiliary
      */
     public function getExporter()
     {
-        return $this->exporter;
+        return $this->getImportUtilities()->getExportUtilities()->getExporter();
     }
     
     /**
@@ -54,7 +78,7 @@ class PrimeMoverComponentAuxiliary
      */
     public function getImporter()
     {
-        return $this->importer;
+        return $this->getImportUtilities()->getImporter();
     }
     
     /**
@@ -98,6 +122,9 @@ class PrimeMoverComponentAuxiliary
         add_action('prime_mover_after_db_dump_export', [$this, 'restoreGearBoxPackages'], 20);         
         add_action('prime_mover_shutdown_actions', [$this, 'restoreControlPanelSettings']);
         add_action('prime_mover_shutdown_actions', [$this, 'restoreGearBoxPackages']);
+        
+        add_action('prime_mover_before_db_processing', [$this, 'backupGearBoxPackages'], 15);
+        add_action('prime_mover_after_db_processing', [$this, 'restoreGearBoxPackages'], 15);
     }
     
     /**
@@ -284,31 +311,147 @@ class PrimeMoverComponentAuxiliary
      * Validate backups to be listed
      * @param array $backups
      * @param number $blog_id
-     * @return array
-     * @moved
+     * @param string $current_backup_hash
+     * @return string
      */
-    public function validateBackups($backups = [], $blog_id = 0)
+    public function validateBackups($backups = [], $blog_id = 0, $current_backup_hash = '')
     {
         if ( ! is_array($backups) ) {
             return $backups;
         }
+        
+        $refresh = false;
+        $option_name = $this->getSystemInitialization()->getPrimeMoverValidatedBackupsOption();
+        
+        $backups_array = $this->getBackupUtilities()->getValidatedBackupsArrayInDb($option_name);
+        $backups_hash_db = $this->getBackupUtilities()->getBackupsHashInDb($backups_array, $blog_id);
+        
+        if ( $this->getBackupUtilities()->maybeRefreshBackupData($backups_hash_db, $current_backup_hash) ) {
+            $refresh = true;
+        }
+        
+        if ( ! $refresh && ! empty($backups_array[$blog_id]) ) {
+            return reset($backups_array[$blog_id]);
+        }
+        
         $files = array_keys($backups);
         foreach ($files as $file) {
-            $sanitized_name = sanitize_html_class($file);
-            $validated_download = $this->generateDownloadURLForClipBoard($sanitized_name, $blog_id, true);
-            if ( ! $validated_download && isset($backups[$file]) ) {
+            $package_meta = [];
+            if (isset($backups[$file])) {
+                $package_meta = $backups[$file];
+            }
+            if ( ! empty($package_meta['filepath']) && ! $this->getSystemFunctions()->isReallyZip($package_meta['filepath'])) {
                 unset($backups[$file]);
                 continue;
             }
+            $sanitized_name = sanitize_html_class($file);
+            $validated_download = $this->generateDownloadURLForClipBoard($sanitized_name, $blog_id, true);
+            
+            if ( ! $validated_download ) {               
+                $validated_download = $this->maybeAddAsPrimeMoverPackage($file, $package_meta, $blog_id, $sanitized_name);
+            }
+            
+            if ( ! $validated_download ) {
+                unset($backups[$file]);
+                continue;
+            }
+            
             if ( ! empty($validated_download['download_params']['site_title'] ) ) {
                 $backups[$file]['site_title'] = $validated_download['download_params']['site_title'];
             }
+            
             $backups[$file]['date'] = '';
             if ( ! empty($validated_download['download_params']['creation_timestamp'] ) ) {
                 $backups[$file]['date'] = $validated_download['download_params']['creation_timestamp'];
             }
         }
+        
+        $this->getBackupUtilities()->updateValidatedBackupsArrayInDb($backups, $current_backup_hash, $option_name, $blog_id, $backups_hash_db);        
         return $backups;
+    }
+  
+    /**
+     * Get validated backups in export directory with caching mechanism
+     * @param number $blog_id
+     * @param string $dir
+     * @return array
+     */
+    public function getValidatedBackupsInExportDirectoryCached($blog_id = 0, $dir = '')
+    {
+        if ( ! $blog_id ) {
+            return [];
+        }
+        $backups = $this->getSystemFunctions()->getFilesToRestore($blog_id, $dir);        
+        $current_backup_hash = $this->getBackupUtilities()->computeBackupHash($backups, $blog_id);
+        
+        return $this->validateBackups($backups, $blog_id, $current_backup_hash);        
+    }
+    
+    /**
+     * Maybe we need to add package to backups table list for easy management
+     * @param string $file
+     * @param array $package_meta
+     * @param number $blog_id
+     * @param string $sanitized_name
+     * @return boolean|string
+     */
+    protected function maybeAddAsPrimeMoverPackage($file = '', $package_meta = [], $blog_id = 0, $sanitized_name = '')
+    {        
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return false;
+        }
+        if (! $file || ! isset($package_meta['filepath']) || ! $blog_id) {
+            return false;
+        }
+        
+        $filepath = wp_normalize_path($package_meta['filepath']);
+        $results = str_replace(wp_normalize_path($this->getSystemInitialization()->getMultisiteExportFolderPath()), '', $filepath);
+        $hash = $this->getSystemFunctions()->hashString($file);
+        
+        $encrypted_package = $this->getImportUtilities()->isZipPackageDbEncrypted($filepath);
+        $package_data = $this->getImportUtilities()->getZipPackageDescription($filepath, $blog_id, $encrypted_package, false, false, true);
+        if ( ! is_array($package_data) ) {
+            return false;
+        }        
+        
+        $package_description = key($package_data);
+        $valid_export_options = $this->getImportUtilities()->getExportUtilities()->getValidExportOptions();
+        if ( ! in_array($package_description, $valid_export_options)) {
+            return false;
+        }    
+        
+        $ret = [];
+        $ret['target_zip_path'] = $filepath;
+        $ret['multisite_export_options'] = $package_description;
+        $ret['prime_mover_encrypt_db'] = $this->analyzeEncryptionStatus($encrypted_package);
+        $ret['site_title'] = $this->getImportUtilities()->getSiteTitleFromZipPackage($filepath);
+        
+        $this->getDownloadUtilities()->saveDownloadURLParameters($results, $hash, $blog_id, false, $ret);  
+        if ($file) {
+            $generatedFilename = $file;
+        } else {
+            $generatedFilename = $this->getSystemFunctions()->createFriendlyName($blog_id, $results);
+        }
+        
+        $ret['generated_filename'] = $generatedFilename;
+        update_option($hash, $results);
+        update_option($hash . "_filename", $generatedFilename);
+        
+        return $this->generateDownloadURLForClipBoard($sanitized_name, $blog_id, true);        
+    }
+    
+    /**
+     * Analyze encryption status
+     * @param string $encrypted_package
+     * @return string
+     */
+    private function analyzeEncryptionStatus($encrypted_package = '')
+    {
+        if (is_bool($encrypted_package)) {
+            return $encrypted_package ? 'true' : 'false';
+        } else {
+            return $encrypted_package;
+        } 
     }
     
     /**
@@ -370,10 +513,8 @@ class PrimeMoverComponentAuxiliary
                 $dir = $setting['basedir_backup_path'];
             }
         }
-        $backups = $this->getSystemFunctions()->getFilesToRestore($blog_id, $dir);
-        $backups = $this->validateBackups($backups, $blog_id); 
-        
-        return $backups;
+  
+        return $this->getValidatedBackupsInExportDirectoryCached($blog_id, $dir);
     }
     
     /**
@@ -411,5 +552,77 @@ class PrimeMoverComponentAuxiliary
         $result['gearbox_packages'] = $gearbox_packages;
         
         return $result;
+    }
+    
+    /**
+     * Get encryption status given dB option
+     * @param number $blog_id
+     * @param string $sanitized_name
+     * @param string $db_option
+     * @return boolean
+     */
+    public function getEncryptionStatusGivenOption($blog_id = 0, $sanitized_name = '', $db_option = 'encrypted_db')
+    {
+        $encryption_status = false;
+        if ( ! $blog_id || ! $sanitized_name ) {
+            return $encryption_status;
+        }
+        $option_name = $this->getSystemInitialization()->generateZipDownloadOptionName($sanitized_name, $blog_id);
+        $setting = get_option($option_name);
+        
+        if ( ! $setting || empty($setting[$db_option])) {
+            return $encryption_status;
+        }
+        return $setting[$db_option];
+    }
+    
+    /**
+     * Enqueue clipboard js
+     */
+    public function enqueueClipBoardJs($backup_menu = false)
+    {
+        $min = '.min';
+        if ( defined('SCRIPT_DEBUG') && SCRIPT_DEBUG ) {
+            $min = '';
+        }
+        
+        $clipboard_js = "clipboard$min.js";
+        $current_filter = current_filter();
+        $dependencies = ['jquery', 'jquery-ui-core', 'jquery-ui-dialog'];
+        if ('prime_mover_panel_after_enqueue_assets' !== $current_filter && false === $backup_menu) {
+            $dependencies[] = 'prime_mover_js_network_admin';
+        }
+        wp_enqueue_script(
+            'prime_mover_gearbox_clipboard_js',
+            esc_url_raw(plugins_url('res/js/' . $clipboard_js, dirname(__FILE__))),
+            $dependencies,
+            PRIME_MOVER_VERSION
+            );     
+    }
+    
+    /**
+     * Get sites with backups in multisite
+     * @return void|array|mixed|boolean|NULL
+     */
+    public function getSitesWithBackupsInMultisite()
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized() ) {
+            return;
+        }
+        $main_site_id = $this->getSystemInitialization()->getMainSiteBlogId();
+        $option_name = $this->getSystemInitialization()->getBackupSitesOptionName();
+        if ( ! $main_site_id) {
+            return;
+        }
+        $this->getSystemFunctions()->switchToBlog($main_site_id);
+        
+        wp_cache_delete('alloptions', 'options');
+        $site_ids = get_option($option_name);
+        if ( ! is_array($site_ids) ) {
+            $site_ids = [];
+        }
+        
+        $this->getSystemFunctions()->restoreCurrentBlog();        
+        return apply_filters('prime_mover_filter_subsites_with_backups', $site_ids);        
     }
 }

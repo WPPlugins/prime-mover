@@ -41,6 +41,11 @@ use Codexonics\PrimeMoverFramework\utilities\PrimeMoverFreemiusIntegration;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCompatibility;
 use Codexonics\PrimeMoverFramework\streams\PrimeMoverResumableDownloadStream;
 use Codexonics\PrimeMoverFramework\streams\PrimeMoverIterators;
+use Codexonics\PrimeMoverFramework\cli\PrimeMoverCLIShellArchiver;
+use Codexonics\PrimeMoverFramework\cli\PrimeMoverCLIArchive;
+use Codexonics\PrimeMoverFramework\menus\PrimeMoverBackupMenus;
+use Codexonics\PrimeMoverFramework\menus\PrimeMoverGearBoxScreenOptions;
+use Codexonics\PrimeMoverFramework\utilities\PrimeMoverBackupUtilities;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -51,13 +56,67 @@ if (! defined('ABSPATH')) {
  */
 class PrimeMoverFactory
 {
+
+    /**
+     * Mode of execution, CLI or normal
+     * @var boolean
+     */
+    private $cli = false;
     
+    /**
+     * Parameters passed, $argv for CLI
+     * @var array
+     */
+    private $parameters = [];
+    
+    /**
+     * Constructor
+     * @param boolean $cli
+     * @param array $parameters
+     */
+    public function __construct($cli = false, $parameters = [])
+    {
+        $this->cli = $cli;
+        $this->parameters = $parameters;
+    }
+    
+    /**
+     * Get Cli
+     * @return boolean
+     */
+    public function getCli()
+    {
+        return $this->cli;
+    }
+    
+    /**
+     * Get parameters
+     * @return array
+     */
+    public function getParameters()
+    {
+        return $this->parameters;
+    }
     /**
      * Initialize hook
      */
     public function initHook()
     {
-        add_action('init', array( $this, 'composeObjects' ), 0);
+        add_action('init', [$this, 'composeObjects'], 0);
+        add_filter( 'determine_current_user', [$this, 'setUser'], 10, 1 );
+    }
+    
+    /**
+     * Set user if needed
+     * @param mixed $user
+     * @return mixed
+     */
+    public function setUser($user)
+    {
+        if ($this->getCli() && defined('PRIME_MOVER_COPY_MEDIA_SHELL_USER') && defined('PRIME_MOVER_DOING_SHELL_ARCHIVE') && PRIME_MOVER_DOING_SHELL_ARCHIVE) {
+            return PRIME_MOVER_COPY_MEDIA_SHELL_USER;
+        }        
+        return $user;        
     }
     
     /**
@@ -71,77 +130,68 @@ class PrimeMoverFactory
         $system_authorization = new PrimeMoverSystemAuthorization($prime_mover_user);        
         $system_initialization = new PrimeMoverSystemInitialization($system_authorization);        
         
-        $openssl_utilities = new PrimeMoverOpenSSLUtilities($system_authorization, $system_initialization);
+        $openssl_utilities = new PrimeMoverOpenSSLUtilities($system_initialization);
         $openssl_utilities->initHooks();
         
-        $system_functions = new PrimeMoverSystemFunctions($system_authorization, $system_initialization);        
+        $system_functions = new PrimeMoverSystemFunctions($system_initialization);  
         $system_utilities = new PrimeMoverSystemUtilities($system_functions);
-        $system_utilities->initHooks();  
-        $shutdown_utilities = new PrimeMoverShutdownUtilities($system_functions, $system_initialization);
+        $system_utilities->initHooks();          
+        
+        $shutdown_utilities = new PrimeMoverShutdownUtilities($system_functions);
         
         global $pm_fs;
-        $freemius_integration = new PrimeMoverFreemiusIntegration($system_authorization, $system_functions, $shutdown_utilities, $pm_fs);
-        $freemius_integration->initHooks();
         
-        $progress_handlers = new PrimeMoverProgressHandlers($system_authorization,$system_initialization, $shutdown_utilities);
+        $freemius_integration = new PrimeMoverFreemiusIntegration($shutdown_utilities, $pm_fs);
+        $freemius_integration->initHooks(); 
+        
+        $progress_handlers = new PrimeMoverProgressHandlers($shutdown_utilities);
         $progress_handlers->initHooks();
         
-        $system_check_utilities = new PrimeMoverSystemCheckUtilities($system_authorization, $system_initialization, $system_functions); 
+        $system_check_utilities = new PrimeMoverSystemCheckUtilities($system_functions); 
         $system_check_utilities->initHooks();
-        $system_checks = new PrimeMoverSystemChecks($system_authorization, $system_initialization, $system_functions, $system_check_utilities);
         
-        $upload_utilities = new PrimeMoverUploadUtilities($system_authorization, $system_initialization, $system_functions, $system_checks, $progress_handlers);            
+        $system_checks = new PrimeMoverSystemChecks($system_check_utilities);        
+        $upload_utilities = new PrimeMoverUploadUtilities($system_checks, $progress_handlers);            
         $upload_utilities->initHooks();
-        $stream_entity = new PrimeMoverStreamFilters();
+        $stream_entity = new PrimeMoverStreamFilters();      
         
-        $error_handlers = new PrimeMoverErrorHandlers($system_functions, $system_initialization, $shutdown_utilities, $system_authorization );
-        $error_handlers->initHooks();
+        $error_handlers = new PrimeMoverErrorHandlers($shutdown_utilities);
+        $error_handlers->initHooks();       
+        $cli_archiver = new PrimeMoverCLIArchive($system_checks, $progress_handlers);        
         
-        $importer = new PrimeMoverImporter($system_authorization, $system_functions, $system_initialization, $system_checks, $progress_handlers);
-        $iterators = new PrimeMoverIterators($system_authorization, $system_functions);
-        $exporter = new PrimeMoverExporter($system_authorization, $system_initialization, $system_checks, $system_functions, $progress_handlers, $stream_entity, $iterators);
+        
+        $importer = new PrimeMoverImporter($cli_archiver);
+        $iterators = new PrimeMoverIterators($system_functions);         
+        $exporter = new PrimeMoverExporter($stream_entity, $iterators, $cli_archiver);       
+         
         $export_utilities = new PrimeMoverExportUtilities($exporter);
-        $export_utilities->initHooks();            
+        $export_utilities->initHooks();        
+      
+        $system_processors = new PrimeMoverSystemProcessors($importer, $upload_utilities, $export_utilities);               
+        $hooked_methods = new PrimeMoverHookedMethods($system_checks, $progress_handlers);        
         
-        $system_processors = new PrimeMoverSystemProcessors(
-            $system_authorization,
-            $system_checks,
-            $system_initialization,
-            $system_functions,
-            $importer,
-            $upload_utilities,
-            $export_utilities,
-            $progress_handlers
-        );
-        
-        $hooked_methods = new PrimeMoverHookedMethods($system_authorization, $system_initialization, $system_checks, $system_functions, $progress_handlers);                      
-                   
-        $prime_mover = new PrimeMover(
-            $system_authorization,
-            $hooked_methods,
-            $system_processors,
-            $system_initialization,
-            $importer,
-            $exporter,
-            $system_functions,
-            $system_checks
-        );
-        $prime_mover->primeMoverLoadHooks();                
+        $prime_mover = new PrimeMover($hooked_methods, $system_processors);
+        $prime_mover->primeMoverLoadHooks();         
+              
         $import_utilities = new PrimeMoverImportUtilities($importer, $export_utilities, $lock_utilities);
         $import_utilities->initHooks();
         
-        $config_utilities = new PrimeMoverConfigUtilities($system_authorization, $import_utilities);
+        $config_utilities = new PrimeMoverConfigUtilities($import_utilities);
         $config_utilities->initHooks();
         
-        $resume_download_stream = new PrimeMoverResumableDownloadStream($system_authorization, $system_functions);
-        $download_utilities = new PrimeMoverDownloadUtilities($system_authorization, $system_initialization, $system_functions, $resume_download_stream);
-        $download_utilities->initHooks();
-
-        $search_utilities = new PrimeMoverSearchReplaceUtilities($system_authorization, $system_initialization);
-        $search_utilities->initHooks();        
+        $resume_download_stream = new PrimeMoverResumableDownloadStream($system_functions);        
+        $download_utilities = new PrimeMoverDownloadUtilities($resume_download_stream);
+        $download_utilities->initHooks();         
         
-        $component_utilities = new PrimeMoverComponentAuxiliary($exporter, $importer);
+        $search_utilities = new PrimeMoverSearchReplaceUtilities($system_initialization);
+        $search_utilities->initHooks();       
+        
+        $backup_utilities = new PrimeMoverBackupUtilities($prime_mover);
+        $component_utilities = new PrimeMoverComponentAuxiliary($import_utilities, $download_utilities, $backup_utilities);
         $component_utilities->initHooks();
+        
+        $prime_mover_gearbox_screenoptions = new PrimeMoverGearBoxScreenOptions($prime_mover, $component_utilities);
+        $prime_mover_gearbox_screenoptions->initHooks();
         
         $utilities = [
             'sys_utilities' => $system_utilities,
@@ -152,7 +202,9 @@ class PrimeMoverFactory
             'openssl_utilities' => $openssl_utilities,
             'config_utilities' => $config_utilities,
             'component_utilities' => $component_utilities,
-            'freemius_integration' => $freemius_integration
+            'freemius_integration' => $freemius_integration,
+            'screen_options' => $prime_mover_gearbox_screenoptions,
+            'backup_utilities' => $backup_utilities
         ];        
         
         $validation_utilities = new PrimeMoverValidationUtilities($prime_mover, $utilities);
@@ -164,7 +216,31 @@ class PrimeMoverFactory
         $compatibility = new PrimeMoverCompatibility($prime_mover, $utilities);
         $compatibility->initHooks();
         
+        if ($this->getCli()) {
+            $parameters = $this->getParameters();
+            $cli = new PrimeMoverCLIShellArchiver($prime_mover, $utilities, $parameters);
+            $cli->initHooks();
+        }       
+               
+        $backup_menu = new PrimeMoverBackupMenus($prime_mover, $utilities);
+        $backup_menu->initHooks();        
+        
         do_action( 'prime_mover_load_module_apps', $prime_mover, $utilities);        
+    }
+    
+    /**
+     * Uninstall must-use plugin cleanup
+     */
+    public function primeMoverCleanUpOnUninstall()
+    {
+        $mu = trailingslashit(WPMU_PLUGIN_DIR) . 'prime-mover-cli-plugin-manager.php';
+        if (! file_exists($mu) ) {
+            return;
+        }
+        /**
+         * Delete must-use plugin script that comes with Prime Mover
+         */
+        unlink($mu);
     }
 }
 
@@ -172,5 +248,16 @@ class PrimeMoverFactory
  * Instantiate
  * @var \PrimeMoverFramework\PrimeMoverFactory $loaded_instance
  */
-$loaded_instance = new PrimeMoverFactory();
+$cli = false;
+$parameters = [];
+if ("cli" === php_sapi_name()) {
+    $cli = true;
+    
+    /** @var Type $argv Command Line arguments*/
+    global $argv;
+    $parameters = $argv;
+}
+$loaded_instance = new PrimeMoverFactory($cli, $parameters);
 $loaded_instance->initHook();
+
+pm_fs()->add_action('after_uninstall', [$loaded_instance, 'primeMoverCleanUpOnUninstall']);

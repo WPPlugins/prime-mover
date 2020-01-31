@@ -27,18 +27,15 @@ if (! defined('ABSPATH')) {
  *
  */
 class PrimeMoverSystemFunctions
-{
-    private $system_authorization;
+{    
     private $system_initialization;
     
     /**
      * Constructor
-     * @param PrimeMoverSystemAuthorization $system_authorization
      * @param PrimeMoverSystemInitialization $system_initialization
      */
-    public function __construct(PrimeMoverSystemAuthorization $system_authorization, PrimeMoverSystemInitialization $system_initialization)
+    public function __construct(PrimeMoverSystemInitialization $system_initialization)
     {
-        $this->system_authorization = $system_authorization;
         $this->system_initialization = $system_initialization;
     }
 
@@ -60,11 +57,11 @@ class PrimeMoverSystemFunctions
         foreach($files as $item) {
             if (!$item->isDot() && $item->isFile()) {
                 $filename = $item->getFilename();
-                if ( $this->hasZipExtension($filename) ) {
-                    $filepath = $dir . $filename;
+                $filepath = $dir . $filename;
+                if ( $this->hasZipExtension($filename)) {                    
                     $filesize = $this->fileSize64( $filepath );
                     $readable = $this->humanFileSize($filesize); 
-                    $zips[$filename] = ['filesize' => $readable, 'filepath' => $filepath];
+                    $zips[$filename] = ['filesize' => $readable, 'filepath' => $filepath, 'filesize_raw' => $filesize];
                 }
             }
         }
@@ -184,11 +181,10 @@ class PrimeMoverSystemFunctions
     /**
      * Get System authorization
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization
-     * @compatible 5.6
      */
     public function getSystemAuthorization()
     {
-        return $this->system_authorization;
+        return $this->getSystemInitialization()->getSystemAuthorization();
     }
     
     /**
@@ -556,9 +552,9 @@ class PrimeMoverSystemFunctions
      * @compatible 5.6
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itCleansBackupDirectoryUponRequests()
      */
-    public function primeMoverDoDelete($path_supplied	= '')
+    public function primeMoverDoDelete($path_supplied	= '', $authorization_required = true)
     {
-        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+        if ($authorization_required && ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
         global $wp_filesystem;    
@@ -1577,7 +1573,7 @@ class PrimeMoverSystemFunctions
         if ( ! $given ) {
             return false;
         }
-        clearstatcache();
+        
         return @file_exists($given);
     }
   
@@ -1588,11 +1584,21 @@ class PrimeMoverSystemFunctions
      */
     public function sha256File($results = '')
     {
-        clearstatcache();
+        
         if (is_readable($results)) {
             return hash_file('sha256', $results);
         } 
         return '';        
+    }
+    
+    /**
+     * Hash string
+     * @param string $string
+     * @return string
+     */
+    public function hashString($string = '')
+    {
+        return hash('sha256', $string);
     }
     
     /**
@@ -1603,7 +1609,7 @@ class PrimeMoverSystemFunctions
      */
     public function hashEntity($input = '')
     {
-        clearstatcache();
+        
         if (is_file($input)) {
             return $this->sha256File($input);
         } elseif (is_dir($input ) ) {
@@ -1631,7 +1637,7 @@ class PrimeMoverSystemFunctions
      */
     public function getFileSize($path = '')
     {
-        clearstatcache();
+        
         return $this->fileSize64($path);
     }
     
@@ -1689,11 +1695,13 @@ class PrimeMoverSystemFunctions
      */
     public function getBlogOption($blog_id = 0, $option = '')
     {
+        $this->removePluginManager();
         if (is_multisite()) {
             return get_blog_option($blog_id, $option);
         } else {
             return get_option($option);
         }
+        $this->addPluginManager();
     }
     
     /**
@@ -1710,11 +1718,13 @@ class PrimeMoverSystemFunctions
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
+        $this->removePluginManager();
         if (is_multisite()) {
             update_blog_option($blog_id, $option, $value);
         } else {
             update_option($option, $value);
         }
+        $this->addPluginManager();
     }
     
     /**
@@ -1761,13 +1771,15 @@ class PrimeMoverSystemFunctions
      */
     public function getSiteOption($option = '', $default = false, $use_cache = true, $force_delete_cache = false)
     {        
+        $this->removePluginManager();
         if (is_multisite()) {
             $this->maybeForceDeleteOptionCaches($option, $force_delete_cache, true);
             return get_site_option($option, $default, $use_cache);
         } else {
             $this->maybeForceDeleteOptionCaches($option, $force_delete_cache, false);            
             return get_option($option);
-        }        
+        }
+        $this->addPluginManager();
     }
     
     /**
@@ -1783,6 +1795,7 @@ class PrimeMoverSystemFunctions
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
+        $this->removePluginManager();
         if (is_multisite()) {
             $this->maybeForceDeleteOptionCaches($key, $force_delete_cache, true);
             update_site_option($key, $value);
@@ -1790,6 +1803,27 @@ class PrimeMoverSystemFunctions
             $this->maybeForceDeleteOptionCaches($key, $force_delete_cache, false);
             update_option($key, $value);
         }
+        $this->addPluginManager();
+    }
+    
+    /**
+     * Add plugin manager
+     */
+    public function addPluginManager()
+    {
+        if (function_exists('loadOnlyPrimeMoverPlugin')) {            
+            add_filter('option_active_plugins', 'loadOnlyPrimeMoverPlugin');
+            add_filter('site_option_active_sitewide_plugins', 'loadOnlyPrimeMoverPlugin');
+        }        
+    }
+    
+    /**
+     * Remove plugin manager
+     */
+    public function removePluginManager()
+    {
+        remove_filter('option_active_plugins', 'loadOnlyPrimeMoverPlugin');
+        remove_filter('site_option_active_sitewide_plugins', 'loadOnlyPrimeMoverPlugin');
     }
     
     /**
@@ -1921,7 +1955,7 @@ class PrimeMoverSystemFunctions
         while($entry = zip_read($archive)){
             $size = zip_entry_filesize($entry);
             $name = zip_entry_name($entry);
-            clearstatcache();
+            
             $path = $destination . $name;
             $directory = rtrim($name, '/');
             if ($directory !== $name ) {
@@ -2175,14 +2209,17 @@ class PrimeMoverSystemFunctions
         
         $opened = false;
         if (true === $res) {
+            do_action('prime_mover_log_processed_events', "Zip OPENED: $zippath", 0, 'common', 'addToPrimeMoverZipPackage', $this);
             $opened = true;
         }
         
         if ( ! $opened ) {
+            do_action('prime_mover_log_processed_events', "Zip NOT OPENED: $zippath", 0, 'common', 'addToPrimeMoverZipPackage', $this);
             return $result;
         }        
         
         if ($encrypt) {
+            do_action('prime_mover_log_processed_events', "Setting encryption password", 0, 'common', 'addToPrimeMoverZipPackage', $this);
             $zip = $this->getSystemInitialization()->setEncryptionPassword($zip);
         }  
         
@@ -2199,6 +2236,7 @@ class PrimeMoverSystemFunctions
         }
         
         if ($is_file && $local_name) {
+            do_action('prime_mover_log_processed_events', "Adding file to archive: $entity", 0, 'common', 'addToPrimeMoverZipPackage', $this);
             $result = $zip->addFile($entity, $local_name);
             $this->maybeUseStoreMode($store_mode, $zip, $local_name);
         }         
@@ -2206,22 +2244,33 @@ class PrimeMoverSystemFunctions
         if ( ! $is_file && ! $inside_tmp_dir) {
             $entity = basename($entity);
             $encrypt_name = $entity;
+            do_action('prime_mover_log_processed_events', "Adding empty dir to archive: $entity", 0, 'common', 'addToPrimeMoverZipPackage', $this);
             $result = $zip->addEmptyDir($entity);
         }   
         
         if ( ! $is_file && $inside_tmp_dir && $local_name) {
             $entity = $local_name;
             $encrypt_name = $local_name;
+            do_action('prime_mover_log_processed_events', "Adding empty dir to archive: $entity", 0, 'common', 'addToPrimeMoverZipPackage', $this);
             $result = $zip->addEmptyDir($entity);
         }
         
         if ($encrypt && $result && $encrypt_name) {
+            do_action('prime_mover_log_processed_events', "Setting encryption name: $encrypt_name", 0, 'common', 'addToPrimeMoverZipPackage', $this);
             $zip->setEncryptionName($encrypt_name, \ZipArchive::EM_AES_256);
         }
         
-        $zip->close();        
+        if ( ! $result ) {
+            do_action('prime_mover_log_processed_events', "Result FALSE, bailing out.", 0, 'common', 'addToPrimeMoverZipPackage', $this);
+            return $result;
+        }
+        
+        do_action('prime_mover_log_processed_events', "Closing ZIP archive after entity is added.", 0, 'common', 'addToPrimeMoverZipPackage', $this);
+        $result = $zip->close();        
+        do_action('prime_mover_log_processed_events', "Zipped archive successfully closed.", 0, 'common', 'addToPrimeMoverZipPackage', $this);
         
         if ($result && $delete_on_success) {
+            do_action('prime_mover_log_processed_events', "Zipped archive successfully closed and we delete the entity.", 0, 'common', 'addToPrimeMoverZipPackage', $this);
             $this->primeMoverDoDelete($entity_to_delete);
         }
         
@@ -2237,6 +2286,72 @@ class PrimeMoverSystemFunctions
         if (ob_get_level()) {
             ob_end_clean();
         }
+    }
+  
+    /**
+     * @compatible 5.6
+     * Generate friendly name of the downloaded zip
+     * @param number $blogid_to_export
+     * @return void|string
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverDownloadUtilities::itCreatesFriendlyName()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverDownloadUtilities::itUsesFilenaNameWhenBlogIdNotSet()
+     */
+    public function createFriendlyName($blogid_to_export = 0, $download_path = '')
+    {
+        if (! $blogid_to_export) {
+            return basename($download_path);
+        }
+        $blog_name = $this->getBlogOption($blogid_to_export, 'blogname');
+        $sanitized_site_name = mb_strimwidth(sanitize_key($blog_name), 0, 20, '');
+        $file_name = $sanitized_site_name . '_' . date('m-d-Y_hia') . '_export_package.zip';
+        
+        return sanitize_file_name($file_name);
+    }
+    
+    /**
+     * Testable wp_die() for non-ajax requests
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itStreamsErrorLog() 
+     */
+    public function wpDie()
+    {        
+        add_filter( 'wp_die_handler', function() {
+            return '_ajax_wp_die_handler';
+        });
+        wp_die('', '', 200);
+        remove_filter( 'wp_die_handler', function() {
+            return '_ajax_wp_die_handler';
+        });
+    }
+    
+    /**
+     * File is inside given directory
+     * @param string $file
+     * @param string $directory
+     * @return boolean
+     */
+    public function fileIsInsideGivenDirectory($file = '', $directory = '')
+    {
+        if ( wp_is_stream( $file ) ) {
+            $real_file = $file;
+            $real_directory = $directory;
+        } else {
+            $real_file = realpath( wp_normalize_path( $file ) );
+            $real_directory = realpath( wp_normalize_path( $directory ) );
+        }
+        
+        if ( false !== $real_file ) {
+            $real_file = wp_normalize_path( $real_file );
+        }
+        
+        if ( false !== $real_directory ) {
+            $real_directory = wp_normalize_path( $real_directory );
+        }
+        
+        if ( false === $real_file || false === $real_directory || strpos( $real_file, trailingslashit( $real_directory ) ) !== 0 ) {
+            return false;
+        }
+        
+        return true;
     }
     
     /**
@@ -2256,4 +2371,221 @@ class PrimeMoverSystemFunctions
         }
         return true;
     }
+    
+    /**
+     * Get upgrade URL
+     * @return string
+     */
+    public function getUpgradeUrl()
+    {
+        if (is_multisite()) {
+            return network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
+            
+        } else {
+            return admin_url( 'admin.php?page=migration-panel-settings-pricing');
+        }
+    }
+ 
+    /**
+     * Checks if zip type by MIME check
+     * Uses finfo_open instead of relying on $_FILES['type']
+     * @param string $filePath
+     * @return boolean
+     */
+    public function isZipByMime($filePath = '')
+    {
+        if ( ! $filePath || ! is_readable($filePath)) {
+            do_action('prime_mover_log_processed_events', "File is not readable", 0, '', 'isZipByMime', $this);
+            return false;
+        }
+        $fh = @fopen($filePath, "r");
+        if ( ! $fh) {
+            do_action('prime_mover_log_processed_events', "Cannot open file for checking", 0, '', 'isZipByMime', $this);
+            return false;
+        }
+        $blob = fgets($fh, 5);
+        fclose($fh);
+        if (false !== strpos($blob, 'PK')) {
+            return true;
+        }
+        do_action('prime_mover_log_processed_events', "File is not zip.", 0, '', 'isZipByMime', $this);
+        return false;
+    }
+    
+    /**
+     * Do low-level checks if the file is really zip.
+     * Check if the uploaded file is really zip (no WP filters here to be sure)
+     * @param string $filePath
+     * @return boolean
+     * @compatible 5.6
+     */
+    public function isReallyZip($filePath = '')
+    {
+        $really_zip = false;
+        if ($this->isZipByMime($filePath)) {
+            $zip = new \ZipArchive();
+            $res = $zip->open($filePath, \ZipArchive::CHECKCONS);
+            if (true === $res) {
+                $really_zip = true;
+            }
+        }
+        return $really_zip;
+    }
+    
+    /**
+     * Initialize site export directory
+     */
+    public function initializeSiteExportDirectory()
+    {
+        $blog_id = 1;
+        if (is_multisite()) {
+            $blog_id = get_current_blog_id();
+        }
+        $this->createSiteExportDirectory($blog_id);
+    }
+    
+    /**
+     * Create site export directory
+     * @param number $blog_id
+     */
+    public function createSiteExportDirectory($blog_id = 0) {
+        if ( ! $blog_id ) {
+            return;    
+        }
+        $blogexport_path = $this->getExportPathOfThisSubsite($blog_id);
+        
+        global $wp_filesystem;
+        if ( ! $this->isWpFileSystemUsable($wp_filesystem)) {
+            return;
+        }
+        
+        wp_mkdir_p($blogexport_path);         
+    }
+    
+    /**
+     * Log peak memory usage
+     * @param number $blog_id
+     * @param string $method
+     * @param string $mode
+     */
+    public function logPeakMemoryUsage($blog_id = 0, $method = '', $mode = 'export', $memory_used = 0)
+    {
+        if ( ! $blog_id || ! $method || ! $memory_used) {
+            return;
+        }
+        $megabytes_memory_used = ($memory_used/1024/1024)." MiB";
+        do_action('prime_mover_log_processed_events', "PEAK MEMORY USAGE : $megabytes_memory_used", $blog_id, $mode, $method, $this);
+    }
+    
+    /**
+     * Handler for interacting with screen option setting.
+     * @param string $mode
+     * @param number $blog_id
+     * @return void|number[]
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverGearBoxScreenOptions::itShowsOnlySitesContainingBackups()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverGearBoxScreenOptions::itReturnsNoSitesIfNoSitesContainingBackups()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverGearBoxScreenOptions::itRemovesSitesWithNoBackupRecords()
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverGearBoxScreenOptions::itMarkSitesWithBackups()
+     */
+    public function doScreenOptionSettings($mode = 'get', $blog_id = 0)
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized() ) {
+            return;
+        }
+        $main_site_id = $this->getSystemInitialization()->getMainSiteBlogId();
+        $option_name = $this->getSystemInitialization()->getBackupSitesOptionName();
+        if ( ! $main_site_id) {
+            return;
+        }
+        $this->switchToBlog($main_site_id);
+        $update = false;
+        wp_cache_delete('alloptions', 'options');
+        $site_ids = get_option($option_name);
+        if ( ! is_array($site_ids) ) {
+            $site_ids = [];
+        }
+        if ('update' === $mode) {
+            $update = true;
+        }
+        $key = array_search($blog_id, $site_ids);
+        if ('delete' === $mode && false !== $key) {
+            unset($site_ids[$key]);
+            $update = true;
+        }
+        if ($update && false === $key) {
+            $site_ids[] = $blog_id;
+        }
+        if ($update) {
+            update_option($option_name, $site_ids);
+        }
+        $this->restoreCurrentBlog();
+        if ('get' === $mode) {
+            return $site_ids;
+        }
+    }
+    
+    /**
+     * Get backup menu URL
+     * @return string
+     */
+    public function getBackupMenuUrl()
+    {
+        if (is_multisite()) {
+            return network_admin_url( 'admin.php?page=migration-panel-backup-menu');
+            
+        } else {
+            return admin_url( 'admin.php?page=migration-panel-backup-menu');
+        }
+    }
+    
+    /**
+     * Get peak memory usage
+     * @return number
+     */
+    public function getPeakMemoryUsage()
+    {
+        return memory_get_peak_usage(false);
+    }
+    
+    /**
+     * Do memory logging
+     * @param array $ret
+     * @param string $method
+     * @param string $mode
+     * @param number $blog_id
+     * @return array
+     */
+    public function doMemoryLogs($ret = [], $method = '', $mode = 'export', $blog_id = 0)
+    {
+        $memory_used = $this->getPeakMemoryUsage();
+        
+        $ret['peak_memory_usage_log'][] = $memory_used;
+        $this->logPeakMemoryUsage($blog_id, $method, $mode, $memory_used);
+        
+        return $ret;
+    }
+    
+    /**
+     * Returns true if referer is backup menu
+     * @param string $referer
+     * @return boolean
+     */
+    public function isRefererBackupMenu($referer = '')
+    {
+        if (empty($referer)) {
+            $referer = wp_get_raw_referer();
+        }
+        
+        $parsed = [];
+        $query_array = [];
+        
+        if ($referer) {
+            $parsed = wp_parse_url($referer);
+        }
+        if ( ! empty( $parsed['query'] ) ) {
+            wp_parse_str($parsed['query'], $query_array);
+        }
+        return ( ! empty($query_array['page']) && 'migration-panel-backup-menu' === $query_array['page']);
+    }
+    
 }

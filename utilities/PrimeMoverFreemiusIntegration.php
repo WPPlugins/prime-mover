@@ -1,8 +1,6 @@
 <?php
 namespace Codexonics\PrimeMoverFramework\utilities;
 
-use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization;
-use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions;
 use Freemius;
 
 /*
@@ -25,10 +23,8 @@ if (! defined('ABSPATH')) {
  *
  */
 class PrimeMoverFreemiusIntegration
-{        
-    private $system_authorization;
-    private $freemius_options;
-    private $system_functions;
+{    
+    private $freemius_options;    
     private $shutdown_utilities;
     private $freemius;
     
@@ -36,13 +32,12 @@ class PrimeMoverFreemiusIntegration
     
     /**
      * Constructor
-     * @param PrimeMoverSystemAuthorization $system_authorization
+     * @param PrimeMoverShutdownUtilities $shutdown_utilities
+     * @param Freemius $freemius
      */
-    public function __construct(PrimeMoverSystemAuthorization $system_authorization, PrimeMoverSystemFunctions $system_functions, PrimeMoverShutdownUtilities $shutdown_utilities, Freemius $freemius)
+    public function __construct(PrimeMoverShutdownUtilities $shutdown_utilities, Freemius $freemius)
     {
-        $this->system_authorization = $system_authorization;
         $this->freemius_options = [];
-        $this->system_functions = $system_functions;
         $this->shutdown_utilities = $shutdown_utilities;
         $this->freemius = $freemius;
     }
@@ -71,7 +66,7 @@ class PrimeMoverFreemiusIntegration
      */
     public function getSystemFunctions()
     {
-        return $this->system_functions;
+        return $this->getShutdownUtilities()->getSystemFunctions();
     }
     
     /**
@@ -98,7 +93,7 @@ class PrimeMoverFreemiusIntegration
      */
     public function getSystemAuthorization()
     {
-        return $this->system_authorization;
+        return $this->getShutdownUtilities()->getSystemAuthorization();
     }
         
     /**
@@ -389,7 +384,16 @@ class PrimeMoverFreemiusIntegration
                     <?php endif;?>
 
                </div>                                      
-                     <p><a href="<?php echo esc_url($migration_tools);?>" class="button button-primary"><?php printf( esc_html__('Go to %s', 'prime-mover'), $target); ?></a></p>                
+                     <p><a href="<?php echo esc_url($migration_tools);?>" class="button button-primary"><?php printf( esc_html__('Go to %s', 'prime-mover'), $target); ?></a></p>                  
+                     
+         <h2><?php esc_html_e( 'Backups', 'prime-mover' ); ?></h2> 
+              <?php 
+              $backups_menu_url = $this->getSystemFunctions()->getBackupMenuUrl();
+              ?>                
+              <div class="notice-large highlight">
+                    <p><?php esc_html_e('Manage your backups - download, export, restore, delete, etc.', 'prime-mover'); ?>.</p>
+               </div>                                      
+                     <p><a href="<?php echo esc_url($backups_menu_url);?>" class="button button-primary"><?php esc_html_e('Go to Backups', 'prime-mover'); ?></a></p>                                                     
           </div>   
           
           <?php if ( ! $pro ) : ?>
@@ -403,13 +407,12 @@ class PrimeMoverFreemiusIntegration
                               <?php 
                               $free_trial = admin_url('admin.php?page=migration-panel-settings-pricing&trial=true');
                               ?>
-                              <p><?php printf(esc_html__( 'Migrate so much faster and secure your migration with database / media files encryption. 
-Plus many more useful features you can get with Pro version. %s.
-                         Click the button below if you are ready to upgrade ad compare plans.', 'prime-mover' ), '<a href="' . $free_trial . '">' . esc_html__('Start your 14-days FREE trial now', 'prime-mover') . '</a>');?> 
+                              <p><?php printf(esc_html__( 'Migrate so much faster and secure your migration with database / media files encryption. %s.', 'prime-mover' ), '<a href="' . $free_trial . '">' . esc_html__('Start your 14-days FREE trial now', 'prime-mover') . '</a>');?> 
                               </p>                                                    
                          <?php endif; ?>
                  </div>                                      
-                     <p><a href="<?php echo esc_url($upgrade_url);?>" class="button button-primary"><?php esc_html_e( 'Upgrade to Pro Version', 'prime-mover' ); ?></a></p>                 
+                     <p><a href="<?php echo esc_url($upgrade_url);?>" class="button button-primary"><?php esc_html_e( 'Upgrade to Pro Version', 'prime-mover' ); ?></a></p>   
+                     <?php $this->outputSupportAndDocumentationMarkup($pro, $support, $contact_us); ?>              
           </div>    
           <?php endif; ?>
   
@@ -419,47 +422,52 @@ Plus many more useful features you can get with Pro version. %s.
                  <div class="notice-large highlight">
                      <p><?php printf(esc_html__( '%s includes settings page. Please take a moment to review these settings and make sure they are correct.', 'prime-mover'), "<strong>$plan</strong>");?></p> 
                  </div>                                      
-                 <p><a href="<?php echo esc_url($settings);?>" class="button button-primary"><?php esc_html_e( 'Go to Settings', 'prime-mover' ); ?></a></p>                 
+                 <p><a href="<?php echo esc_url($settings);?>" class="button button-primary"><?php esc_html_e( 'Go to Settings', 'prime-mover' ); ?></a></p>   
+                 <?php $this->outputSupportAndDocumentationMarkup($pro, $support, $contact_us); ?>
           </div>    
-          <?php endif; ?>
-                  
-           <div class="card">                      
-               <h2><?php esc_html_e( 'Support and Documentation', 'prime-mover' ); ?></h2>             
-                   <div class="notice-large highlight">
-                         <?php if ( ! $pro ) : ?>
-                         <p><?php printf( esc_html__( '%s. You can also read the %s .', 
+          <?php endif; ?> 
+	   </div>
+	   <?php  
+    }
+    
+    /**
+     * Output Support and documentation block
+     * @param boolean $pro
+     * @param string $support
+     * @param string $contact_us
+     */
+    private function outputSupportAndDocumentationMarkup($pro = false, $support = '', $contact_us = '')
+    {
+    ?>       
+        <h2><?php esc_html_e( 'Support and Documentation', 'prime-mover' ); ?></h2>             
+            <div class="notice-large highlight">
+                <?php if ( ! $pro ) : ?>
+                    <p><?php printf( esc_html__( '%s. You can also read %s .', 
                              'prime-mover' ), 
                              $support,
                              '<a target="_blank" class="prime-mover-external-link" href="' . CODEXONICS_DOCUMENTATION . '">' . esc_html__('documentation here', 'prime-mover') . '</a>'                             
                              );
                          ?>
-                         </p>
-                         <p>
-                         <?php printf( esc_html__( 'You think Prime Mover is awesome? %s. Thank you!', 'prime-mover' ), 
-                             '<strong>' . esc_html__('Please support us by giving a 5-star rating', 'prime-mover') . '</strong>'                             
-                             );
-                         ?>                         
-                         </p>
-                         <?php endif; ?> 
-                         <?php if ($pro) : ?>
-                          <p><?php printf( esc_html__( '%s. You can also read the %s . 
-                         Contact us if you like to report bugs, suggest features, ask technical support by clicking the button below.', 
-                             'prime-mover' ), 
-                             $support,
-                              '<a target="_blank" class="prime-mover-external-link" href="' . CODEXONICS_DOCUMENTATION . '">' . esc_html__('documentation here', 'prime-mover') . '</a>');
-                         ?>
-                         </p>                        
-                         <?php endif; ?>
-                   </div>  
-                   <?php if ( ! $pro ) : ?>                                    
-                       <p><a href="https://wordpress.org/plugins/prime-mover/" class="button button-primary"><?php esc_html_e( 'Rate us', 'prime-mover' ); ?></a></p> 
-                   <?php endif; ?>  
-                   <?php if ( $pro ) : ?>                                    
-                       <p><a href="<?php echo esc_url($contact_us);?>" class="button button-primary"><?php esc_html_e( 'Contact us', 'prime-mover' ); ?></a></p> 
-                   <?php endif; ?>                  
-          </div>   
-	   </div>
-	   <?php  
+                     <?php esc_html_e('Please rate us in WordPress.org. Thank you!', 'prime-mover'); ?>
+                    </p>
+                     <?php endif; ?> 
+                     <?php if ($pro) : ?>
+                      <p><?php printf( esc_html__( '%s. You can also read %s . 
+                     Contact us if you like to report bugs, etc.', 
+                         'prime-mover' ), 
+                         $support,
+                          '<a target="_blank" class="prime-mover-external-link" href="' . CODEXONICS_DOCUMENTATION . '">' . esc_html__('documentation here', 'prime-mover') . '</a>');
+                     ?>
+                     </p>                        
+                     <?php endif; ?>
+            </div> 
+           <?php if ( ! $pro ) : ?>                                    
+               <p><a href="https://wordpress.org/plugins/prime-mover/" class="button button-primary"><?php esc_html_e( 'Rate us', 'prime-mover' ); ?></a></p> 
+           <?php endif; ?>  
+           <?php if ( $pro ) : ?>                                    
+               <p><a href="<?php echo esc_url($contact_us);?>" class="button button-primary"><?php esc_html_e( 'Contact us', 'prime-mover' ); ?></a></p> 
+           <?php endif; ?>                                           
+    <?php     
     }
     
     /**
@@ -483,13 +491,13 @@ Plus many more useful features you can get with Pro version. %s.
         $pro = false;
         $plan = "Prime Mover Free version";
         
-        $support = sprintf( esc_html__( '%s is available with the free version', 'prime-mover' ), 
+        $support = sprintf( esc_html__( '%s is available with free version', 'prime-mover' ), 
             '<a target="_blank" class="prime-mover-external-link" href="https://wordpress.org/support/plugin/prime-mover/">' . esc_html__('Community support', 'prime-mover') . '</a>');
         $settings = "#";
         
         if ($this->isCustomer()) {
             $plan = "Prime Mover Pro version";
-            $support = esc_html__( 'Technical support is included with the Pro version', 'prime-mover' );
+            $support = esc_html__( 'Technical support is included with Pro version', 'prime-mover' );
             
             $pro = true;
             $settings = $this->getSettingsPageUrl();

@@ -11,9 +11,6 @@ namespace Codexonics\PrimeMoverFramework\utilities;
  * source code.
  */
 
-use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization;
-use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization;
-use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions;
 use Codexonics\PrimeMoverFramework\streams\PrimeMoverResumableDownloadStream;
 
 if (! defined('ABSPATH')) {
@@ -30,22 +27,17 @@ if (! defined('ABSPATH')) {
  */
 class PrimeMoverDownloadUtilities
 {
-    private $system_authorization;
-    private $system_initialization;
-    private $system_functions;
     private $resume_download_stream;
 
+    const CRON_BIWEEKLY_INTERVAL = 259200;
+    const CRON_TESTING_INTERVAL = 600;
+    
     /**
      * Constructor
-     * @param PrimeMoverSystemAuthorization $system_authorization
-     * @param PrimeMoverSystemInitialization $system_initialization
+     * @param PrimeMoverResumableDownloadStream $resume_download_stream
      */
-    public function __construct(PrimeMoverSystemAuthorization $system_authorization, PrimeMoverSystemInitialization $system_initialization, 
-        PrimeMoverSystemFunctions $system_functions, PrimeMoverResumableDownloadStream $resume_download_stream)
+    public function __construct(PrimeMoverResumableDownloadStream $resume_download_stream)
     {
-        $this->system_authorization = $system_authorization;
-        $this->system_initialization = $system_initialization;
-        $this->system_functions = $system_functions;
         $this->resume_download_stream = $resume_download_stream;
     }
     
@@ -59,23 +51,21 @@ class PrimeMoverDownloadUtilities
     }
     
     /**
-     * 
      * Get system functions
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions
      */
     public function getSystemFunctions()
     {
-        return $this->system_functions;
+        return $this->getResumeDownloadStream()->getSystemFunctions();
     }
     
     /**
-     *
      * Get system authorization
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization
-     * @compatible 5.6
      */
     public function getSystemAuthorization()
     {
-        return $this->system_authorization;
+        return $this->getResumeDownloadStream()->getSystemAuthorization();
     }
  
     /**
@@ -86,7 +76,7 @@ class PrimeMoverDownloadUtilities
      */
     public function getSystemInitialization()
     {
-        return $this->system_initialization;
+        return $this->getResumeDownloadStream()->getSystemFunctions()->getSystemInitialization();
     }
     
     /**
@@ -100,6 +90,169 @@ class PrimeMoverDownloadUtilities
          * Should be available after composeObjects.
          */
         add_action('init', [ $this, 'streamDownload' ], 2);
+        
+        /**
+         * @since 1.0.7
+         */
+        add_action('prime_mover_after_generating_download_url', [$this, 'saveDownloadURLParameters'], 10, 5);         
+        add_action('prime_mover_load_module_apps',[$this,'setUpCronToDeleteTmpFiles']);
+        add_filter('cron_schedules', [$this, 'addCustomSchedule'], 10 , 1 );
+        
+        add_action('primeMoverDeleteSymlinkEvent', [$this,'doPrimeMoverDeleteSymlink']);        
+        add_filter('cron_request', [$this, 'maybeEnableCronDebug'], 10, 1);
+    }
+ 
+    /**
+     * Maybe enable cron debug
+     * @param array $params
+     * @return string
+     */
+    public function maybeEnableCronDebug($params = [])
+    {        
+        if (PRIME_MOVER_CRON_TEST_MODE && ! empty($params['url']) ) {
+            $cron_url = $params['url'];
+            $cron_url = add_query_arg('XDEBUG_SESSION_START', 'wordpress', $cron_url);
+            $params['url'] = $cron_url;
+        }        
+        return $params;
+    }
+    
+    /**
+     * Get cron intervals
+     * @param boolean $keys_only
+     * @return string|number[]|string[]
+     */
+    protected function getCronInterval($keys_only = false)
+    {
+        $key = 'every_prime_mover_biweek';
+        $interval = self::CRON_BIWEEKLY_INTERVAL;
+        $display = esc_html__('Twice a week', 'prime-mover');
+        
+        if (PRIME_MOVER_CRON_TEST_MODE) {
+            $key = 'every_prime_mover_ten_minutes';
+            $display = esc_html__('Every 10 minutes', 'prime-mover');
+            $interval = self::CRON_TESTING_INTERVAL;
+        }
+        
+        if ($keys_only) {
+            return $key;
+        } else {
+            return [$interval, $display, $key];
+        }
+    }
+    
+    /**
+     * Added custom cron cleaning schedule of download tmp symlinks
+     * @param array $schedules
+     * @return array
+     */
+    public function addCustomSchedule( $schedules = []) {
+        list($interval, $display, $key) = $this->getCronInterval();
+        $schedules[$key] = array(
+            'interval'  => $interval,
+            'display'   => $display
+        );
+        
+        return $schedules;
+    }
+    
+    /**
+     * Setup cron delete tmp files
+     * NORMAL MODE: This runs twice a week and check for files older than a day and deletes it.
+     * TESTING MODE: This runs every 10 minutes and check for files older than two minutes then deletes it.
+     */
+    public function setUpCronToDeleteTmpFiles()
+    {      
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized() ) {
+            return;
+        }          
+        $key = $this->getCronInterval(true);        
+        if ( ! wp_next_scheduled('primeMoverDeleteSymlinkEvent')) {
+            wp_schedule_event(time(), $key, 'primeMoverDeleteSymlinkEvent');
+        }                        
+    }
+    
+    /**
+     * Do delete symlink, should only be execute when doing WordPress cron.
+     */
+    public function doPrimeMoverDeleteSymlink()
+    {
+        if ( ! wp_doing_cron() ) {
+            return;
+        }
+        $tmp_downloads_dir = $this->getSystemInitialization()->getTmpDownloadsFolder();
+        if ( ! $tmp_downloads_dir ) {
+            return;
+        }
+        $tmp_downloads_dir = trailingslashit($tmp_downloads_dir);    
+        $this->getSystemInitialization()->multisiteInitializeWpFilesystemApiCli(false);
+        $files = list_files($tmp_downloads_dir , 100, ['index.html']);
+        if ( ! is_array($files) ) {
+            return;
+        }
+        foreach ($files as $file) {              
+            if ( ! is_link($file)) {
+                continue;
+            }            
+            $target = readlink($file);            
+            if ( ! $target) {
+                unlink($file);
+                continue;
+            }
+            if ($target && ! file_exists($target)) {
+                unlink($file);
+                continue;
+            }
+            if ($target && ((time()-filectime($file)) > PRIME_MOVER_CRON_DELETE_TMP_INTERVALS && is_link($file))) {
+                unlink($file);
+            }            
+        } 
+    }
+    
+    /**
+     * Save download URL parameters
+     * @param string $results
+     * @param string $hash
+     * @param number $blogid_to_export
+     * @param boolean $export_directory_on
+     */
+    public function saveDownloadURLParameters($results = '', $hash = '', $blogid_to_export = 0, $export_directory_on = false, $ret = [])
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized() ) {
+            return;
+        }
+        if ( ! $blogid_to_export || ! $results || ! $hash || empty($ret['target_zip_path']) ) {
+            return;
+        }        
+        $option_name = $this->getSystemInitialization()->generateZipDownloadOptionName(sanitize_html_class(basename($results)), $blogid_to_export);
+        $option_value = [];
+        $option_value = ['blogid' => $blogid_to_export, 'hash' => $hash];
+        if ( ! empty($ret['multisite_export_options'])) {
+            $option_value['export_option'] = $ret['multisite_export_options'];
+        }
+        if ( ! empty($ret['prime_mover_encrypt_db'])) {
+            $option_value['encrypted_db'] = $ret['prime_mover_encrypt_db'];
+        }
+        if ( ! empty($ret['encrypted_media'] ) ) {
+            $encrypted_media = $ret['encrypted_media'];
+            $encrypted_media = ($encrypted_media) ? 'true' : 'false';
+            $option_value['encrypted_media'] = $encrypted_media;
+        }
+        
+        if (empty($ret['site_title'])) {
+            $this->getSystemFunctions()->switchToBlog($blogid_to_export);
+            $site_title = get_bloginfo( 'name' );
+            $this->getSystemFunctions()->restoreCurrentBlog();
+            $option_value['site_title'] = $site_title;
+        } else {
+            $option_value['site_title'] = $ret['site_title'];
+        }        
+        
+        $zip_path = $ret['target_zip_path'];
+        $timestamp = filectime($zip_path);
+        $option_value['creation_timestamp'] = $timestamp;
+        
+        update_option($option_name, $option_value);
     }
     
     /**
@@ -112,7 +265,7 @@ class PrimeMoverDownloadUtilities
         if (empty($params['prime_mover_export_hash']) || empty($params['prime_mover_blogid'])) {
             return;
         }
-        
+        $authenticated_by_capability = false;
         $hash = $params['prime_mover_export_hash'];
         $blog_id = (int)$params['prime_mover_blogid'];
         
@@ -133,12 +286,15 @@ class PrimeMoverDownloadUtilities
         $nonce = $params['prime_mover_download_nonce'];
         $action = 'prime_mover_download_package_' . $blog_id;        
         $proceed = $this->validateIfUserIsAuthenticatedByCapability($proceed, $remote_url_request, $nonce, $action, $blog_id);        
-        
+        if ($proceed) {
+            $authenticated_by_capability = true;
+        }
         $input_server = $this->getSystemInitialization()->getUserInput('server', 
             [
               'HTTP_X_PRIME_MOVER_DOMAIN' => 'FILTER_VALIDATE_DOMAIN', 
               'HTTP_X_PRIME_MOVER_AUTHORIZATION' => 'FILTER_SANITIZE_STRING',  
-              'HTTP_X_RESUME_BYTES_DOWNLOADING' => 'FILTER_SANITIZE_NUMBER_INT'
+              'HTTP_X_RESUME_BYTES_DOWNLOADING' => 'FILTER_SANITIZE_NUMBER_INT',
+              'REQUEST_METHOD' => 'FILTER_SANITIZE_STRING'
             ], 
             'download_authorization_parameters', '', 0, true, true
         );
@@ -154,12 +310,13 @@ class PrimeMoverDownloadUtilities
             do_action('prime_mover_log_processed_events', 'Stream download request authenticated using authorization headers', $blog_id, 'export', 'streamDownload', $this);
         }
         $download_path = get_option($hash);
+        $download_filename = get_option($hash . "_filename", '');
         if ( ! $download_path ) {
             return;
         }
         $download_path = $this->getSystemInitialization()->getMultisiteExportFolder() . $download_path;
         if (file_exists($download_path)) {
-            $this->streamDownloadHelper($blog_id, $download_path, $remote_url_request, $params, $input_server);
+            $this->streamDownloadHelper($blog_id, $download_path, $remote_url_request, $params, $input_server, $download_filename, $authenticated_by_capability);
         } else {
             do_action('prime_mover_log_processed_events', 'Stream download not found: ' . $download_path, $blog_id, 'export', 'streamDownload', $this);
             status_header(404);
@@ -189,9 +346,96 @@ class PrimeMoverDownloadUtilities
         return $proceed;
     }
     
-    protected function requestRequiresRemoteAuthorization($input_server = [])
+    /**
+     * Checks if its a HEAD request
+     * @param array $input_server
+     * @return boolean
+     */
+    protected function isHeadRequest($input_server = [])
     {
-        return ( ! empty(array_filter($input_server)) ); 
+        if (! isset($input_server['REQUEST_METHOD'])) {
+            return false;
+        }
+        
+        return ('HEAD' === strtoupper($input_server['REQUEST_METHOD']));       
+    }
+    
+    /**
+     * Maybe symlink download
+     * @param string $original_path
+     * @param number $blog_id
+     * @param array $input_server
+     * @return boolean|string
+     */
+    protected function maybeSymlinkDownload($original_path = '', $blog_id = 0, $input_server = [])
+    {
+        if ( ! $original_path || ! $blog_id ) {
+            return false;
+        }
+        
+        if ( ! empty($input_server['HTTP_X_PRIME_MOVER_DOMAIN']) || ! empty($input_server['HTTP_X_PRIME_MOVER_AUTHORIZATION']) ) {
+            return false;
+        }
+        
+        $filename = basename($original_path);
+        $tmp_downloads_dir = $this->getSystemInitialization()->getTmpDownloadsFolder();
+        $tmp_downloads_url = $this->getSystemInitialization()->getTmpDownloadsUrl();
+        
+        if ( ! $tmp_downloads_dir || ! $tmp_downloads_url) {
+            return false;
+        }
+        
+        $tmp_downloads_dir = trailingslashit($tmp_downloads_dir);
+        $tmp_downloads_url = trailingslashit($tmp_downloads_url);
+        
+        $unique_filename = wp_unique_filename($tmp_downloads_dir, $filename);
+        
+        $linkfile = $tmp_downloads_dir . $unique_filename;
+        $linkurl = $tmp_downloads_url . $unique_filename;
+        
+        if ( ! $this->getSystemFunctions()->nonCachedFileExists($original_path) || ! $this->getSystemFunctions()->nonCachedFileExists($tmp_downloads_dir)) {
+            return false;
+        }
+        if ( ! function_exists('symlink')) {
+            return false;
+        }
+        $result = symlink($original_path, $linkfile);
+        if (false === $result) {
+            return false; 
+        }        
+        if (false === $this->validateDownloadSymlink($linkfile, $original_path)) {
+            return false;
+        }
+        
+        return $linkurl;        
+    }
+    
+    /**
+     * Validate download symlink
+     * @param string $linkfile
+     * @param string $original_path
+     * @return boolean
+     */
+    protected function validateDownloadSymlink($linkfile = '', $original_path = '')
+    {
+        if ( ! $linkfile || ! $original_path) {
+            return false;
+        }
+        if ( ! $this->getSystemFunctions()->nonCachedFileExists($linkfile) ) {
+            return false;
+        }
+        if ( ! function_exists('is_link') || ! function_exists('readlink') ) {
+            return false;
+        }
+        if ( ! is_link($linkfile) ) {
+            return false;
+        }
+        $target_path = readlink($linkfile);        
+        if ( ! $target_path ) {
+            return false;
+        }
+        
+        return is_readable($original_path) && $target_path === $original_path;        
     }
     
     /**
@@ -200,55 +444,147 @@ class PrimeMoverDownloadUtilities
      * @param string $download_path
      * @param boolean $remote_url_request
      * @param array $params
+     * @param array $input_server
+     * @param string $generatedFilename
+     * @param boolean $authenticated_by_capability
      */
-    private function streamDownloadHelper($blog_id = 0, $download_path = '', $remote_url_request = false, $params, $input_server)
+    private function streamDownloadHelper($blog_id = 0, $download_path = '', $remote_url_request = false, $params, $input_server, $generatedFilename = '', $authenticated_by_capability = false)
     {        
         do_action('prime_mover_log_processed_events', 'Streaming download now', $blog_id, 'export', 'streamDownloadHelper', $this);
         
-        if ($this->requestRequiresRemoteAuthorization($input_server)) {
-            /**
-             * Use native downloader since resume here is possible with cURL offsets
-             * @var Ambiguous $generatedFilename
-             */
+        $readfile_method = false;
+        $header_location_method = false;
+        $resumable_method = false;
+        $linkurl = '';
+        
+        if ( ! $generatedFilename ) {
             $generatedFilename = $this->createFriendlyName($blog_id, $download_path);
-            
-            $offset = 0;  
-            
-            if ( ! empty($input_server['HTTP_X_RESUME_BYTES_DOWNLOADING']) ) {
-                $offset = (int)$input_server['HTTP_X_RESUME_BYTES_DOWNLOADING'];
-            }
-            
-            $total_filesize = filesize($download_path) - $offset;
-            
+        }        
+        $offset = 0;        
+        if ( ! empty($input_server['HTTP_X_RESUME_BYTES_DOWNLOADING']) ) {
+            $offset = (int)$input_server['HTTP_X_RESUME_BYTES_DOWNLOADING'];
+        }        
+        $total_filesize = filesize($download_path) - $offset;               
+        list($linkurl, $readfile_method, $header_location_method, $resumable_method) = $this->analyzeRenderingMethods($authenticated_by_capability, $input_server, $remote_url_request, $download_path,
+            $header_location_method, $resumable_method, $blog_id, $linkurl);
+        
+        $this->renderDefaultHeaders($header_location_method, $readfile_method, $input_server, $generatedFilename, $total_filesize);        
+        $this->renderDownloadHelper($header_location_method, $readfile_method, $linkurl, $download_path, $offset, $blog_id, $resumable_method);        
+        if ( ! $remote_url_request ) {
+            delete_option($params['prime_mover_export_hash'] . "_filename");
+            do_action('prime_mover_log_processed_events', 'Deleted download path and option', $blog_id, 'export', 'streamDownloadHelper', $this);
+        }
+    }
+    
+    /**
+     * Analyze rendering methods
+     * @param boolean $authenticated_by_capability
+     * @param array $input_server
+     * @param boolean $remote_url_request
+     * @param string $download_path
+     * @param boolean $header_location_method
+     * @param boolean $resumable_method
+     * @param number $blog_id
+     * @param string $linkurl
+     * @param boolean $readfile_method
+     * @return string[]|boolean[]
+     */
+    protected function analyzeRenderingMethods($authenticated_by_capability = false, $input_server = [], $remote_url_request = false, $download_path = '', 
+        $header_location_method = false, $resumable_method = false, $blog_id = 0, $linkurl = '', $readfile_method = false)
+    {
+        if ($this->maybeRenderDownloadByHeaderLocation($authenticated_by_capability, $input_server, $remote_url_request)) {            
+            $linkurl = $this->maybeSymlinkDownload($download_path, $blog_id, $input_server);            
+        } else {            
+            $readfile_method = true;
+        }        
+        if ($linkurl) {            
+            $header_location_method = true;
+        }        
+        if (false === $readfile_method && ! $linkurl) {            
+            $resumable_method = true;
+        }
+        
+        return [$linkurl, $readfile_method, $header_location_method, $resumable_method];
+    }
+    
+    /**
+     * Render default headers
+     * @param boolean $header_location_method
+     * @param boolean $readfile_method
+     * @param array $input_server
+     * @param string $generatedFilename
+     * @param number $total_filesize
+     */
+    protected function renderDefaultHeaders($header_location_method = false, $readfile_method = false, $input_server, $generatedFilename = '', $total_filesize = 0)
+    {
+        if ($header_location_method || $readfile_method) {
             header('Content-Type: application/zip');
             header('Content-Disposition: attachment; filename="'. $generatedFilename .'"');
-            header('Content-Length: ' . $total_filesize);        
+            header('Content-Length: ' . $total_filesize);            
+        }        
+        if ($this->isHeadRequest($input_server)) {            
+            return;
+        }        
+    }
+    
+    /**
+     * Render download helper
+     * @param boolean $header_location_method
+     * @param boolean $readfile_method
+     * @param string $linkurl
+     * @param string $download_path
+     * @param string $offset
+     * @param number $blog_id
+     * @param boolean $resumable_method
+     */
+    protected function renderDownloadHelper($header_location_method = false, $readfile_method = false, $linkurl = '', $download_path = '', $offset = '', $blog_id = 0, $resumable_method = false)
+    {
+        if ($header_location_method) { 
             
+            do_action('prime_mover_log_processed_events', 'Rendering download by header location method.', $blog_id, 'export', 'renderDownloadHelper', $this);
+            wp_safe_redirect($linkurl, 302, PRIME_MOVER_PLUGIN_CODENAME);            
+        } elseif ($readfile_method) {    
+            
+            do_action('prime_mover_log_processed_events', 'Rendering download by readfile method.', $blog_id, 'export', 'renderDownloadHelper', $this);
             $this->getSystemFunctions()->flush();
-            $this->getSystemFunctions()->readfileChunked($download_path, false, false, $offset, $blog_id);
+            $this->getSystemFunctions()->readfileChunked($download_path, false, false, $offset, $blog_id);            
+        } elseif ($resumable_method) {
             
-        } else {
-            /**
-             * Use download stream where resume is possible with the user browser
-             * @var \Codexonics\PrimeMoverFramework\streams\PrimeMoverDownloadStream $download
-             */   
+            do_action('prime_mover_log_processed_events', 'Rendering download by resumable method.', $blog_id, 'export', 'renderDownloadHelper', $this);
             $delay = 0;
             if (defined('PRIME_MOVER_TEST_CORE_DOWNLOAD') && PRIME_MOVER_TEST_CORE_DOWNLOAD) {
                 $delay = 4000000;
             }
-            
             $resume_download_stream = $this->getResumeDownloadStream();
             $resume_download_stream->initializeProperties($download_path, $delay);
             $resume_download_stream->process();
+        }       
+    }
+    
+    /**
+     * Returns TRUE if downloads needs to be rendered by HEADER location method, otherwise FALSE (should defer to readfile method)
+     * @param boolean $authenticated_by_capability
+     * @param array $input_server
+     * @param boolean $remote_url_request
+     */
+    protected function maybeRenderDownloadByHeaderLocation($authenticated_by_capability = false, $input_server, $remote_url_request = false)
+    {
+        $referer = wp_get_raw_referer();
+        if ($this->getSystemFunctions()->isRefererBackupMenu($referer)) {
+            return true;
+        } 
+        if (true === $remote_url_request && $referer) {
+            return false;
         }
         
-        if ( ! $remote_url_request ) {
-            if (file_exists($download_path)) {
-                unlink($download_path);
-            }
-            delete_option($params['prime_mover_export_hash']);
-            do_action('prime_mover_log_processed_events', 'Deleted download path and option', $blog_id, 'export', 'streamDownloadHelper', $this);
+        if (true === $authenticated_by_capability) {
+            return true;
+        }        
+        if (true === $remote_url_request && ! empty($input_server['HTTP_X_PRIME_MOVER_DOMAIN']) && ! empty($input_server['HTTP_X_PRIME_MOVER_AUTHORIZATION'])) {
+            return false;
         }
+        
+        return false;
     }
     
     /**
@@ -292,13 +628,6 @@ class PrimeMoverDownloadUtilities
      */
     public function createFriendlyName($blogid_to_export = 0, $download_path = '')
     {
-        if (! $blogid_to_export) {
-            return basename($download_path);
-        }
-        $blog_name = $this->getSystemFunctions()->getBlogOption($blogid_to_export, 'blogname');
-        $sanitized_site_name = mb_strimwidth(sanitize_key($blog_name), 0, 20, '');
-        $file_name = $sanitized_site_name . '_' . date('m-d-Y_hia') . '_export_package.zip';
-        
-        return sanitize_file_name($file_name);
+        return $this->getSystemFunctions()->createFriendlyName($blogid_to_export, $download_path);
     }
 }

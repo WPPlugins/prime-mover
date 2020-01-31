@@ -15,10 +15,12 @@ use Codexonics\PrimeMoverFramework\interfaces\PrimeMoverExport;
 use Ifsnop\Mysqldump as IMysqldump;
 use Codexonics\PrimeMoverFramework\streams\PrimeMoverStreamFilters;
 use Exception;
+use Generator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use Codexonics\PrimeMoverFramework\streams\PrimeMoverIterators;
 use SplFixedArray;
+use Codexonics\PrimeMoverFramework\cli\PrimeMoverCLIArchive;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -33,43 +35,35 @@ if (! defined('ABSPATH')) {
 
 class PrimeMoverExporter implements PrimeMoverExport
 {
-    private $system_authorization;
-    private $system_initialization;
-    private $system_checks;
-    private $system_functions;
-    private $progress_handlers;
     private $stream_filters;
     private $can_export_plugins_themes = ['complete_export_mode', 'development_package'];
     private $iterators;
+    private $cli_archiver;
     
     /**
-     * @audited
      * Constructor
-     * @param PrimeMoverSystemAuthorization $system_authorization
-     * @param PrimeMoverSystemInitialization $system_initialization
-     * @param PrimeMoverSystemChecks $system_checks
-     * @param PrimeMoverSystemFunctions $system_functions
-     * @param PrimeMoverProgressHandlers $progress_handlers
      * @param PrimeMoverStreamFilters $stream_entity
      * @param PrimeMoverIterators $iterators
+     * @param PrimeMoverCLIArchive $cli_archiver
      */
     public function __construct(
-        PrimeMoverSystemAuthorization $system_authorization,
-        PrimeMoverSystemInitialization $system_initialization,
-        PrimeMoverSystemChecks $system_checks,
-        PrimeMoverSystemFunctions $system_functions,
-        PrimeMoverProgressHandlers $progress_handlers,
         PrimeMoverStreamFilters $stream_entity,
-        PrimeMoverIterators $iterators
+        PrimeMoverIterators $iterators,
+        PrimeMoverCLIArchive $cli_archiver
     ) 
     {
-        $this->system_authorization = $system_authorization;
-        $this->system_initialization = $system_initialization;
-        $this->system_checks = $system_checks;
-        $this->system_functions = $system_functions;
-        $this->progress_handlers = $progress_handlers;
         $this->stream_filters = $stream_entity;
         $this->iterators = $iterators;
+        $this->cli_archiver = $cli_archiver;
+    }
+    
+    /**
+     * Get CLI archiver object
+     * @return \Codexonics\PrimeMoverFramework\cli\PrimeMoverCLIArchive
+     */
+    public function getCliArchiver()
+    {
+        return $this->cli_archiver;
     }
 
     /**
@@ -108,7 +102,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      */
     public function getSystemFunctions()
     {
-        return $this->system_functions;
+        return $this->getCliArchiver()->getSystemChecks()->getSystemFunctions();
     }
     
     /**
@@ -119,7 +113,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      */
     public function getSystemInitialization()
     {
-        return $this->system_initialization;
+        return $this->getCliArchiver()->getSystemChecks()->getSystemInitialization();
     }
  
     /**
@@ -130,7 +124,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      */
     public function getSystemChecks()
     {
-        return $this->system_checks;
+        return $this->getCliArchiver()->getSystemChecks();
     }
     
     /**
@@ -153,6 +147,26 @@ class PrimeMoverExporter implements PrimeMoverExport
     }
     
     /**
+     * Maybe skip plugins and themes export
+     * Returns TRUE if we need to skip plugins/themes otherwise FALSE
+     * @param array $ret
+     * @return boolean
+     */
+    public function maybeSkipPluginsThemesExport($ret = [])
+    {
+        $export_mode = $ret['multisite_export_options'];
+        $allowed = $this->getCanExportPluginsThemes();
+        
+        if ( ! in_array($export_mode, $allowed, true)) {
+            return true;            
+        }
+        if (! isset($ret['export_system_footprint'])) {
+            return true;
+        }       
+        return false;
+    }
+    
+    /**
      * Optionally export plugins and themes of this site
      * @param array $ret
      * @param number $blogid_to_export
@@ -161,7 +175,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @audited
      */
     public function optionallyExportPluginsThemes($ret = [], $blogid_to_export = 0, $start_time = 0)
-    {        
+    {       
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }       
@@ -169,55 +183,88 @@ class PrimeMoverExporter implements PrimeMoverExport
         if (isset($ret['error'])) {
             return $ret;
         }
-        $this->getSystemInitialization()->setSlowProcess();
-        $export_mode = $ret['multisite_export_options'];
-        $allowed = $this->getCanExportPluginsThemes();
-        
-        if ( ! in_array($export_mode, $allowed, true)) {            
+        $this->getSystemInitialization()->setSlowProcess();        
+        if ($this->maybeSkipPluginsThemesExport($ret)) {
             return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'finalizingMediaArchive', 'optionallyExportPluginsThemes');
+        } 
+        
+        $zippath = $ret['target_zip_path'];        
+        $shell_progress_key = 'archiving_plugins_shell_started'; 
+        if ( ! isset($ret[$shell_progress_key])) {
+            
         }
-        if (! isset($ret['export_system_footprint'])) {
-            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'finalizingMediaArchive', 'optionallyExportPluginsThemes');
-        }   
+        $copymediabyshell = $this->getCliArchiver()->maybeArchiveMediaByShell();
+        $error_log_path = $this->getSystemInitialization()->getTroubleShootingLogPath('migration');
         
-        $zippath = $ret['target_zip_path'];
-        $copying_plugins_started = false;
-        
-        if (isset($ret['plugins_to_copy'])) {
-            $copying_plugins_started = true;
-            $plugins_to_export = $ret['plugins_to_copy'];
-            $counted = count($plugins_to_export);
+        if ( ! isset($ret[$shell_progress_key])) {
+            $media_tmp_file = $this->createTmpShellFile();
         } else {
-            $this->getSystemFunctions()->addToPrimeMoverZipPackage($ret['target_zip_path'], false, PRIME_MOVER_PLUGIN_CORE_PATH,
-                $ret['temp_folder_path'], false, false, false, true);
-            $plugins_to_export = apply_filters('prime_mover_plugins_to_export', $ret);
-            $counted = count($plugins_to_export);
-            $ret['total_plugins_to_copy'] = $counted;
+            $media_tmp_file = $ret['media_tmp_file'];
         }
         
-        $percent = "0%";
-        if ($copying_plugins_started && isset($ret['total_plugins_to_copy'])) {
-            $progress = $ret['total_plugins_to_copy'] - $counted;
-            $percent = round(($progress / $ret['total_plugins_to_copy']) * 100, 0) . '%';
-        }
+        $process_methods = [];
+        $process_methods['current'] = 'optionallyExportPluginsThemes';
+        $process_methods['previous'] = 'generateExportFootprintConfig';
+        $process_methods['next'] = 'finalizingMediaArchive';
         
-        $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Exporting %d plugins, %s done.', 'prime-mover'), $counted, $percent), 'export' );        
-        $remaining_plugins = apply_filters('prime_mover_export_plugins', $plugins_to_export, $zippath, $ret);
-        $ret['plugins_to_copy'] = $remaining_plugins;        
-        
-        if (empty($remaining_plugins)) {
+        if (is_array($copymediabyshell)) {
             
-            $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Exporting themes', 'prime-mover'), 'export' );
-            do_action('prime_mover_export_themes', $ret, $zippath);            
+            return $this->getCliArchiver()->doShellArchivingTasks($copymediabyshell, $ret, $shell_progress_key, $blogid_to_export, false, '', 'plugins', $zippath,
+                $error_log_path, $media_tmp_file, $process_methods, false);
             
-            do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'optionallyExportPluginsThemes', $this);
-            $this->getSystemInitialization()->testRequestTerminateTimeout();
+        } else {    
             
-            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'finalizingMediaArchive', 'optionallyExportPluginsThemes');
+            $copying_plugins_started = false;            
+            if (isset($ret['plugins_to_copy'])) {
+                $copying_plugins_started = true;
+                $plugins_to_export = $ret['plugins_to_copy'];
+                $counted = count($plugins_to_export);
+            } else {
+                $plugins_to_export = $this->getPluginsToExport($ret);
+                $counted = count($plugins_to_export);
+                $ret['total_plugins_to_copy'] = $counted;
+            }
             
-        } else {
-            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'optionallyExportPluginsThemes', 'generateExportFootprintConfig');
-        }      
+            $percent = "0%";
+            if ($copying_plugins_started && isset($ret['total_plugins_to_copy'])) {
+                $progress = $ret['total_plugins_to_copy'] - $counted;
+                $percent = round(($progress / $ret['total_plugins_to_copy']) * 100, 0) . '%';
+            }
+            $text_files = esc_html__('plugin', 'prime-mover');
+            if (isset($counted) && $counted > 1) {
+                $text_files = esc_html__('plugins', 'prime-mover');
+            }
+            $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Exporting %d %s, %s done.', 'prime-mover'), $counted, $text_files, $percent), 'export' );
+            $remaining_plugins = apply_filters('prime_mover_export_plugins', $plugins_to_export, $zippath, $ret, false);
+            $ret['plugins_to_copy'] = $remaining_plugins;
+            
+            if (empty($remaining_plugins)) {
+                
+                $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Exporting themes', 'prime-mover'), 'export' );
+                do_action('prime_mover_export_themes', $ret, $zippath, false);
+                
+                do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'optionallyExportPluginsThemes', $this, true);
+                $this->getSystemInitialization()->testRequestTerminateTimeout();
+                
+                $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'optionallyExportPluginsThemes', 'export', $blogid_to_export);
+                return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'finalizingMediaArchive', 'optionallyExportPluginsThemes');
+                
+            } else {
+                return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'optionallyExportPluginsThemes', 'generateExportFootprintConfig');
+            }            
+        }               
+    }
+    
+    /**
+     * Get plugins to export
+     * @param array $ret
+     * @return array
+     */
+    public function getPluginsToExport($ret = [])
+    {
+        $this->getSystemFunctions()->addToPrimeMoverZipPackage($ret['target_zip_path'], false, PRIME_MOVER_PLUGIN_CORE_PATH,
+            $ret['temp_folder_path'], false, false, false, true);
+        return apply_filters('prime_mover_plugins_to_export', $ret);
     }
     
     /**
@@ -228,7 +275,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      */
     public function getSystemAuthorization()
     {
-        return $this->system_authorization;
+        return $this->getCliArchiver()->getSystemChecks()->getSystemAuthorization();
     }
  
     /**
@@ -239,7 +286,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      */
     public function getProgressHandlers() 
     {
-        return $this->progress_handlers;
+        return $this->getCliArchiver()->getProgressHandlers();
     }
     
     /**
@@ -251,10 +298,11 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @audited
      */
     public function createTempfolderForThisSiteExport($ret = [], $blogid_to_export = 0, $start_time = 0)
-    {
+    {        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
+        $ret['export_start_time'] = $start_time;
         $this->getSystemInitialization()->setSlowProcess();        
         global $wp_filesystem;
         $blogid_to_export = (int) $blogid_to_export;
@@ -291,8 +339,13 @@ class PrimeMoverExporter implements PrimeMoverExport
         $zipfile = "$folder_name.zip";
         $zippath = $main_site_export_folder . $zipfile;        
         
-        $result = $this->getSystemFunctions()->addToPrimeMoverZipPackage($zippath, true, $ret['temp_folder_path'], '', false, false);
-
+        $copymediabyshell = $this->getCliArchiver()->maybeArchiveMediaByShell();
+        $result = false;
+        if ( ! $copymediabyshell ) {
+            $result = $this->getSystemFunctions()->addToPrimeMoverZipPackage($zippath, true, $ret['temp_folder_path'], '', false, false);
+        } else {
+            $ret['target_zip_path'] = $zippath;
+        }
         if ($result) {
             $ret['target_zip_path'] = $zippath;
         }        
@@ -306,7 +359,9 @@ class PrimeMoverExporter implements PrimeMoverExport
             return $ret;
         }
         
-        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'createTempfolderForThisSiteExport', $this);       
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'createTempfolderForThisSiteExport', $this, true);  
+        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'createTempfolderForThisSiteExport', 'export', $blogid_to_export);
+        
         return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'dumpDbForExport', 'createTempfolderForThisSiteExport');
     }
         
@@ -374,7 +429,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * 
      */
     public function dumpDbForExport($ret = [], $blogid_to_export = 0, $start_time = 0)
-    {
+    {        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }        
@@ -401,7 +456,7 @@ class PrimeMoverExporter implements PrimeMoverExport
         if ($this->getSystemChecks()->hasSystem()) {
             $use_mysqldump_php = false;
         }
-       
+        
         if ( ! $dump_in_progress ) {
             $ret = $this->handleRandomdBPrefix($ret, $blogid_to_export);
         }
@@ -453,10 +508,12 @@ class PrimeMoverExporter implements PrimeMoverExport
         }        
         $ret['exported_db_tables'] = apply_filters('prime_mover_filter_tables', $clean_tables, $ret, $blogid_to_export);          
         
-        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'dumpDbForExport', $this);
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'dumpDbForExport', $this, true);
         $this->getSystemInitialization()->testRequestTerminateTimeout();
-        $ret['completed_target_dump_path'] = $target_path;       
-              
+        
+        $ret['completed_target_dump_path'] = $target_path;  
+        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'dumpDbForExport', 'export', $blogid_to_export);
+        
         return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'zipDbDump', 'dumpDbForExport');
     }
     
@@ -982,6 +1039,17 @@ class PrimeMoverExporter implements PrimeMoverExport
     }
 
     /**
+     * Create temporary monitor file
+     * @return string
+     */
+    protected function createTmpShellFile()
+    {
+        if ($this->getCliArchiver()->maybeArchiveMediaByShell()) {
+            return wp_tempnam();
+        }
+    }
+    
+    /**
      * Zip dB dump
      * @param array $ret
      * @param number $blogid_to_export
@@ -989,12 +1057,16 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @return void|mixed|NULL|array|boolean
      */
     public function zipDbDump($ret = [], $blogid_to_export = 0, $start_time = 0)
-    {
+    {        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        
         $ret = apply_filters('prime_mover_get_export_progress', $ret, $blogid_to_export);
+        
+        $copymediabyshell = $this->getCliArchiver()->maybeArchiveMediaByShell(); 
+        if (is_array($copymediabyshell)) {
+            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'generateMediaFilesList', 'zipDbDump');
+        }        
         
         if (isset($ret['error'])) {
             return $ret;
@@ -1015,7 +1087,39 @@ class PrimeMoverExporter implements PrimeMoverExport
             $this->getSystemFunctions()->addToPrimeMoverZipPackage($ret['target_zip_path'], false, $signature_path, $ret['temp_folder_path'], true, false, true);
         }
         
-        return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'generateMediaFilesList', 'zipDbDump');
+        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'zipDbDump', 'export', $blogid_to_export);        
+        return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'generateMediaFilesList', 'zipDbDump');        
+    }
+    
+    /**
+     * Zip db dump helper
+     * @param array $ret
+     * @param string $target_path
+     * @param boolean $encrypt
+     */
+    public function zipDbDumpHelper($ret = [], $target_path = '', $encrypt = false)
+    {
+        $this->getSystemFunctions()->addToPrimeMoverZipPackage($ret['target_zip_path'], false, $target_path, $ret['temp_folder_path'], true, false, true);
+        if ($encrypt) {
+            $signature_path = $ret['temp_folder_path'] . $this->getSystemInitialization()->getSignatureFile();
+            $this->getSystemFunctions()->addToPrimeMoverZipPackage($ret['target_zip_path'], false, $signature_path, $ret['temp_folder_path'], true, false, true);
+        }
+    }
+ 
+    /**
+     * Sort files by file size
+     * @param RecursiveIteratorIterator $iterator_files
+     * @return Generator
+     */
+    private function sortFiles(RecursiveIteratorIterator $iterator_files)
+    {
+        foreach ($iterator_files as $file) {
+            $pathname = $file->getPathname();
+            if (is_link($pathname)) {
+                continue;
+            }            
+            yield wp_normalize_path($file->getPathname()) => $file->getSize();
+        }
     }
     
     /**
@@ -1026,72 +1130,54 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @return array|array
      */
     public function generateMediaFilesList($ret = [], $blogid_to_export = 0, $start_time = 0)
-    {
-        //ok
+    {          
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        //ok
+        
         $ret = apply_filters('prime_mover_get_export_progress', $ret, $blogid_to_export);
         if (isset($ret['error'])) {
             return $ret;
         }
-        //ok
+        
         $this->getSystemInitialization()->setSlowProcess();
-        //ok
+        
         if ( ! isset($ret['multisite_export_options']) ) {
             $ret['error'] = esc_html__('Error ! Export options not set.', 'prime-mover');
             return $ret;
         }
-        //ok
+        
         if ('dbonly_export' === $ret['multisite_export_options']) {
             return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'copyMediaFiles', 'generateMediaFilesList');
         }
-        //ok
+        
         if ('development_package' === $ret['multisite_export_options']) {
             return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'copyMediaFiles', 'generateMediaFilesList');
         }
-        //ok
-        $blogsdir_exported_blog = $this->getSystemFunctions()->primeMoverGetBlogsDirPath($blogid_to_export);
         
-        //ok
+        $blogsdir_exported_blog = $this->getSystemFunctions()->primeMoverGetBlogsDirPath($blogid_to_export);        
+        
         if ( ! is_dir($blogsdir_exported_blog)) {
             $ret['error'] = esc_html__('Uploads directory of this blog does not seem to exist.', 'prime-mover');
             return $ret;
         }
-        //ok
-        $this->getSystemFunctions()->temporarilyIncreaseMemoryLimits();
         
-        //ok
+        $this->getSystemFunctions()->temporarilyIncreaseMemoryLimits();        
+        
         $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Generating export files list..', 'prime-mover'), 'export' );
         $iterator = new RecursiveDirectoryIterator($blogsdir_exported_blog);
         $iterator->setFlags(RecursiveDirectoryIterator::SKIP_DOTS);
-        //ok
+        
         $iterator_files = new RecursiveIteratorIterator($iterator);
         $iterator_folders = new RecursiveIteratorIterator($iterator, RecursiveIteratorIterator::SELF_FIRST);
+  
+        $sorted_files_array = iterator_to_array($this->sortFiles($iterator_files));
+        asort($sorted_files_array);
+        $sorted_files_array = array_keys($sorted_files_array);
         
-        $iterator_file_size = iterator_count($iterator_files);
-        $files_array = new SplFixedArray($iterator_file_size);
-        
-        $k = 0;
-        foreach ($iterator_files as $file) {
-            $files_array[$k] = $file->getPathname();
-            $k++;
-        }
-        
-        $prime_mover_iterator = $this->getIterators();
-        $prime_mover_iterator->insertItems($files_array);
-        $sorted_files_count = $prime_mover_iterator->count();
-        $sorted_files_array = new SplFixedArray($sorted_files_count);
-        
-        $s = 0;
-        while ($prime_mover_iterator->valid()) {
-            $sorted_files_array[$s] = wp_normalize_path($prime_mover_iterator->current());
-            $s++;
-            $prime_mover_iterator->next();
-        }
-        
+        $sorted_files_count = count($sorted_files_array);        
         $total_size = iterator_count($iterator_folders);
+        
         $folder_size = $total_size - $sorted_files_count;
         $folders_array = new SplFixedArray($folder_size);
         
@@ -1103,12 +1189,21 @@ class PrimeMoverExporter implements PrimeMoverExport
             }
         }
         
-        $media_files_list = array_merge($folders_array->toArray(), $sorted_files_array->toArray());
-        $ret['media_files_list'] = $media_files_list;
+        $media_files_list = array_merge($folders_array->toArray(), $sorted_files_array);
+        $ret['media_files_list'] = $media_files_list;        
         
+        if (is_array($this->getCliArchiver()->maybeArchiveMediaByShell())) {
+            $tmpfname = wp_tempnam();
+            $ret['copymedia_shell_tmp_list'] = $tmpfname;
+            foreach ($media_files_list as $file) {
+                file_put_contents($tmpfname, $file . PHP_EOL, FILE_APPEND | LOCK_EX);
+            }
+        }        
+     
+        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'generateMediaFilesList', 'export', $blogid_to_export);        
         return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'copyMediaFiles', 'generateMediaFilesList');
     }
-    
+     
     /**
      * Copy media files of this sub-site to the temporary export folder
      * {@inheritDoc}
@@ -1117,7 +1212,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @audited
      */
     public function copyMediaFiles($ret = [], $blogid_to_export = 0, $start_time = 0)
-    {
+    {        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
@@ -1141,14 +1236,21 @@ class PrimeMoverExporter implements PrimeMoverExport
             return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'generateExportFootprintConfig', 'copyMediaFiles');
         }
         
+        $media_tmp_file = '';
+        if ( ! empty($ret['copymedia_shell_tmp_list']) ) {
+            $media_tmp_file = $ret['copymedia_shell_tmp_list'];
+        }        
+        $shell_progress_key = 'copying_media_shell_started';       
+        
         $blogsdir_exported_blog = $this->getSystemFunctions()->primeMoverGetBlogsDirPath($blogid_to_export);
         $tmp_folderpath = $ret['temp_folder_path'];
-
+        $error_log_path = $this->getSystemInitialization()->getTroubleShootingLogPath('migration');
         $blogsdir_target_copy_path = $tmp_folderpath . $blogid_to_export . DIRECTORY_SEPARATOR;
   
         $exportdir_slug = $this->getSystemInitialization()->getMultisiteExportFolderSlug();
         $importdir_slug = $this->getSystemInitialization()->getUploadTmpPathSlug();
-        $skip = [$exportdir_slug, $importdir_slug];
+        $download_tmp_slug = $this->getSystemInitialization()->getTmpDownloadsFolderSlug();
+        $skip = [$exportdir_slug, $importdir_slug, $download_tmp_slug];
         if (is_multisite()) {
             $skip = [];
         }        
@@ -1161,15 +1263,20 @@ class PrimeMoverExporter implements PrimeMoverExport
         $ret['media_export'] = true;
         $zipfile = "media.zip";
         $zippath = $ret['temp_folder_path'] . $zipfile;
-        $encrypt_media = apply_filters('prime_mover_enable_media_encryption', false, $ret);
-        $ret['encrypted_media'] = $encrypt_media;
-        $copying_media_started = false;
         
-        if (isset($ret['media_files'])) {
+        $encrypt_media = apply_filters('prime_mover_enable_media_encryption', false, $ret);
+        $ret['encrypted_media'] = $encrypt_media;                
+        $copymediabyshell = $this->getCliArchiver()->maybeArchiveMediaByShell();
+        
+        $copying_media_started = false;         
+        if (is_array($copymediabyshell) && isset($ret[$shell_progress_key]) && $ret[$shell_progress_key]) {
+            $copying_media_started = true; 
+        }
+        if (isset($ret['media_files']) && ! $copymediabyshell) {
             $copying_media_started = true;
             $files = $ret['media_files'];
             $counted = count($files);
-        } elseif (isset($ret['media_files_list'])) {
+        } elseif (isset($ret['media_files_list']) && ! $copying_media_started) {
             
             $files = $ret['media_files_list'];
             unset($ret['media_files_list']);
@@ -1177,39 +1284,65 @@ class PrimeMoverExporter implements PrimeMoverExport
             $counted = count($files);
             $ret['total_media_files'] = $counted;
             
-        } else {            
+        } elseif ( ! $copying_media_started) {
             $ret['error'] = esc_html__('Error ! Media files list does not exist.', 'prime-mover');
-            return $ret;            
-        }
-        
-        $percent = "0%";
-        if ($copying_media_started && isset($ret['total_media_files'])) {
-            $progress = $ret['total_media_files'] - $counted;
-            $percent = floor(($progress / $ret['total_media_files']) * 100) . '%';
-        }
-        
-        $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Archiving %d files, %s done.', 'prime-mover'), $counted, $percent), 'export' );
-        $batch_archive = (int)PRIME_MOVER_BATCH_COPY_MEDIA_ARCHIVE;
-        $zipped_result = $this->getSystemChecks()->primeMoverZipDirectory($blogsdir_exported_blog, $zippath, $encrypt_media, 
-            $files, $copying_media_started, true, $batch_archive, $ret, $exclusion_rules, 'exporting_media', $start_time);
-        
-        $files = $zipped_result['returned_array']; 
-        $ret['media_files'] = $files;        
-        $ret['blogsdir_target_copy_path'] = $blogsdir_target_copy_path;   
-        if (isset($zipped_result['batch_bytes'])) {
-            $ret['batch_bytes'] = $zipped_result['batch_bytes']; 
-        }             
-        $this->getSystemInitialization()->testRequestTerminateTimeout();
-        
-
-        if (empty($files)) {
-            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'generateExportFootprintConfig', 'copyMediaFiles');
-        
-        } else {            
-            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'copyMediaFiles', 'generateMediaFilesList');
+            return $ret;           
         }        
-    }
+        
+        $process_methods = [];
+        $process_methods['current'] = 'copyMediaFiles';
+        $process_methods['previous'] = 'generateMediaFilesList';
+        $process_methods['next'] = 'generateExportFootprintConfig';
+        $task = esc_html__('Copying', 'prime-mover');
+        
+        if (is_array($copymediabyshell)) {            
+            return $this->getCliArchiver()->doShellArchivingTasks($copymediabyshell, $ret, $shell_progress_key, $blogid_to_export, $encrypt_media, $blogsdir_exported_blog, 'media', $zippath,
+                $error_log_path, $media_tmp_file, $process_methods, true, $exclusion_rules, $task);
+        } else {
+            
+            $percent = "0%";
+            if ($copying_media_started && isset($ret['total_media_files'])) {
+                $progress = $ret['total_media_files'] - $counted;
+                $percent = floor(($progress / $ret['total_media_files']) * 100) . '%';
+            }
+            $text_files = esc_html__('file', 'prime-mover');
+            if (isset($counted) && $counted > 1) {
+                $text_files = esc_html__('files', 'prime-mover');
+            }
+            $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Archiving %d %s, %s done.', 'prime-mover'), $counted, $text_files, $percent), 'export' );
+            
+            $batch_archive = (int)PRIME_MOVER_BATCH_COPY_MEDIA_ARCHIVE;
+            $zipped_result = $this->getSystemChecks()->primeMoverZipDirectory($blogsdir_exported_blog, $zippath, $encrypt_media,
+                $files, $copying_media_started, true, $batch_archive, $ret, $exclusion_rules, 'exporting_media', $start_time);
+            
+            $files = $zipped_result['returned_array'];
+            $ret['media_files'] = $files;
+            $ret['blogsdir_target_copy_path'] = $blogsdir_target_copy_path;
+            if (isset($zipped_result['batch_bytes'])) {
+                $ret['batch_bytes'] = $zipped_result['batch_bytes'];
+            }            
+            $this->getSystemInitialization()->testRequestTerminateTimeout();            
+            if (empty($files)) {
+                $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'copyMediaFiles', 'export', $blogid_to_export);
+                return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'generateExportFootprintConfig', 'copyMediaFiles');
+                
+            } else {                
+                
+                return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'copyMediaFiles', 'generateMediaFilesList');
+            }        
+        }       
+    }    
     
+    /**
+     * Get error log path
+     * @param number $blog_id
+     * @return string
+     */
+    private function getErrorLogPath($blog_id = 0)
+    {
+        $error_log = $this->getSystemInitialization()->getErrorLogFile($blog_id);
+        return $this->getProgressHandlers()->getShutDownUtilities()->getPrimeMoverErrorPath($blog_id, $error_log);
+    }
     /**
      *
      * Generate footprint data of activated plugins and themes of this sub-site export
@@ -1219,7 +1352,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @audited
      */
     public function generateExportFootprintConfig($ret = [], $blogid_to_export = 0, $start_time = 0)
-    {
+    {        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
@@ -1227,52 +1360,75 @@ class PrimeMoverExporter implements PrimeMoverExport
         if (isset($ret['error'])) {
             return $ret;
         }
-        
         $this->getSystemInitialization()->setSlowProcess();
-        $tmp_folderpath = $ret['temp_folder_path'];
+        $tmp_folderpath = $ret['temp_folder_path'];        
+        
         $export_system_footprint = $this->getSystemChecks()->primeMoverGenerateSystemFootprint($blogid_to_export, $tmp_folderpath, $ret);
         
         $footprint_analysis = $this->getSystemFunctions()->primeMoverValidateFootprintData($export_system_footprint);
-        $valid_system_footprint = $footprint_analysis['overall_valid'];        
+        $valid_system_footprint = $footprint_analysis['overall_valid'];
         $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Generating config', 'prime-mover'), 'export' );
-       
-        if (true === $valid_system_footprint) {   
-            
-            $export_system_footprint['exported_db_tables'] = $ret['exported_db_tables'];
-            $ret['export_system_footprint'] = $export_system_footprint;
-            $construct_message = json_encode(apply_filters('prime_mover_filter_export_footprint', $export_system_footprint, $ret, $blogid_to_export));
-
-            global $wp_filesystem;
-            $put_results = $wp_filesystem->put_contents($tmp_folderpath . 'footprint.json', $construct_message);
-            $blog_id_otherfiles = $blogid_to_export;
-            
-            /**
-             * Added footprint config to Prime Mover package zip and delete afterwards
-             */
-            $this->getSystemFunctions()->addToPrimeMoverZipPackage($ret['target_zip_path'], false, $tmp_folderpath . 'footprint.json', $tmp_folderpath, true, false);
-            
-            if ( ! empty($ret['prime_mover_export_targetid']) ) {
-                $blog_id_otherfiles = $ret['prime_mover_export_targetid'];
-            }
-            do_action( 'prime_mover_write_otherfiles', $tmp_folderpath, $blog_id_otherfiles, $export_system_footprint, $ret );
-            
-            if (false === $put_results) {
-                $ret['error'] = esc_html__('Error putting footprint files.', 'prime-mover');
-                return $ret;
-            }
-        } else {
+        
+        if ( false === $valid_system_footprint ) {
             $ret['error'] = $footprint_analysis['errors'];
             return $ret;
         }
         
-        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'generateExportFootprintConfig', $this);
+        $export_system_footprint['exported_db_tables'] = $ret['exported_db_tables'];
+        unset($ret['exported_db_tables']);
+        $ret['export_system_footprint'] = $export_system_footprint;
+        $construct_message = json_encode(apply_filters('prime_mover_filter_export_footprint', $export_system_footprint, $ret, $blogid_to_export));
         
-        /**
-         * Export not yet done, mark as ongoing and save ongoing progress
-         */       
-        return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'optionallyExportPluginsThemes', 'generateExportFootprintConfig');
+        global $wp_filesystem;
+        $put_results = $wp_filesystem->put_contents($tmp_folderpath . 'footprint.json', $construct_message);
+        if (false === $put_results) {
+            $ret['error'] = esc_html__('Error putting footprint files.', 'prime-mover');
+            return $ret;
+        }             
+        
+        $copymediabyshell = $this->getCliArchiver()->maybeArchiveMediaByShell();        
+        $source = $tmp_folderpath . 'footprint.json';        
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'generateExportFootprintConfig', $this, true);
+        $this->writeOtherFiles($ret, $blogid_to_export);
+        
+        if (is_array($copymediabyshell)) {             
+            $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'generateExportFootprintConfig', 'export', $blogid_to_export);
+            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'optionallyExportPluginsThemes', 'generateExportFootprintConfig');
+            
+        } else {       
+            
+            $this->generateExportFootPrintHelper($ret, $source);
+            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'optionallyExportPluginsThemes', 'generateExportFootprintConfig');
+        }           
+    }
+    
+    /**
+     * Write other files on footprint config
+     * @param array $ret
+     * @param number $blogid_to_export
+     */
+    public function writeOtherFiles($ret = [], $blogid_to_export = 0)
+    {
+        $blog_id_otherfiles = $blogid_to_export;
+        $export_system_footprint = $ret['export_system_footprint'];
+        $tmp_folderpath = $ret['temp_folder_path'];
+        if ( ! empty($ret['prime_mover_export_targetid']) ) {
+            $blog_id_otherfiles = $ret['prime_mover_export_targetid'];
+        }
+        do_action( 'prime_mover_write_otherfiles', $tmp_folderpath, $blog_id_otherfiles, $export_system_footprint, $ret );
     }
   
+    /**
+     * Footprint archiving helper
+     * @param array $ret
+     * @param string $tmp_folderpath
+     */
+    public function generateExportFootPrintHelper($ret = [], $source = '')
+    {
+        $tmp_folderpath = $ret['temp_folder_path'];
+        $this->getSystemFunctions()->addToPrimeMoverZipPackage($ret['target_zip_path'], false, $source, $tmp_folderpath, true, false); 
+    }
+    
     /**
      * Finalizing media archive
      * @param array $ret
@@ -1281,7 +1437,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @audited
      */
     public function finalizingMediaArchive($ret = [], $blogid_to_export = 0, $start_time = 0)
-    {
+    {        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
@@ -1294,10 +1450,13 @@ class PrimeMoverExporter implements PrimeMoverExport
         if ( ! empty($ret['media_export']) ) {
             $media_export = $ret['media_export'];
         }
-        if ( ! $media_export ) {
+        if ( ! $media_export || is_array($this->getCliArchiver()->maybeArchiveMediaByShell())) {
             /**
-             * Not exporting media, skip
+             * Not exporting media or media archive already added in CLI, skip
              */
+            if ( ! empty($ret['export_system_footprint']) ) {
+                unset($ret['export_system_footprint']);
+            }
             return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'zippedFolder', 'finalizingMediaArchive');
         }
         
@@ -1316,7 +1475,8 @@ class PrimeMoverExporter implements PrimeMoverExport
         }
         
         $this->getSystemFunctions()->addToPrimeMoverZipPackage($ret['target_zip_path'], false, $zippath, $ret['temp_folder_path'], true, false, true);
-                
+        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'finalizingMediaArchive', 'export', $blogid_to_export);
+        
         return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'zippedFolder', 'finalizingMediaArchive');
     }
     
@@ -1326,10 +1486,9 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @see PrimeMoverExport::zippedFolder()
      * @compatible 5.6
      * @audited
-     * @deprecated
      */
     public function zippedFolder($ret = [], $blogid_to_export = 0, $start_time = 0)
-    {
+    {        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
@@ -1337,14 +1496,30 @@ class PrimeMoverExporter implements PrimeMoverExport
         if (isset($ret['error'])) {            
             return $ret;
         }
+        $shell_progress_key = 'zipping_main_directory_started';
+        $copymediabyshell = $this->getCliArchiver()->maybeArchiveMediaByShell();
+        $error_log_path = $this->getSystemInitialization()->getTroubleShootingLogPath('migration');
         
-        /**
-         * @since 1.0.6
-         * This method is deprecated and no longer needed, bail out
-         * Export not yet done, mark as ongoing and save ongoing progress
-         */
-
-        return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'deleteTemporaryFolder', 'zippedFolder');
+        if ( ! isset($ret[$shell_progress_key])) {
+            $media_tmp_file = $this->createTmpShellFile();
+        } else {
+            $media_tmp_file = $ret['media_tmp_file'];
+        }
+ 
+        $process_methods = [];
+        $process_methods['current'] = 'zippedFolder';
+        $process_methods['previous'] = 'finalizingMediaArchive';
+        $process_methods['next'] = 'deleteTemporaryFolder';
+        
+        if (is_array($copymediabyshell)) {            
+            
+            return $this->getCliArchiver()->doShellArchivingTasks($copymediabyshell, $ret, $shell_progress_key, $blogid_to_export, false, $ret['temp_folder_path'], 'main directory', $ret['target_zip_path'],
+                $error_log_path, $media_tmp_file, $process_methods, false);
+            
+        } else {
+            $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'zippedFolder', 'export', $blogid_to_export);
+            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'deleteTemporaryFolder', 'zippedFolder');
+        }       
     }
     
     /**
@@ -1355,31 +1530,65 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @audited
      */
     public function deleteTemporaryFolder($ret = [], $blogid_to_export = 0, $start_time = 0)
-    {
+    {        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
+        
         $ret = apply_filters('prime_mover_get_export_progress', $ret, $blogid_to_export);
         if (isset($ret['error'])) {            
             return $ret;
         }
-        $this->getSystemInitialization()->setSlowProcess();
         
-        global $wp_filesystem;        
-        $tmp_folderpath = $ret['temp_folder_path'];
-        $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Deleting temp folder', 'prime-mover'), 'export' );
+        $shell_progress_key = 'deleting_tmp_dir_started';
+        $copymediabyshell = $this->getCliArchiver()->maybeArchiveMediaByShell();
+        $error_log_path = $this->getSystemInitialization()->getTroubleShootingLogPath('migration');
+        $deletion_started = false;
         
-        $delete_result = $wp_filesystem->rmdir($tmp_folderpath, true);
-        if (false === $delete_result) {
-            $ret['error'] = esc_html__('Unable to delete temporary directory', 'prime-mover');
-            return $ret;
+        if ( ! isset($ret[$shell_progress_key])) {
+            $media_tmp_file = $this->createTmpShellFile();            
+        } else {
+            $deletion_started = true;
+            $media_tmp_file = $ret['media_tmp_file'];
         }
-        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'deleteTemporaryFolder', $this);        
-
-        /**
-         * Export not yet done, mark as ongoing and save ongoing progress
-         */
-        return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'generateDownloadUrl', 'deleteTemporaryFolder');
+        
+        if ( ! $deletion_started ) {
+            global $wp_filesystem;
+            $tmp_folderpath = $ret['temp_folder_path'];
+            $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Deleting temp folder', 'prime-mover'), 'export' );
+            $hash_path = $ret['temp_folder_path'] . 'hash.txt';
+            
+            if ($this->getSystemFunctions()->nonCachedFileExists($hash_path)) {
+                $ret['computed_export_hash'] = $wp_filesystem->get_contents($hash_path);
+            }
+        }
+        
+        $process_methods = [];
+        $process_methods['current'] = 'deleteTemporaryFolder';
+        $process_methods['previous'] = 'zippedFolder';
+        $process_methods['next'] = 'generateDownloadUrl';
+        
+        $this->getSystemInitialization()->setSlowProcess();  
+        $task = esc_html__('Deleting', 'prime-mover');
+        
+        if (is_array($copymediabyshell)) {
+            
+            return $this->getCliArchiver()->doShellArchivingTasks($copymediabyshell, $ret, $shell_progress_key, $blogid_to_export, false, $ret['temp_folder_path'], 'temp directory', $ret['target_zip_path'],
+                $error_log_path, $media_tmp_file, $process_methods, false, [], $task);
+            
+        } else {
+            
+            $delete_result = $wp_filesystem->rmdir($tmp_folderpath, true);
+            if (false === $delete_result) {
+                $ret['error'] = esc_html__('Unable to delete temporary directory', 'prime-mover');
+                return $ret;
+            }
+            
+            do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'deleteTemporaryFolder', $this, true);            
+            $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'deleteTemporaryFolder', 'export', $blogid_to_export);
+            
+            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'generateDownloadUrl', 'deleteTemporaryFolder');            
+        }          
     }
     
     /**
@@ -1394,13 +1603,12 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @audited
      */
     public function generateDownloadUrl($ret = [], $blogid_to_export = 0, $start_time = 0)
-    {
+    {        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
         $ret = apply_filters('prime_mover_get_export_progress', $ret, $blogid_to_export);
-        if (isset($ret['error'])) {
-            //Errors now detected, bail out and inform user
+        if (isset($ret['error'])) {           
             return $ret;
         }
         $this->getSystemInitialization()->setSlowProcess();
@@ -1410,7 +1618,12 @@ class PrimeMoverExporter implements PrimeMoverExport
 
         $download_nonce = wp_create_nonce('prime_mover_download_package_' . $blogid_to_export);
         $export_directory_on = $this->isExportDirectoryOn($ret);
-        $hash = $this->getSystemFunctions()->sha256File($results);
+        
+        if (isset($ret['computed_export_hash'])) {
+            $hash = $ret['computed_export_hash'];
+        } else {
+            $hash = $this->getSystemFunctions()->hashString($ret['temp_folder_path']);
+        }        
        
         $args = [
             'prime_mover_download_nonce' => $download_nonce,
@@ -1426,13 +1639,16 @@ class PrimeMoverExporter implements PrimeMoverExport
         $ret['download_url'] = $download_url;
         
         $results = str_replace(wp_normalize_path($this->getSystemInitialization()->getMultisiteExportFolderPath()), '', $results);
+        $generatedFilename = $this->getSystemFunctions()->createFriendlyName($blogid_to_export, $results);
+        
+        $ret['generated_filename'] = $generatedFilename;
         update_option($hash, $results);
+        update_option($hash . "_filename", $generatedFilename);
+        
         do_action('prime_mover_after_generating_download_url', $results, $hash, $blogid_to_export, $export_directory_on, $ret);
-        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'generateDownloadUrl', $this);
-
-        /**
-         * Export not yet done, mark as ongoing and save ongoing progress
-         */        
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'generateDownloadUrl', $this, true);
+  
+        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'generateDownloadUrl', 'export', $blogid_to_export);        
         return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'doPostExportProcessing', 'generateDownloadUrl');
     }
     
@@ -1462,28 +1678,25 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itDoPostExportProcessingWhenUsingDefaultDir()
      */
     public function doPostExportProcessing($ret = [], $blogid_to_export = 0, $start_time = 0)
-    {
+    {        
         $ret = apply_filters('prime_mover_get_export_progress', $ret, $blogid_to_export);
         $export_directory_on = $this->isExportDirectoryOn($ret);
         $this->getSystemInitialization()->setSlowProcess();
         
         $ret = apply_filters('prime_mover_post_export_processing', $ret, $blogid_to_export, $export_directory_on, $start_time);
-        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'doPostExportProcessing', $this);
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', 'doPostExportProcessing', $this, true);
         
         if ( ! empty($ret['dropbox_resume_upload']) ) {
             
             return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, 'doPostExportProcessing', 'generateDownloadUrl');
             
         } else {
-            
-            /**
-             * Last step return without saving anymore
-             * And clean up the progress
-             */
+            $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'doPostExportProcessing', 'export', $blogid_to_export); 
+            $this->getSystemChecks()->computePerformanceStats($blogid_to_export, $ret, 'export');
             
             return $this->cleanUpProgressForFinalReturn($ret);
         }       
-    }
+    }   
     
     /**
      * Save and return export progress data

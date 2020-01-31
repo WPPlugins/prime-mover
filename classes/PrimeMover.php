@@ -24,45 +24,21 @@ if (! defined('ABSPATH')) {
  */
 class PrimeMover
 {
-    private $system_authorization;
     private $hooked_methods;
     private $system_processors;
-    private $system_initialization;
-    private $importer;
-    private $exporter;
-    private $system_functions;
-    private $system_checks;
     
     /**
      * Constructor
-     * @param PrimeMoverSystemAuthorization $system_authorization
      * @param PrimeMoverHookedMethods $hooked_methods
      * @param PrimeMoverSystemProcessors $system_processors
-     * @param PrimeMoverSystemInitialization $system_initialization
-     * @param PrimeMoverImporter $importer
-     * @param PrimeMoverExporter $exporter
-     * @param PrimeMoverSystemFunctions $system_functions
-     * @param PrimeMoverSystemChecks $system_checks
      */
-    public function __construct(
-        PrimeMoverSystemAuthorization $system_authorization,
+    public function __construct(        
         PrimeMoverHookedMethods $hooked_methods,
-        PrimeMoverSystemProcessors $system_processors,
-        PrimeMoverSystemInitialization $system_initialization,
-        PrimeMoverImporter $importer,
-        PrimeMoverExporter $exporter,
-        PrimeMoverSystemFunctions $system_functions,
-        PrimeMoverSystemChecks $system_checks
+        PrimeMoverSystemProcessors $system_processors
     ) 
     {
-        $this->system_authorization = $system_authorization;
         $this->hooked_methods = $hooked_methods;
         $this->system_processors = $system_processors;
-        $this->system_initialization = $system_initialization;
-        $this->importer = $importer;
-        $this->exporter = $exporter;
-        $this->system_functions = $system_functions;
-        $this->system_checks = $system_checks;
     }
     
     /**
@@ -72,7 +48,7 @@ class PrimeMover
      */
     public function getSystemAuthorization()
     {
-        return $this->system_authorization;
+        return $this->getHookedMethods()->getSystemAuthorization();
     }
 
     /**
@@ -102,7 +78,7 @@ class PrimeMover
      */
     public function getSystemInitialization()
     {
-        return $this->system_initialization;
+        return $this->getHookedMethods()->getSystemInitialization();
     }
     
     /**
@@ -112,7 +88,7 @@ class PrimeMover
      */
     public function getImporter()
     {
-        return $this->importer;
+        return $this->getSystemProcessors()->getImporter();
     }
 
     /**
@@ -122,7 +98,7 @@ class PrimeMover
      */
     public function getExporter()
     {
-        return $this->exporter;
+        return $this->getSystemProcessors()->getExportUtilities()->getExporter();
     }
     
     /**
@@ -132,7 +108,7 @@ class PrimeMover
      */
     public function getSystemFunctions()
     {
-        return $this->system_functions;
+        return $this->getSystemProcessors()->getSystemFunctions();
     }
     
     /**
@@ -142,7 +118,7 @@ class PrimeMover
      */
     public function getSystemChecks()
     {
-        return $this->system_checks;
+        return $this->getHookedMethods()->getSystemChecks();
     }
     
     /**
@@ -152,7 +128,7 @@ class PrimeMover
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itAddsInitHooksOnSingleSite() (updated 1.0.4)
      */
     public function primeMoverLoadHooks()
-    {
+    {        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
@@ -178,11 +154,15 @@ class PrimeMover
         
         /** System Initialization hooks */
         add_action('init', [$this, 'primeMoverCreateFolder'], 1);
+        add_action('init', [$this, 'primeMoverCreateTmpDownloadsFolder'], 1);        
         add_action('admin_init', [$this, 'multisiteInitializeWpFilesystemApi']);
+        add_action('init', [$this, 'multisiteInitializeWpFilesystemApiCli']);
+        add_action('admin_init', [$this, 'initializeSiteExportDirectory'], 10);
         add_action('admin_init', [$this, 'initializeExportDirectoryProtection'], 11);
         add_action('admin_init', [$this, 'initializeTroubleShootingLog'], 12);
         add_action('admin_init', [$this, 'initializeSiteInfoLog'], 13);
         add_action('admin_init', [$this, 'initializeExportDirIdentity'], 14);
+        add_action('admin_init', [$this, 'initializeCliMustUsePlugin'], 15);
         
         /** Initialize importer hooks */
         add_action('init', [$this, 'importerHooks']);
@@ -212,11 +192,12 @@ class PrimeMover
         add_action('admin_enqueue_scripts', [$this, 'removeDistractionsOnSettingsPage'], 5, 1);
         
         /** Translation-ready */
-        add_action('init', [$this, 'loadPluginTextdomain']);
-    }
-
+        add_action('init', [$this, 'loadPluginTextdomain']);        
+    }   
+    
     /**
      * Load plugin text domain
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itLoadsPluginTextDomain()
      */
     public function loadPluginTextdomain()
     {
@@ -225,6 +206,7 @@ class PrimeMover
     
     /**
      * Settings page cleanup
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itRemovesDistractionOnSettingsPage()
      */
     public function removeDistractionsOnSettingsPage()
     {
@@ -233,6 +215,7 @@ class PrimeMover
     
     /**
      * Add menu page
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itAddsMenuPage() :
      */
     public function addMenuPage()
     {
@@ -246,6 +229,9 @@ class PrimeMover
     
     /**
      * Add export - import option to single site
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itAddsExportImportSingleSiteOption()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itDoesNotAddExportImportSingleOptionInMultisite() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itDoesNotExportImportSingleOptionIfNotCorrectPage() 
      */
     public function addExportImportOptionsSingleSite()
     {
@@ -266,6 +252,7 @@ class PrimeMover
      * @param array $column_headers
      * @return array|void|string
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itAddsNetworkColumns()
      */
     public function primeMoverAddNetworkColumn($column_headers = [])
     {
@@ -374,9 +361,21 @@ class PrimeMover
     {
         $this->getSystemInitialization()->primeMoverCreateFolder();
     }
+    public function primeMoverCreateTmpDownloadsFolder()
+    {
+        $this->getSystemInitialization()->primeMoverCreateTmpDownloadsFolder();
+    }
     public function multisiteInitializeWpFilesystemApi()
     {
         $this->getSystemInitialization()->multisiteInitializeWpFilesystemApi();
+    }
+    public function multisiteInitializeWpFilesystemApiCli()
+    {
+        $this->getSystemInitialization()->multisiteInitializeWpFilesystemApiCli();
+    }
+    public function initializeSiteExportDirectory()
+    {
+        $this->getSystemFunctions()->initializeSiteExportDirectory();
     }
     public function initializeExportDirectoryProtection()
     {
@@ -394,6 +393,28 @@ class PrimeMover
     {
         $this->getSystemInitialization()->initializeExportDirIdentity();
     }
+    
+    public function initializeCliMustUsePlugin()
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        if (! $this->getExporter()->getCliArchiver()->maybeArchiveMediaByShell()) {
+            return;
+        }
+        $must_use_cli_script = $this->getSystemInitialization()->getCliMustUsePluginPath();
+        if ($this->getSystemFunctions()->nonCachedFileExists($must_use_cli_script) && md5_file($must_use_cli_script) === md5_file(PRIME_MOVER_MUST_USE_PLUGIN_SCRIPT)) {
+            return;
+        }
+        global $wp_filesystem;
+        if ( ! $this->getSystemFunctions()->isWpFileSystemUsable($wp_filesystem)) {
+            return;
+        }
+        if (wp_mkdir_p(WPMU_PLUGIN_DIR)) {
+            $wp_filesystem->copy(PRIME_MOVER_MUST_USE_PLUGIN_SCRIPT, $must_use_cli_script, true);
+        }
+    }
+    
     /************
      * IMPORTERS*
      * **********

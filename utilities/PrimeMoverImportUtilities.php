@@ -91,7 +91,8 @@ class PrimeMoverImportUtilities
             return;
         }
         add_action('prime_mover_render_import_button', [$this, 'showCoreImportButton'], 10, 1);
-        add_filter('prime_mover_import_plugins', [ $this, 'primeMoverImportPluginsFunc' ], 10, 3);
+        add_filter('prime_mover_import_plugins', [ $this, 'primeMoverImportPluginsFunc' ], 10, 4);
+        add_action('prime_mover_import_plugins_by_shell', [ $this, 'primeMoverImportPluginsFunc' ], 10, 5);
         add_action('prime_mover_import_themes', [ $this, 'primeMoverImportThemesFunc' ], 10, 2);
         
         add_action('prime_mover_do_after_import_button', [ $this, 'importWarnMismatchSite'], 3, 1);
@@ -111,8 +112,20 @@ class PrimeMoverImportUtilities
         add_filter('prime_mover_filter_upload_phrase', [$this, 'singleSiteUploadInfoCompat'], 10, 3);
         
         add_filter('prime_mover_ajax_rendered_js_object', [$this, 'setImportProcessError'], 110, 1 );
+        add_filter('prime_mover_ajax_rendered_js_object', [$this, 'setImportMethodLists'], 110, 1 );
     }    
 
+    /**
+     * Set import methods list
+     * @param array $args
+     * @return array
+     */
+    public function setImportMethodLists($args = [])
+    {
+        $args['prime_mover_import_method_lists'] = $this->getImporter()->getSystemInitialization()->getPrimeMoverImportMethods();        
+        return $args;
+    }
+    
     /**
      * Setup ongoing import process error
      * @param array $args
@@ -229,7 +242,7 @@ class PrimeMoverImportUtilities
      */
     public function markedUpdateTrackerCompleted() 
     {        
-        $this->getImporter()->getProgressHandlers()->updateTrackerProgress(esc_html__('Import done.', 'prime-mover'));         
+        $this->getImporter()->getProgressHandlers()->updateTrackerProgress(esc_html__('Finalizing restore..', 'prime-mover'));         
         $this->getImporter()->getSystemInitialization()->setProcessingDelay(3);
     }
     
@@ -372,8 +385,8 @@ class PrimeMoverImportUtilities
           esc_html__('to upload this package based on your upload speed.', 'prime-mover'); ?></p>
           <?php if ( false === apply_filters('prime_mover_is_loggedin_customer', false)) { ?>
           <p class="js-prime-mover-upload-option-selected prime-mover-upload-option-selected">
-              <a target="_blank" class="prime-mover-external-link" href="<?php echo esc_url(PRIME_MOVER_PRICING_PAGE); ?>">
-              <?php echo esc_html__('Upgrade to premium version to use faster migration options.', 'prime-mover');?></a></p>  
+              <a target="_blank" href="<?php echo esc_url($this->getImporter()->getSystemFunctions()->getUpgradeUrl()); ?>">
+              <?php echo esc_html__('Upgrade to PRO version to use faster migration options.', 'prime-mover');?></a></p>  
           <?php 
           }
           ?>        
@@ -516,19 +529,20 @@ class PrimeMoverImportUtilities
     }
         
     /**
-     * Import plugins based on the package
+     * Import plugins
      * @param array $import_data
      * @param number $blog_id
      * @param boolean $copying_plugins_started
+     * @param number $start
+     * @param boolean $shell_mode
      * @return array
      */
-    public function primeMoverImportPluginsFunc($import_data = [], $blog_id = 0, $copying_plugins_started = false)
-    {                
+    public function primeMoverImportPluginsFunc($import_data = [], $blog_id = 0, $copying_plugins_started = false, $start = 0, $shell_mode = false)
+    {          
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             $import_data['error'] = esc_html__('Unauthorized', 'prime-mover');
             return $import_data;
         }
-        
         if (false === $this->maybeImportPlugins($import_data)) {
             return $import_data;
         }
@@ -541,7 +555,7 @@ class PrimeMoverImportUtilities
             $import_data['plugins_to_copy'] = $plugins;
             $import_data['package_include_plugins'] = $include_plugins;
             
-        } else {                
+        } else {  
             $plugins = $import_data['plugins_to_copy'];
             $include_plugins = $import_data['package_include_plugins'];            
         }
@@ -551,6 +565,11 @@ class PrimeMoverImportUtilities
             $import_data['total_plugins_to_copy'] = count($plugins);
         }
        
+        $processed = 0;
+        if (isset($import_data['single_plugin_import_processed'])) {
+            $processed = $import_data['single_plugin_import_processed'];
+        }
+        
         $lock_file = $this->getImporter()->getSystemInitialization()->getProcessingPluginPath();        
         global $wp_filesystem;
 
@@ -570,21 +589,24 @@ class PrimeMoverImportUtilities
                 $progress = $import_data['total_plugins_to_copy'] - $counted;
                 $percent = round(($progress / $import_data['total_plugins_to_copy']) * 100, 0) . '%';
             }
-            
-            $this->getImporter()->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Importing %d plugins, %s done.', 'prime-mover'), $counted, $percent), 'import' );
+            $text_files = esc_html__('plugin', 'prime-mover');
+            if (isset($counted) && $counted > 1) {
+                $text_files = esc_html__('plugins', 'prime-mover');
+            }
+            $this->getImporter()->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Importing %d remaining %s, %s done.', 'prime-mover'), $counted, $text_files, $percent), 'import' );
            
             $count = 0;
             foreach ($plugins as $k => $plugin) { 
-                if (1 === $count) {                    
+                
+                if (1 === $count && false === $shell_mode) {
                     break;
                 } 
-                
-                $plugin_path_target = $this->getExportUtilities()->getPluginFullPath($plugin, false);
-                
+                $plugin_path_target = $this->getExportUtilities()->getPluginFullPath($plugin, false);                
                 $ds = DIRECTORY_SEPARATOR;
                 if ($this->getExportUtilities()->isPluginFile($plugin_path_target)) {
                     $ds = '';
                 }
+                
                 $plugin_dirname = basename($plugin_path_target);
                 if ($ds) {
                     $plugin_dirname = dirname($plugin) . $ds;
@@ -598,21 +620,24 @@ class PrimeMoverImportUtilities
                 }               
                 
                 $this->getImporter()->getSystemFunctions()->enableMaintenanceDuringImport();
-                $this->getImporter()->getSystemFunctions()->primeMoverDoDelete($plugin_path_target);
+                if ( ! $processed ) {
+                    $this->getImporter()->getSystemFunctions()->primeMoverDoDelete($plugin_path_target);
+                }                
                 
-                if ($ds) {
+                if ($ds && ! $processed) {
                     $plugin_make_directory_result = $wp_filesystem->mkdir($plugin_path_target);
                     if (false === $plugin_make_directory_result) {
                         $count++;
                         unset($plugins[$k]);
                         continue;
                     }
-                }
-                
+                }                
                 $copy_directory_result = '';
-                
-                if ($ds) {
+                do_action('prime_mover_log_processed_events', "COPYING: $plugins_imported_package_path TO: $plugin_path_target", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);                
+                if ($ds && true === $shell_mode) {
                     $copy_directory_result	= $this->getSystemCheckUtilities()->copyDir($plugins_imported_package_path, $plugin_path_target);
+                } elseif ($ds && false === $shell_mode) {
+                    $copy_directory_result	= $this->getSystemCheckUtilities()->copyDir($plugins_imported_package_path, $plugin_path_target, [], [], true, true, $start, $blog_id, $processed, true);                    
                 } else {
                     $copy_directory_result	= $wp_filesystem->copy($plugins_imported_package_path, $plugin_path_target, true);
                 }                
@@ -620,18 +645,28 @@ class PrimeMoverImportUtilities
                     $count++;
                     unset($plugins[$k]);
                     continue;
-                }
+                    
+                } elseif (is_int($copy_directory_result)) {                    
+                    $import_data['single_plugin_import_processed'] = $copy_directory_result;                    
+                    $import_data['plugins_to_copy'] = $plugins;                    
+                    
+                    do_action('prime_mover_log_processed_events', "$plugins_imported_package_path copying timeouts, retrying..", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);                    
+                    $this->getImporter()->getSystemFunctions()->disableMaintenanceDuringImport();                     
+                    return $import_data;
+                    
+                } elseif (true === $copy_directory_result) {
+                    if (isset($import_data['single_plugin_import_processed'])) {
+                        unset($import_data['single_plugin_import_processed']);
+                    }
+                    unset($plugins[$k]);
+                    $count++;
+                }                
                 
-                do_action('prime_mover_log_processed_events', "COPYING: $plugins_imported_package_path TO: $plugin_path_target", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
                 do_action('prime_mover_log_processed_events', "Copy directory result:", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
                 do_action('prime_mover_log_processed_events', $copy_directory_result, $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
                 
-                $this->getImporter()->getSystemFunctions()->disableMaintenanceDuringImport();
-                
-                unset($plugins[$k]);
-                $count++;
+                $this->getImporter()->getSystemFunctions()->disableMaintenanceDuringImport();                
             }   
-            
             $this->unLockFilePlugin($fp, $blog_id = 0);
             
         } else {
@@ -751,6 +786,10 @@ class PrimeMoverImportUtilities
         $blog_id_package = $this->getRealBlogIDFromZipPackage($zip, $blog_id);
         $blog_id_package = (int)$blog_id_package;
         
+        if ( ! $blog_id_package ) {
+            $package_type_data[$blog_id_package] = '';
+            return $package_type_data;
+        }
         if ($blog_id_check && $blog_id_package !== $blog_id) {
             $package_type_data[$blog_id_package] = '';
             return $package_type_data;
@@ -802,12 +841,20 @@ class PrimeMoverImportUtilities
     
     /**
      * Get real blog ID from zip package
-     * @param \ZipArchive $zip
+     * @param mixed $zip
      * @param number $passed_blog_id
+     * @param string $zip_path
      * @return number
      */
-    public function getRealBlogIDFromZipPackage(\ZipArchive $zip, $passed_blog_id = 0)
-    {
+    public function getRealBlogIDFromZipPackage($zip = null, $passed_blog_id = 0, $zip_path = '')
+    {        
+        if ( ! is_a($zip, 'ZipArchive') && $zip_path && file_exists($zip_path)) {
+            $zip = new \ZipArchive();
+            if (true !== $zip->open($zip_path)) {
+                return 0;
+            }
+        }
+        
         $blogidtext_exist = $zip->locateName('blogid.txt', \ZIPARCHIVE::FL_NODIR);
         if ( ! $blogidtext_exist) {
             return 0;    
@@ -817,6 +864,10 @@ class PrimeMoverImportUtilities
         
         if ($read_blog_id) {
             $passed_blog_id = $read_blog_id;
+        }
+        
+        if ($zip_path) {
+            $zip->close();
         }
         
         return $passed_blog_id;
@@ -908,5 +959,49 @@ class PrimeMoverImportUtilities
             return $system_footprint_package_array['site_title'];
         }
         return '';
+    }
+    
+    /**
+     * Analyze if zip should be disabled
+     * @param array $zipmeta
+     * @param boolean $multisite
+     * @param number $blog_id
+     * @return string
+     */
+    public function isZipShouldBeDisabled($zipmeta = [], $multisite = true, $blog_id = 0)
+    {
+        $disabled = '';
+        $zippath = '';
+        if ( ! empty($zipmeta['filepath'] ) ) {
+            $zippath = $zipmeta['filepath'];
+        }
+        $encrypted = $this->isZipPackageDbEncrypted($zippath);
+        $package_description = $this->getZipPackageDescription($zippath, $blog_id, $encrypted, false);
+        if ( ! $package_description ) {
+            $disabled = 'disabled';
+        }
+        return $disabled;
+    }
+    
+    /**
+     * Analyze package type
+     * @param string $disabled
+     * @return string
+     */
+    public function getPackageType($disabled = '')
+    {
+        $package_type = '';
+        if ('disabled' === $disabled) {
+            $package_type = esc_html__('multisite', 'prime-mover');
+            if (is_multisite() ) {
+                $package_type = esc_html__('single-site', 'prime-mover');
+            }
+        } else {
+            $package_type = esc_html__('single-site', 'prime-mover');
+            if (is_multisite() ) {
+                $package_type = esc_html__('multisite', 'prime-mover');
+            }
+        }
+        return $package_type;
     }
 }

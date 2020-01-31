@@ -12,6 +12,7 @@ namespace Codexonics\PrimeMoverFramework\utilities;
  */
 
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverExporter;
+use WP_Error;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -139,11 +140,26 @@ class PrimeMoverExportUtilities
         add_filter('prime_mover_media_resource_is_excluded', [$this, 'maybeExcludeThisMediaResource'], 10, 5);
         
         add_filter('prime_mover_plugins_to_export', [$this, 'getPluginsToExport'], 10, 1);
-        add_filter('prime_mover_export_plugins', [ $this, 'primeMoverExportPluginsFunc' ], 10, 3);
+        add_filter('prime_mover_export_plugins', [ $this, 'primeMoverExportPluginsFuncByParts' ], 10, 4);
         add_filter('prime_mover_filter_basezip_folder', [$this, 'prependPluginsFolderInsideZipArchive'], 10, 4);
         
-        add_action('prime_mover_export_themes', [ $this, 'primeMoverExportThemesFunc' ], 10, 2);        
+        add_action('prime_mover_export_themes', [ $this, 'primeMoverExportThemesFunc' ], 10, 3);        
         add_filter('prime_mover_filter_basezip_folder', [$this, 'prependThemesFolderInsideZipArchive'], 10, 4);
+        
+        add_action('prime_mover_export_plugins_by_shell', [ $this, 'primeMoverExportPluginsFunc' ], 10, 1);
+        add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setExportMethodLists'], 110, 1 );
+    }
+    
+    /**
+     * Set export methods list
+     * @param array $args
+     * @return array
+     */
+    public function setExportMethodLists($args = [])
+    {
+        $args['prime_mover_export_method_lists'] = $this->getExporter()->getSystemInitialization()->getPrimeMoverExportMethods();
+        
+        return $args;
     }
  
     /**
@@ -174,8 +190,9 @@ class PrimeMoverExportUtilities
      * @compatible 5.6
      * @param array $export_data
      * @param string $zippath
+     * @param boolean $shell_mode
      */
-    public function primeMoverExportThemesFunc($export_data = [], $zippath = '')
+    public function primeMoverExportThemesFunc($export_data = [], $zippath = '', $shell_mode = false)
     {
         if (! isset($export_data['export_system_footprint']['stylesheet']) || ! isset($export_data['export_system_footprint']['template'])) {
             return;
@@ -184,21 +201,44 @@ class PrimeMoverExportUtilities
         if (empty($stylesheet) || empty($export_data['temp_folder_path'])) {
             return;
         }        
+  
+        $tmp_folderpath = $export_data['temp_folder_path'];
+        $theme_foldername = $this->getThemeFoldername();
         
-        //There is only one stylesheet active theme
-        $stylesheet_copy = $this->handleThemeCopy($stylesheet, $export_data, $zippath);
+        $themes_target_copy_path = $tmp_folderpath . $theme_foldername . DIRECTORY_SEPARATOR;        
+        $make_directory_result = false;
+        if (true === $shell_mode) {
+            
+            global $wp_filesystem;
+            $make_directory_result = $wp_filesystem->mkdir($themes_target_copy_path);                       
+        }
+        
+        if (false === $make_directory_result && true === $shell_mode) {
+            return;
+        } 
+        
+        if (true === $shell_mode) {
+            $stylesheet_copy = $this->handleThemeCopyShell($stylesheet, $themes_target_copy_path);
+        } else {
+            $stylesheet_copy = $this->handleThemeCopy($stylesheet, $export_data, $zippath);
+        }       
+        
         if ( ! $stylesheet_copy ) {
             return;
         }
-        
-        //Check if a child theme is in use
+
         $using_child_theme = 'no';
         if (isset($export_data['export_system_footprint']['using_child_theme'])) {
             $using_child_theme = $export_data['export_system_footprint']['using_child_theme'];
         }
         if ('yes' === $using_child_theme) {
             $template = $export_data['export_system_footprint']['template'];
-            $this->handleThemeCopy($template, $export_data, $zippath);
+            
+            if (true === $shell_mode) {
+                $this->handleThemeCopyShell($template, $themes_target_copy_path);
+            } else {
+                $this->handleThemeCopy($template, $export_data, $zippath);
+            }            
         }
     }
     
@@ -227,6 +267,33 @@ class PrimeMoverExportUtilities
         }
         
         return false;
+    }
+ 
+    /**
+     * Handle theme copying
+     * @param array $stylesheet
+     * @param string $themes_target_copy_path
+     * @return boolean|mixed|boolean|\WP_Error
+     * @compatible 5.6
+     */
+    private function handleThemeCopyShell(array $stylesheet, $themes_target_copy_path = '')
+    {
+        global $wp_filesystem;
+        $ret = false;
+        $stylesheet_name = key($stylesheet);
+        
+        $path_to_copy = $this->getThemeFullPath($stylesheet_name);
+        if (! $path_to_copy) {
+            return $ret;
+        }
+        $theme_target_copy_path = $themes_target_copy_path . $stylesheet_name . DIRECTORY_SEPARATOR;
+        $theme_make_directory_result = $wp_filesystem->mkdir($theme_target_copy_path);
+        if (false === $theme_make_directory_result) {
+            return $ret;
+        }
+        
+        $ret = $this->getSystemCheckUtilities()->copyDir($path_to_copy, $theme_target_copy_path, [], [], false, false, 0, 0, 0, false);
+        return $ret;
     }
     
     /**
@@ -272,21 +339,123 @@ class PrimeMoverExportUtilities
         }
         return array_keys($plugins);        
     }
-  
+ 
     /**
-     * Export plugins
+     * Export plugins by whole directory (used in shell mode)
+     * @param array $export_data
+     * @compatible 5.6
+     */
+    public function primeMoverExportPluginsFunc($export_data = [])
+    {
+        if (! isset($export_data['export_system_footprint']['plugins'])) {
+            return;
+        }
+        $plugins = $export_data['export_system_footprint']['plugins'];
+        if (empty($plugins) || empty($export_data['temp_folder_path'])) {
+            return;
+        }
+        
+        $tmp_folderpath = $export_data['temp_folder_path'];
+        $plugin_foldername = $this->getPluginFoldername();
+        
+        $plugins_target_copy_path = $tmp_folderpath . $plugin_foldername . DIRECTORY_SEPARATOR;
+        
+        global $wp_filesystem;
+        $make_directory_result = $wp_filesystem->mkdir($plugins_target_copy_path);
+        
+        if (false === $make_directory_result) {
+            return;
+        }
+
+        $plugins = apply_filters('prime_mover_exclude_plugins_in_export', $plugins);
+        $plugins_list = [];
+        if ( ! is_array($plugins) ) {
+            return;
+        }
+        $plugins_list = array_keys($plugins);
+        foreach ($plugins_list as $plugin) {
+            $path_to_copy = $this->getPluginFullPath($plugin);
+            if (! $path_to_copy) {
+                continue;
+            }
+            
+            $ds = DIRECTORY_SEPARATOR;
+            if ($this->isPluginFile($path_to_copy)) {
+                $ds = '';
+            }
+            
+            $plugin_dirname = basename($path_to_copy);
+            $plugin_target_copy_path = $plugins_target_copy_path . $plugin_dirname . $ds;
+            
+            if ($ds) {
+                $plugin_make_directory_result = $wp_filesystem->mkdir($plugin_target_copy_path);
+                if (false === $plugin_make_directory_result) {
+                    continue;
+                }
+            }
+            $copy_directory_result = '';
+            if ($ds) {
+                $copy_directory_result = $this->recurseCopy($path_to_copy, $plugin_target_copy_path);                
+            } else {
+                $copy_directory_result = $wp_filesystem->copy($path_to_copy, $plugin_target_copy_path, true);
+            }
+            
+            if (is_wp_error($copy_directory_result)) {
+                $copying_error = $copy_directory_result->get_error_message();
+                $copying_error_data = $copy_directory_result->get_error_data();
+                if (is_array($copying_error_data)) {
+                    $copying_error_data = implode(',', $copying_error_data);
+                }
+                $error_message = $copying_error . ' ' . $copying_error_data;
+                do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => $error_message] );
+                wp_die();
+            }
+        }
+    }
+    
+    /**
+     * Recursive copy used in shell mode
+     * @param string $src
+     * @param string $dst
+     * @return \WP_Error
+     */
+    public function recurseCopy($src = '', $dst = '') {
+        $dir = opendir($src);   
+        if ( ! is_resource($dir) ) {
+            return new WP_Error( 'recurseCopyCannotOpen', __( 'Recurse copy invalid input resource' ), $src);
+        }
+        @mkdir($dst); 
+        while(false !== ( $file = readdir($dir)) ) {
+            if (( $file != '.' ) && ( $file != '..' )) {
+                if ( is_dir($src . '/' . $file) ) {
+                    $this->recurseCopy($src . '/' . $file,$dst . '/' . $file);
+                }
+                else {
+                    $ret = copy($src . '/' . $file,$dst . '/' . $file);
+                    if (true === $ret) {
+                        do_action('prime_mover_log_processed_events', "File $src SUCCESSFULY COPIED TO $dst", 0, 'export', 'recurseCopy', $this, true);
+                    }
+                }
+            }
+        }
+        closedir($dir);
+    } 
+    
+    /**
+     * Export plugins by parts
      * @param array $plugins_list
      * @param string $zippath
      * @param array $ret
+     * @param boolean $doing_shell
      * @return array
      * @compatible 5.6
      */
-    public function primeMoverExportPluginsFunc($plugins_list = [], $zippath = '', $ret = [])
+    public function primeMoverExportPluginsFuncByParts($plugins_list = [], $zippath = '', $ret = [], $doing_shell = false)
     {
         $returned_array = $plugins_list;
         $count = 0;
         foreach ($plugins_list as $key => $plugin) {
-            if (1 === $count) {
+            if (1 === $count && false === $doing_shell) {
                 return $returned_array;
             }            
             $path_to_copy = $this->getPluginFullPath($plugin);
@@ -818,5 +987,36 @@ class PrimeMoverExportUtilities
             $ret = true;    
         }
         return $ret;
+    }
+    
+    /**
+     * Get export mode of a given backup
+     * @param number $blog_id
+     * @param string $sanitized_name
+     * @param boolean $output_slug
+     * @return string
+     */
+    public function getExportModeOfThisBackup($blog_id = 0, $sanitized_name = '', $output_slug = false)
+    {
+        $export_mode = '';
+        if ( ! $blog_id || ! $sanitized_name ) {
+            return $export_mode;
+        }
+        $option_name = $this->getExporter()->getSystemInitialization()->generateZipDownloadOptionName($sanitized_name, $blog_id);
+        $setting = get_option($option_name);
+        
+        if ( ! $setting || empty($setting['export_option'])) {
+            return $export_mode;
+        }
+        $export_mode_db = $setting['export_option'];
+        $export_modes = $this->getExportModes();
+        if ( ! isset($export_modes[$export_mode_db])) {
+            return $export_mode;
+        }
+        if ($output_slug) {
+            return $export_mode_db;
+        }
+        $export_mode = $export_modes[$export_mode_db];
+        return $export_mode;
     }
 }

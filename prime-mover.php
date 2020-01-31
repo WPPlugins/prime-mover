@@ -4,7 +4,7 @@
 Plugin Name: Prime Mover
 Plugin URI: https://codexonics.com/
 Description: The simplest all-around WP migration and backup plugin. This is used for single-site / multisite migration and backup purposes.
-Version: 1.0.6
+Version: 1.0.7
 Author: Codexonics
 Author URI: https://codexonics.com/
 Text Domain: prime-mover
@@ -66,7 +66,6 @@ if ( function_exists( 'pm_fs' ) ) {
     if ( !function_exists( 'primeMoverGetConfigurationPath' ) ) {
         function primeMoverGetConfigurationPath()
         {
-            clearstatcache();
             
             if ( file_exists( ABSPATH . 'wp-config.php' ) ) {
                 return ABSPATH . 'wp-config.php';
@@ -86,6 +85,8 @@ if ( function_exists( 'pm_fs' ) ) {
     if ( defined( 'PRIME_MOVER_PLUGIN_CORE_PATH' ) ) {
         return;
     }
+    define( 'PRIME_MOVER_SHELL_ARCHIVER_FILENAME', 'prime-mover-shell-archiver.php' );
+    define( 'PRIME_MOVER_MUST_USE_PLUGIN_FILENAME', 'prime-mover-cli-plugin-manager.php' );
     define( 'PRIME_MOVER_PLUGIN_CORE_PATH', dirname( PRIME_MOVER_PLUGIN_PATH ) . DIRECTORY_SEPARATOR );
     if ( defined( 'PRIME_MOVER_PLUGIN_UTILITIES_PATH' ) ) {
         return;
@@ -114,7 +115,7 @@ if ( function_exists( 'pm_fs' ) ) {
         define( 'PRIME_MOVER_NON_SECURE_PROTOCOL', 'http://' );
     }
     if ( !defined( 'PRIME_MOVER_UPLOADRETRY_LIMIT' ) ) {
-        define( 'PRIME_MOVER_UPLOADRETRY_LIMIT', 150 );
+        define( 'PRIME_MOVER_UPLOADRETRY_LIMIT', 50 );
     }
     if ( !defined( 'PRIME_MOVER_TOTAL_WAITING_ERROR_SECONDS' ) ) {
         define( 'PRIME_MOVER_TOTAL_WAITING_ERROR_SECONDS', 120 );
@@ -134,8 +135,20 @@ if ( function_exists( 'pm_fs' ) ) {
     if ( !defined( 'PRIME_MOVER_DEFAULT_PRO_BASENAME' ) ) {
         define( 'PRIME_MOVER_DEFAULT_PRO_BASENAME', 'prime-mover-pro/prime-mover.php' );
     }
+    if ( !defined( 'PRIME_MOVER_COPYMEDIA_SCRIPT' ) ) {
+        define( 'PRIME_MOVER_COPYMEDIA_SCRIPT', PRIME_MOVER_PLUGIN_PATH . 'scripts' . DIRECTORY_SEPARATOR . PRIME_MOVER_SHELL_ARCHIVER_FILENAME );
+    }
+    if ( !defined( 'PRIME_MOVER_MUST_USE_PLUGIN_SCRIPT' ) ) {
+        define( 'PRIME_MOVER_MUST_USE_PLUGIN_SCRIPT', PRIME_MOVER_PLUGIN_PATH . 'scripts' . DIRECTORY_SEPARATOR . PRIME_MOVER_MUST_USE_PLUGIN_FILENAME );
+    }
     if ( !defined( 'PRIME_MOVER_LARGE_FILESIZE' ) ) {
         define( 'PRIME_MOVER_LARGE_FILESIZE', 104857600 );
+    }
+    if ( !defined( 'PRIME_MOVER_CRON_TEST_MODE' ) ) {
+        define( 'PRIME_MOVER_CRON_TEST_MODE', false );
+    }
+    if ( !defined( 'PRIME_MOVER_CRON_DELETE_TMP_INTERVALS' ) ) {
+        define( 'PRIME_MOVER_CRON_DELETE_TMP_INTERVALS', 86400 );
     }
     if ( !defined( 'PRIME_MOVER_RETRY_TIMEOUT_SECONDS' ) ) {
         define( 'PRIME_MOVER_RETRY_TIMEOUT_SECONDS', 15 );
@@ -152,7 +165,7 @@ if ( function_exists( 'pm_fs' ) ) {
     if ( !defined( 'PRIME_MOVER_GET_BLOGID_TUTORIAL' ) ) {
         define( 'PRIME_MOVER_GET_BLOGID_TUTORIAL', 'https://codexonics.com/prime_mover/prime-mover/how-to-get-multisite-target-blog-id/' );
     }
-    define( 'PRIME_MOVER_VERSION', '1.0.6' );
+    define( 'PRIME_MOVER_VERSION', '1.0.7' );
     define( 'PRIME_MOVER_PLUGIN_CODENAME', 'Prime Mover' );
     define( 'PRIME_MOVER_MAINPLUGIN_FILE', __FILE__ );
     include dirname( __FILE__ ) . '/dependency-checks/PrimeMoverPHPVersionDependencies.php';

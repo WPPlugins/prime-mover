@@ -12,7 +12,6 @@ namespace Codexonics\PrimeMoverFramework\utilities;
  */
 
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions;
-use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -25,16 +24,17 @@ if (! defined('ABSPATH')) {
  */
 class PrimeMoverShutdownUtilities
 {
+    private $system_functions;
+    
     /**
-     *
      * Constructor
+     * @param PrimeMoverSystemFunctions $system_functions
      */
     public function __construct(
-        PrimeMoverSystemFunctions $system_functions, PrimeMoverSystemInitialization $system_initialization
+        PrimeMoverSystemFunctions $system_functions
     ) 
     {
         $this->system_functions = $system_functions;
-        $this->system_initialization = $system_initialization;
     }
 
     /**
@@ -240,11 +240,10 @@ class PrimeMoverShutdownUtilities
     /**
      * Get System Initialization
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization
-     * @compatibility 5.6
      */
     public function getSystemInitialization()
     {
-        return $this->system_initialization;
+        return $this->getSystemFunctions()->getSystemInitialization();
     }
     
     /**

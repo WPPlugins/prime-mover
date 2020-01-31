@@ -10,8 +10,6 @@ namespace Codexonics\PrimeMoverFramework\utilities;
  * information, please view the LICENSE file which was distributed with this
  * source code.
  */
-
-use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization;
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization;
 
 if (! defined('ABSPATH')) {
@@ -34,24 +32,16 @@ class PrimeMoverOpenSSLUtilities
     
     /**
      * 
-     * $system_authorization
-     */
-    private $system_authorization;
-    
-    /**
-     * 
      * $system_initialization
      */
     private $system_initialization;
     
     /**
      * Constructor
-     * @param PrimeMoverSystemAuthorization $system_authorization
      * @param PrimeMoverSystemInitialization $system_initialization
      */
-    public function __construct(PrimeMoverSystemAuthorization $system_authorization, PrimeMoverSystemInitialization $system_initialization)
+    public function __construct(PrimeMoverSystemInitialization $system_initialization)
     {
-        $this->system_authorization = $system_authorization;
         $this->system_initialization = $system_initialization;        
     }
     
@@ -61,7 +51,7 @@ class PrimeMoverOpenSSLUtilities
      */
     public function getSystemAuthorization()
     {
-        return $this->system_authorization;
+        return $this->getSystemInitialization()->getSystemAuthorization();
     }
 
     /**
@@ -187,8 +177,7 @@ class PrimeMoverOpenSSLUtilities
         $unzipped_directory	= $ret['unzipped_directory'];
         $signature_file	= $unzipped_directory . $this->getSystemInitialization()->getSignatureFile();
         
-        global $wp_filesystem;
-        clearstatcache();
+        global $wp_filesystem;        
         
         if ( ! $wp_filesystem->exists($signature_file)) {
             return $ret;           

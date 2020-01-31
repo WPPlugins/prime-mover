@@ -58,7 +58,7 @@ class PrimeMoverCoreSaltDependencies
         
         if (defined('NONCE_SALT') && NONCE_SALT) {
             $set_constants[] = 'NONCE_SALT';
-        }
+        }        
         
         $required_constants = $this->requiredConstants();
         $this->set_constants = array_diff($required_constants, $set_constants);        
@@ -68,12 +68,39 @@ class PrimeMoverCoreSaltDependencies
             $notice_hook = 'network_admin_notices';
         }
         
-        if (empty($this->set_constants)) {
-            return true;
-        } else {
+        if ( ! empty($this->set_constants) ) {
             add_action($notice_hook, array($this, 'incompleteSaltConstants'));
             return false;  
-        }         
+        }
+        
+        $valid_key = $this->validateKeys();
+        
+        if ( ! $valid_key) {
+            add_action($notice_hook, array($this, 'duplicatedSaltConstants'));            
+            return false;
+        }
+
+        return true;              
+    }
+    
+    /**
+     * Validate keys
+     * @return boolean
+     */
+    protected function validateKeys()
+    {        
+        $constants = $this->requiredConstants();
+        $values = array();
+        $count = count($constants);
+        
+        foreach ($constants as $constant) {
+            $values[] = constant($constant);
+        }
+        
+        $unique = array_unique($values);
+        $unique_count = count($unique);
+        
+        return ($unique_count === $count);
     }
     
     /**
@@ -92,6 +119,29 @@ class PrimeMoverCoreSaltDependencies
             'LOGGED_IN_SALT',
             'NONCE_SALT');       
     }
+ 
+    /**
+     * Report error
+     */
+    public function duplicatedSaltConstants()
+    {
+        ?>
+        <div class="error">
+            <p>
+            <?php 
+            printf( esc_html__( 'The %s plugin cannot be activated because it requires %s defined in wp-config.php. Some of your security constants are duplicated which is not advisable for best security.', 
+                'prime-mover'), '<strong>' . esc_html(PRIME_MOVER_PLUGIN_CODENAME) . '</strong>', 
+                '<a href="https://wordpress.org/support/article/editing-wp-config-php/#security-keys">' . esc_html__('unique security keys', 'prime-mover') . '</a>'); 
+            ?>
+            </p>
+            <p>
+            <?php printf(esc_html__( 'Please use this tool to re-generate all keys : %s . Clear your browser cache and re-activate the plugin again.', 'prime-mover'), 
+                '<a href="https://api.wordpress.org/secret-key/1.1/salt/">https://api.wordpress.org/secret-key/1.1/salt/</a>'); ?>
+            </p>
+        </div>
+        <?php 
+    }
+    
     /**
      * Report error
      */
@@ -116,7 +166,7 @@ class PrimeMoverCoreSaltDependencies
             ?>
             </ul>
             <p>
-            <?php printf(esc_html__( 'Please use this tool to generate : %s . Clear your browser cache and re-activate the plugin again.', 'prime-mover'), 
+            <?php printf(esc_html__( 'Please use this tool to re-generate all keys : %s . Clear your browser cache and re-activate the plugin again.', 'prime-mover'), 
                 '<a href="https://api.wordpress.org/secret-key/1.1/salt/">https://api.wordpress.org/secret-key/1.1/salt/</a>'); ?>
             </p>
         </div>

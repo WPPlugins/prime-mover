@@ -3,9 +3,9 @@ Contributors: codexonics, freemius
 Donate link: https://codexonics.com
 Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backup, database backup, migration
 Requires at least: 4.9.8
-Tested up to: 5.3
+Tested up to: 5.3.2
 Requires PHP: 5.6
-Stable tag: 1.0.6
+Stable tag: 1.0.7
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -65,7 +65,8 @@ https://youtu.be/DwKz2mU156s
 * The free version has full multisite migration functionality. This feature is usually missing in most migration plugins free version.
 * This will work on any server modes. Whether you are migrating from your localhost, dev site or from a live site to another live site.
 * You will be doing the entire migration inside the WordPress admin. Anyone with administrator access can do it. No need to hire freelancer to do the job. This saves you money.
-* No messing with complicated migration settings, the free version has no settings on it. Only choose a few options to export and migrate, that's it.
+* No messing with complicated migration settings, the free version has no settings on it. Only choose a few options to export and migrate, that's it. 
+* You can save, download, delete and migrate packages using the management page.
 * No need to worry about PHP configuration and server settings. Compatible with most default PHP server settings even in limited shared hosting. 
 * Modern version PHP compatibility ( PHP 5.6 to 7.3).
 * Entirely coded in PHP-fig standards (its following standard PHP coding guidelines).
@@ -80,12 +81,21 @@ For more common questions, please read the [plugin FAQ listed in the developer s
 2. Export Options
 3. Restoring package zip via Import
 4. Control Panel
+5. Backups Management page
 
 == Upgrade Notice ==
 
 Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
+
+= 1.0.7 =
+
+* Fixed: Stability bug fixes and improve performance in very slow web host.
+* Feature: Backup and migration management page.
+* Feature: Automatically run long running tasks in PHP CLI environment background processes if supported.
+* Compatibility with PHP 7.4 and WordPress versions.
+* Added new tests.
 
 = 1.0.6 =
 

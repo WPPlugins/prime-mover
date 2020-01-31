@@ -23,32 +23,20 @@ if (! defined('ABSPATH')) {
  */
 class PrimeMoverHookedMethods
 {
-    private $system_authorization;
-    private $system_initialization;
     private $system_checks;
-    private $system_functions;
     private $progress_handlers;
     
     /**
      * Constructor
-     * @param PrimeMoverSystemAuthorization $system_authorization
-     * @param PrimeMoverSystemInitialization $system_initialization
      * @param PrimeMoverSystemChecks $system_checks
-     * @param PrimeMoverSystemFunctions $system_functions
      * @param PrimeMoverProgressHandlers $progress_handlers
      */
     public function __construct(
-        PrimeMoverSystemAuthorization $system_authorization,
-        PrimeMoverSystemInitialization $system_initialization,
         PrimeMoverSystemChecks $system_checks,
-        PrimeMoverSystemFunctions $system_functions,
         PrimeMoverProgressHandlers $progress_handlers
     ) 
     {
-        $this->system_authorization = $system_authorization;
-        $this->system_initialization = $system_initialization;
         $this->system_checks = $system_checks;
-        $this->system_functions = $system_functions;
         $this->progress_handlers = $progress_handlers;
     }
 
@@ -68,7 +56,7 @@ class PrimeMoverHookedMethods
      */
     public function getSystemFunctions()
     {
-        return $this->system_functions;
+        return $this->getSystemChecks()->getSystemFunctions();
     }
     
     /**
@@ -78,7 +66,7 @@ class PrimeMoverHookedMethods
      */
     public function getSystemAuthorization()
     {
-        return $this->system_authorization;
+        return $this->getSystemChecks()->getSystemAuthorization();
     }
     
     /**
@@ -98,7 +86,7 @@ class PrimeMoverHookedMethods
      */
     public function getSystemInitialization()
     {
-        return $this->system_initialization;
+        return $this->getSystemChecks()->getSystemInitialization();
     }
     
     /**
@@ -272,10 +260,15 @@ class PrimeMoverHookedMethods
             $classes_array = explode(' ', $classes);
         }        
         $js_body_class = $this->getSystemInitialization()->getJsBodyClass();
+        $css_body_class = $this->getSystemInitialization()->getCssBodyClass();
         
         if ( ! in_array($js_body_class, $classes_array)) {
-            $classes_array[] = $js_body_class;
+            $classes_array[] = $js_body_class;            
         }
+        if ( ! in_array($css_body_class, $classes_array)) {
+            $classes_array[] = $css_body_class;
+        }
+        
         $classes = implode(' ', $classes_array);
         return $classes;
     }
@@ -385,8 +378,7 @@ class PrimeMoverHookedMethods
                         'ok_button' => esc_js(__('OK', 'prime-mover')),
                         'prime_mover_post_max_size' => $this->getSystemFunctions()->getPostMaxSizeInPhpini(),
                         'prime_mover_upload_max_size' => $this->getSystemFunctions()->getUploadmaxFilesizeInPhpini(),
-                        'prime_mover_debug_uploads' => apply_filters('prime_mover_enable_upload_js_debug', $debug_uploads),
-                        'prime_mover_export_downloaded' => esc_js(__('Export downloaded to computer', 'prime-mover')),
+                        'prime_mover_debug_uploads' => apply_filters('prime_mover_enable_upload_js_debug', $debug_uploads),                        
                         'prime_mover_spinner_upload_text' => esc_js(__('Processing', 'prime-mover')),
                         'prime_mover_spinner_download_text' => esc_js(__('Initializing download', 'prime-mover')),
                         'prime_mover_downloading_progress_text' => esc_js(__('Downloading package', 'prime-mover')),
@@ -404,7 +396,7 @@ class PrimeMoverHookedMethods
         
         do_action( 'prime_mover_after_enqueue_assets');
     }
-
+    
     /**
      * Show an update nag to network administrator
      * that the plugin was not been able to initialize due to unmeet dependencies

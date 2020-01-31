@@ -10,9 +10,9 @@ class PrimeMoverPHPCoreFunctionDependencies
      * Required core functions
      * @var array
      */
-    private $required_core_functions = ['readfile', 'extension_loaded', 'file_get_contents', 'file_put_contents', 'fopen', 'mysqli_connect', 
+    private $required_core_functions = array('readfile', 'extension_loaded', 'file_get_contents', 'file_put_contents', 'fopen', 'mysqli_connect', 
         'stream_copy_to_stream', 'finfo_open', 'finfo_file', 'finfo_close', 'openssl_encrypt', 'openssl_cipher_iv_length', 'openssl_random_pseudo_bytes', 
-        'hash_hmac', 'openssl_decrypt', 'base64_encode', 'stream_bucket_make_writeable', 'stream_bucket_append', 'stream_filter_register'];
+        'hash_hmac', 'openssl_decrypt', 'base64_encode', 'stream_bucket_make_writeable', 'stream_bucket_append', 'stream_filter_register');
     
     /**
      * Missing functions

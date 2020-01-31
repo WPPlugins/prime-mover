@@ -15,6 +15,7 @@ use Codexonics\PrimeMoverFramework\interfaces\PrimeMoverImport;
 use Codexonics\PrimeMoverFramework\utilities\PrimeMoverSearchReplace;
 use RecursiveIteratorIterator;
 use RecursiveDirectoryIterator;
+use Codexonics\PrimeMoverFramework\cli\PrimeMoverCLIArchive;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -28,34 +29,26 @@ if (! defined('ABSPATH')) {
  */
 class PrimeMoverImporter implements PrimeMoverImport
 {
-    private $system_authorization;
-    private $system_functions;
-    private $system_initialization;
-    private $system_checks;
-    private $progress_handlers;
+    private $cli_archiver;
     
     /**
      * Constructor
-     * @audited
-     * @param PrimeMoverSystemAuthorization $system_authorization
-     * @param PrimeMoverSystemFunctions $system_functions
-     * @param PrimeMoverSystemInitialization $system_initialization
-     * @param PrimeMoverSystemChecks $system_checks
-     * @param PrimeMoverProgressHandlers $progress_handlers
+     * @param PrimeMoverCLIArchive $cli_archiver
      */
     public function __construct(
-        PrimeMoverSystemAuthorization $system_authorization,
-        PrimeMoverSystemFunctions $system_functions,
-        PrimeMoverSystemInitialization $system_initialization,
-        PrimeMoverSystemChecks $system_checks,
-        PrimeMoverProgressHandlers $progress_handlers        
+        PrimeMoverCLIArchive $cli_archiver
     ) 
+    { 
+        $this->cli_archiver = $cli_archiver;
+    }
+    
+    /**
+     * Get Cli archiver
+     * @return \Codexonics\PrimeMoverFramework\cli\PrimeMoverCLIArchive
+     */
+    public function getCliArchiver()
     {
-        $this->system_authorization = $system_authorization;
-        $this->system_functions = $system_functions;
-        $this->system_initialization = $system_initialization;
-        $this->system_checks = $system_checks;
-        $this->progress_handlers = $progress_handlers;         
+        return $this->cli_archiver;
     }
     
     /**
@@ -66,7 +59,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      */
     public function getProgressHandlers() 
     {
-        return $this->progress_handlers;
+        return $this->getCliArchiver()->getProgressHandlers();
     }
     
     /**
@@ -77,7 +70,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      */
     public function getSystemChecks()
     {
-        return $this->system_checks;
+        return $this->getCliArchiver()->getSystemChecks();
     }
     
     /**
@@ -88,7 +81,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      */
     public function getSystemFunctions()
     {
-        return $this->system_functions;
+        return $this->getCliArchiver()->getSystemChecks()->getSystemFunctions();
     }
  
     /**
@@ -99,7 +92,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      */
     public function getSystemInitialization()
     {
-        return $this->system_initialization;
+        return $this->getCliArchiver()->getSystemChecks()->getSystemInitialization();
     }
     
     /**
@@ -110,7 +103,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      */
     public function getSystemAuthorization()
     {
-        return $this->system_authorization;
+        return $this->getCliArchiver()->getSystemChecks()->getSystemAuthorization();
     }
     
     /**
@@ -161,25 +154,50 @@ class PrimeMoverImporter implements PrimeMoverImport
         if ( ! empty($ret['error']) ) {
             $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Errors detected, alert user.', 'prime-mover'));
             return $ret;
+        }       
+        
+        $copymediabyshell = $this->getCliArchiver()->maybeArchiveMediaByShell();
+        $shell_progress_key = 'importing_plugins_started';
+        $error_log_path = $this->getSystemInitialization()->getTroubleShootingLogPath('migration');
+        
+        if ( ! isset($ret[$shell_progress_key])) {
+            $media_tmp_file = $this->createTmpShellFile();
+        } else {
+            $media_tmp_file = $ret['media_tmp_file'];
         }
         
-        $copying_plugins_started = false;        
-        if (isset($ret['plugins_to_copy'])) {
-            $copying_plugins_started = true;  
-        }  
-        $ret = apply_filters('prime_mover_import_plugins', $ret, $blogid_to_import, $copying_plugins_started);  
+        $process_methods = [];
+        $process_methods['current'] = 'multisiteOptionallyImportPluginsThemes';
+        $process_methods['previous'] = 'markTargetSiteUploadsInformation';
+        $process_methods['next'] = 'importDb';  
+        $task = esc_html__('Processing', 'prime-mover');
         
-        if (empty($ret['plugins_to_copy'])) {            
-            do_action('prime_mover_import_themes', $ret, $blogid_to_import);  
-            $this->getSystemInitialization()->testRequestTerminateTimeout();
-            do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'multisiteOptionallyImportPluginsThemes', $this);
+        if (is_array($copymediabyshell)) {
             
-            return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'importDb', 'multisiteOptionallyImportPluginsThemes');
+            return $this->getCliArchiver()->doShellArchivingTasks($copymediabyshell, $ret, $shell_progress_key, $blogid_to_import, false, '', 'plugins import', '',
+                $error_log_path, $media_tmp_file, $process_methods, false, [], $task, 'import');
             
         } else {
             
-            return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'multisiteOptionallyImportPluginsThemes', 'markTargetSiteUploadsInformation');
-        } 
+            $copying_plugins_started = false;
+            if (isset($ret['plugins_to_copy'])) {
+                $copying_plugins_started = true;
+            }
+            $ret = apply_filters('prime_mover_import_plugins', $ret, $blogid_to_import, $copying_plugins_started, $start_time);
+            
+            if (empty($ret['plugins_to_copy'])) {
+                
+                do_action('prime_mover_import_themes', $ret, $blogid_to_import);
+                $this->getSystemInitialization()->testRequestTerminateTimeout();
+                do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'multisiteOptionallyImportPluginsThemes', $this, true);
+                $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'multisiteOptionallyImportPluginsThemes', 'import', $blogid_to_import);
+                
+                return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'importDb', 'multisiteOptionallyImportPluginsThemes');
+                
+            } else {                
+                return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'multisiteOptionallyImportPluginsThemes', 'markTargetSiteUploadsInformation');
+            }            
+        }
     }
 
     /**
@@ -239,6 +257,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      */
     public function moveImportedFilesToUploads($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
+        $ret['import_start_time'] = $start_time;
         $this->getSystemInitialization()->setSlowProcess();
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -251,9 +270,21 @@ class PrimeMoverImporter implements PrimeMoverImport
             $ret['blog_id']	= $blogid_to_import;
             $this->getSystemInitialization()->setImportBlogID($blogid_to_import);
             $ret['file'] = $files_array['file'];
-            do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'moveImportedFilesToUploads', $this);
-
+            do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'moveImportedFilesToUploads', $this, true);            
+            $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'moveImportedFilesToUploads', 'import', $blogid_to_import);
+            
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'unzipImportedZipPackageMigration', 'moveImportedFilesToUploads');
+        }
+    }
+  
+    /**
+     * Create temporary monitor file
+     * @return string
+     */
+    protected function createTmpShellFile()
+    {
+        if ($this->getCliArchiver()->maybeArchiveMediaByShell()) {
+            return wp_tempnam();
         }
     }
     
@@ -278,87 +309,163 @@ class PrimeMoverImporter implements PrimeMoverImport
         }
         
         global $wp_filesystem;
-        do_action('prime_mover_log_processed_events', "Extract main package..start", $blogid_to_import, 'import', 'unzipImportedZipPackageMigration', $this);
+        do_action('prime_mover_log_processed_events', "Extract main package..start", $blogid_to_import, 'import', 'unzipImportedZipPackageMigration', $this);         
         
-        if (empty($ret['media_zip_last_index'])) {
-            $ret['media_zip_last_index'] = 0;
-        }
-        if (empty($ret['media_zip_extraction_done'])) {
-            $ret['media_zip_extraction_done'] = false;
-        }
+        $copymediabyshell = $this->getCliArchiver()->maybeArchiveMediaByShell();        
+        $shell_progress_key = 'unzipping_main_directory_started';        
+        $error_log_path = $this->getSystemInitialization()->getTroubleShootingLogPath('migration');
         
-        $package_extraction_done = $ret['media_zip_extraction_done'];
-        if ($package_extraction_done) {
-            do_action('prime_mover_log_processed_events', "Done main package extraction, move on to next process..", $blogid_to_import, 'import', 'unzipImportedZipPackageMigration', $this);
-            return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'validateImportedSiteVsPackage', 'unzipImportedZipPackageMigration');
+        if ( ! isset($ret[$shell_progress_key])) {
+            $media_tmp_file = $this->createTmpShellFile();
+        } else {
+            $media_tmp_file = $ret['media_tmp_file'];
         }
         
-        if ( ! isset($ret['file'] ) || ! $wp_filesystem->exists($ret['file']) ) {
-            $ret['error'] = esc_html__('Import file does not seem to exist.', 'prime-mover');
-            return $ret;
+        $process_methods = [];
+        $process_methods['current'] = 'unzipImportedZipPackageMigration';
+        $process_methods['previous'] = 'moveImportedFilesToUploads';
+        $process_methods['next'] = 'validateImportedSiteVsPackage';        
+        $task = esc_html__('Processing', 'prime-mover');
+        
+        if ( ! isset($ret['file'] ) || ! $wp_filesystem->exists($ret['file'])) {
+            if (! isset($ret[$shell_progress_key])) {
+                $ret['error'] = esc_html__('Import file does not seem to exist.', 'prime-mover');
+                return $ret;
+            }
+        }      
+        if (! isset($ret[$shell_progress_key])) {
+            list($file_path, $destination, $unzipped_directory, $mode) = $this->computeExtractVariables($ret);
+        } else {             
+            $unzipped_directory = $ret['unzipped_directory'];
         }
-
-        $file_path = $ret['file'];            
+        
+        $this->getSystemInitialization()->setTemporaryImportPackagePath($unzipped_directory);        
+        $this->getSystemFunctions()->temporarilyIncreaseMemoryLimits();        
+        
+        if ( ! isset($ret[$shell_progress_key])) {
+            $ret['unzipped_directory'] = $unzipped_directory;
+        }
+        
+        $this->getSystemInitialization()->setTemporaryImportPackagePath($unzipped_directory);
+        
+        if (is_array($copymediabyshell)) {
+            
+            return $this->getCliArchiver()->doShellArchivingTasks($copymediabyshell, $ret, $shell_progress_key, $blogid_to_import, false, '', 'extraction', '',
+                $error_log_path, $media_tmp_file, $process_methods, false, [], $task, 'import');
+            
+        } else {
+            if (empty($ret['media_zip_last_index'])) {
+                $ret['media_zip_last_index'] = 0;
+            }
+            if (empty($ret['media_zip_extraction_done'])) {
+                $ret['media_zip_extraction_done'] = false;
+            }
+            
+            $package_extraction_done = $ret['media_zip_extraction_done'];
+            if ($package_extraction_done) {
+                do_action('prime_mover_log_processed_events', "Done main package extraction, move on to next process..", $blogid_to_import, 'import', 'unzipImportedZipPackageMigration', $this);
+                return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'validateImportedSiteVsPackage', 'unzipImportedZipPackageMigration');
+            }            
+                       
+            $extraction_status = $this->doExtractionWork($ret, $blogid_to_import, $start_time, false, $file_path, $destination, $mode);
+            
+            if (empty($extraction_status['media_zip_extraction_done'])) {
+                $ret['media_zip_last_index'] = $extraction_status['media_zip_last_index'];
+            } else {
+                $ret['media_zip_extraction_done'] = $extraction_status['media_zip_extraction_done'];
+            }
+            if ( ! empty($extraction_status['zip_bytes_offset']) ) {
+                $ret['zip_bytes_offset'] = $extraction_status['zip_bytes_offset'];
+            }
+            if ( ! empty($extraction_status['error'] ) ) {
+                $ret['error'] = $extraction_status['error'];
+                return $ret;
+            }
+            
+            $ret['total_numfiles_zip'] = (int)$extraction_status['total_numfiles_zip'];
+            $remaining = $ret['total_numfiles_zip'] - $ret['media_zip_last_index'];
+            $percent = floor(($ret['media_zip_last_index'] / $ret['total_numfiles_zip']) * 100);
+            
+            $percent_string = esc_html__('Starting..', 'prime-mover');
+            if ($percent) {
+                $percent_string = $percent . '%' . ' ' . esc_html__('done', 'prime-mover');
+            }
+            $text_files = esc_html__('file', 'prime-mover');
+            if (isset($remaining) && $remaining > 1) {
+                $text_files = esc_html__('files', 'prime-mover');
+            }
+            $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Unzip package %d remaining %s. %s', 'prime-mover'), $remaining, $text_files, $percent_string), 'import');
+            
+            if ( ! empty($extraction_status['media_zip_extraction_done'])) {
+                $ret = $this->doAfterExtraction($ret, $blogid_to_import, $unzipped_directory, $file_path, false);
+                $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'unzipImportedZipPackageMigration', 'import', $blogid_to_import);
+                
+                return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'validateImportedSiteVsPackage', 'unzipImportedZipPackageMigration');
+                
+            } else {
+                do_action('prime_mover_log_processed_events', "Extraction not over, repeat this process.", $blogid_to_import, 'import', 'extractZipPackage', $this);
+                return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'unzipImportedZipPackageMigration', 'moveImportedFilesToUploads');
+            }            
+        }        
+    }
+    
+    /**
+     * Do After extraction
+     * @param number $blogid_to_import
+     * @param string $unzipped_directory
+     * @param string $file_path
+     * @param boolean $shell
+     * @return string|array
+     */
+    public function doAfterExtraction($ret = [], $blogid_to_import = 0, $unzipped_directory = '', $file_path = '', $shell = false)
+    {       
+        $delete_zip = apply_filters('prime_mover_delete_zip_after_unzip', true, $file_path, $ret);
+        if ($delete_zip) {
+            $this->getSystemFunctions()->primeMoverDoDelete($file_path);
+        }
+        
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'unzipImportedZipPackageMigration', $this, true);
+        
+        if (false === $shell) {
+            $ret = $this->cleanUpMediaIndexes($ret);
+        }        
+        
+        return $ret;
+    }
+    
+    /**
+     * Compute extraction variables
+     * @param array $ret
+     * @return array
+     */
+    public function computeExtractVariables($ret = [])
+    {
+        $file_path = $ret['file'];
         $destination = dirname($file_path) . DIRECTORY_SEPARATOR;
         $correct_folder_name = $this->getSystemFunctions()->getCorrectFolderNameFromZip($file_path);
         
         if (! $correct_folder_name) {
             $ret['error'] = esc_html__('Unzip failed. The package is not a Prime Mover site package.', 'prime-mover');
             return $ret;
-        }           
- 
-        $unzipped_directory	= $destination . $correct_folder_name . DIRECTORY_SEPARATOR;
-        $this->getSystemInitialization()->setTemporaryImportPackagePath($unzipped_directory);
-       
-        $this->getSystemFunctions()->temporarilyIncreaseMemoryLimits();
-        $mode = esc_html__('Main', 'prime-mover');
-        $extraction_status = $this->getSystemChecks()->getSystemCheckUtilities()->primeMoverExtractZipByParts($file_path, $ret, $destination, $blogid_to_import, $start_time, $mode);
-        
-        if (empty($extraction_status['media_zip_extraction_done'])) {
-            $ret['media_zip_last_index'] = $extraction_status['media_zip_last_index'];
-        } else {
-            $ret['media_zip_extraction_done'] = $extraction_status['media_zip_extraction_done'];
         }
-        
-        if ( ! empty($extraction_status['error'] ) ) {
-            $ret['error'] = $extraction_status['error'];
-            return $ret;
-        }
-        
-        $ret['total_numfiles_zip'] = (int)$extraction_status['total_numfiles_zip'];
-        $remaining = $ret['total_numfiles_zip'] - $ret['media_zip_last_index'];
-        $percent = floor(($ret['media_zip_last_index'] / $ret['total_numfiles_zip']) * 100);
-        
-        $percent_string = esc_html__('Starting..', 'prime-mover');
-        if ($percent) {
-            $percent_string = $percent . '%' . ' ' . esc_html__('done', 'prime-mover');
-        }        
-        $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Unzip package %d remaining files. %s', 'prime-mover'), $remaining, $percent_string), 'import');
-        
-        if ( ! empty($extraction_status['media_zip_extraction_done'])) {
-            do_action('prime_mover_log_processed_events', "Done extraction, move on to next process..", $blogid_to_import, 'import', 'extractZipPackage', $this);
-            if ( ! $wp_filesystem->exists($unzipped_directory)) {
-                $ret['error'] = esc_html__('Unzipped directory does not exist.', 'prime-mover');
-                return $ret;
-            }
-  
-            $ret['unzipped_directory'] = $unzipped_directory;
-            $this->getSystemInitialization()->setTemporaryImportPackagePath($unzipped_directory);
 
-            $delete_zip = apply_filters('prime_mover_delete_zip_after_unzip', true, $file_path, $ret);
-            if ($delete_zip) {
-                $this->getSystemFunctions()->primeMoverDoDelete($file_path);
-            }
- 
-            do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'unzipImportedZipPackageMigration', $this);          
-            $ret = $this->cleanUpMediaIndexes($ret);
-            
-            return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'validateImportedSiteVsPackage', 'unzipImportedZipPackageMigration');
-            
-        } else {            
-            do_action('prime_mover_log_processed_events', "Extraction not over, repeat this process.", $blogid_to_import, 'import', 'extractZipPackage', $this);
-            return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'unzipImportedZipPackageMigration', 'moveImportedFilesToUploads');
-        }  
+        $unzipped_directory	= $destination . $correct_folder_name . DIRECTORY_SEPARATOR;                
+        $mode = esc_html__('Main', 'prime-mover');
+        
+        return [$file_path, $destination, $unzipped_directory, $mode];       
+    }
+    
+    /**
+     * Do extraction work
+     * @param array $ret
+     * @param number $blogid_to_import
+     * @param number $start_time
+     * @return array
+     */
+    public function doExtractionWork($ret = [], $blogid_to_import = 0, $start_time = 0, $shell = false, $file_path = '', $destination = '', $mode = '')
+    {               
+        $this->getSystemFunctions()->temporarilyIncreaseMemoryLimits();
+        return $this->getSystemChecks()->getSystemCheckUtilities()->primeMoverExtractZipByParts($file_path, $ret, $destination, $blogid_to_import, $start_time, $mode, $shell);
     }
     
     /**
@@ -380,6 +487,9 @@ class PrimeMoverImporter implements PrimeMoverImport
             unset($ret['total_numfiles_zip']);
         }
         
+        if (isset($ret['zip_bytes_offset'])) {
+            unset($ret['zip_bytes_offset']);
+        }
         return $ret;        
     }
     
@@ -430,7 +540,9 @@ class PrimeMoverImporter implements PrimeMoverImport
         }  
         
         $ret = apply_filters('prime_mover_validate_imported_package', $ret, $blogid_to_import);   
-        do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'validateImportedSiteVsPackage', $this);
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'validateImportedSiteVsPackage', $this, true);        
+        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'validateImportedSiteVsPackage', 'import', $blogid_to_import);
+        
         return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'compareSystemFootprintImport', 'validateImportedSiteVsPackage');
     }
     
@@ -499,7 +611,10 @@ class PrimeMoverImporter implements PrimeMoverImport
                 return $ret;
             }
         }
-        do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'compareSystemFootprintImport', $this);
+        
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'compareSystemFootprintImport', $this, true);
+        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'compareSystemFootprintImport', 'import', $blogid_to_import);
+        
         return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'extractZipPackage', 'compareSystemFootprintImport');
     }
     
@@ -626,10 +741,17 @@ class PrimeMoverImporter implements PrimeMoverImport
             $percent_string = $percent . '%' . ' ' . esc_html__('done', 'prime-mover');
         }      
         
-        $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Extracting %d remaining media files. %s', 'prime-mover'), $remaining, $percent_string), 'import');
+        $text_files = esc_html__('file', 'prime-mover');
+        if (isset($remaining) && $remaining > 1) {
+            $text_files = esc_html__('files', 'prime-mover');
+        }
+        
+        $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Extracting %d remaining media %s. %s', 'prime-mover'), $remaining, $text_files, $percent_string), 'import');
         
         if ( ! empty($extraction_status['media_zip_extraction_done'])) {
             do_action('prime_mover_log_processed_events', "Done extraction, move on to next process..", $blogid_to_import, 'import', 'extractZipPackage', $this);
+            $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'extractZipPackage', 'import', $blogid_to_import);
+            
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'updateTargetMediaFilesWithNew', 'extractZipPackage');
         } else {
             do_action('prime_mover_log_processed_events', "Extraction not over, repeat this process.", $blogid_to_import, 'import', 'extractZipPackage', $this);
@@ -649,11 +771,8 @@ class PrimeMoverImporter implements PrimeMoverImport
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        
-        if ( ! isset($ret['diff_confirmation'])) {
-            $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
-        }     
-        
+            
+        $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import); 
         global $wp_filesystem;
         $unzipped_directory	= '';        
         if (isset($ret['error'])) {            
@@ -759,8 +878,11 @@ class PrimeMoverImporter implements PrimeMoverImport
                 $percent_string = $percent . '%' . ' ' . esc_html__('done', 'prime-mover');
             }            
         }
-        
-        $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Importing %d remaining media files. %s', 'prime-mover'), $remaining, $percent_string), 'import');            
+        $text_files = esc_html__('file', 'prime-mover');
+        if (isset($remaining) && $remaining > 1) {
+            $text_files = esc_html__('files', 'prime-mover');
+        }
+        $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Importing %d remaining media %s. %s', 'prime-mover'), $remaining, $text_files, $percent_string), 'import');            
         $copy_directory_result	= $this->getSystemChecks()->getSystemCheckUtilities()->copyDir($source, $target, $skip, [], true, true, $start_time, $processed_blog, $copied);
         
         if (is_wp_error($copy_directory_result)) {
@@ -775,11 +897,13 @@ class PrimeMoverImporter implements PrimeMoverImport
             $copying_done = true;                
         }
         
-        if ($copying_done) {
-            do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'updateTargetMediaFilesWithNew', $this);
+        if ($copying_done) {            
+            do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'updateTargetMediaFilesWithNew', $this, true);
             $this->getSystemInitialization()->testRequestTerminateTimeout();
-            
+
+            $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'updateTargetMediaFilesWithNew', 'import', $blogid_to_import);            
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'markTargetSiteUploadsInformation', 'updateTargetMediaFilesWithNew');
+            
         } else {
             
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'updateTargetMediaFilesWithNew', 'extractZipPackage');
@@ -807,7 +931,7 @@ class PrimeMoverImporter implements PrimeMoverImport
         if ( ! empty($ret['import_db_done']) ) {
             
             $this->getSystemInitialization()->testRequestTerminateTimeout();
-            do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'importDb', $this);
+            do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'importDb', $this, true);
             
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'renameDbPrefix', 'importDb');
         }
@@ -847,7 +971,7 @@ class PrimeMoverImporter implements PrimeMoverImport
         $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Importing database tables. %s', 'prime-mover'), $progress_phrase));
         
         do_action('prime_mover_log_processed_events', "Database restore call with args:" , $blogid_to_import, 'import', 'importDb', $this);
-        do_action('prime_mover_log_processed_events', $ret , $blogid_to_import, 'import', 'importDb', $this);
+        do_action('prime_mover_log_processed_events', $ret , $blogid_to_import, 'import', 'importDb', $this, true);
         
         $import_result = $this->restoredB($import_command, $ret, $blogid_to_import, $start_time);        
         
@@ -864,7 +988,8 @@ class PrimeMoverImporter implements PrimeMoverImport
             
             do_action('prime_mover_log_processed_events', "Import db done, proceed to next process" , $blogid_to_import, 'import', 'importDb', $this);
             $this->getSystemInitialization()->testRequestTerminateTimeout();
-            do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'importDb', $this);
+            do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'importDb', $this, true);
+            $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'importDb', 'import', $blogid_to_import);
             
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'renameDbPrefix', 'importDb');
             
@@ -1173,7 +1298,8 @@ class PrimeMoverImporter implements PrimeMoverImport
         $this->getSystemFunctions()->restoreCurrentBlog();
         
         do_action('prime_mover_after_db_processing', $ret, $blogid_to_import);
-        do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'activatePluginsIfNotActivated', $this);
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'activatePluginsIfNotActivated', $this, true);
+        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'activatePluginsIfNotActivated', 'import', $blogid_to_import);
         
         return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'restoreCurrentUploadsInformation', 'activatePluginsIfNotActivated');
     }
@@ -1200,7 +1326,10 @@ class PrimeMoverImporter implements PrimeMoverImport
         do_action('prime_mover_log_processed_events', 'Marked import success', $blogid_to_import, 'import', 'markImportSuccess', $this);
 
         $ret['import_success']	= true;
-        do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'markImportSuccess', $this);
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'markImportSuccess', $this, true);
+       
+        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'markImportSuccess', 'import', $blogid_to_import);  
+        $this->getSystemChecks()->computePerformanceStats($blogid_to_import, $ret, 'import');
         
         return $this->cleanUpProgressForFinalReturn($ret);
     }
@@ -1386,9 +1515,10 @@ class PrimeMoverImporter implements PrimeMoverImport
         $this->getSystemInitialization()->setSlowProcess();
         
         $this->renameDbPrefixHelper($converted_table_names, $ret['target_db_prefix'], $blogid_to_import, $ret);
-        do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'renameDbPrefix', $this);
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'renameDbPrefix', $this, true);
         do_action('prime_mover_after_renamedb_prefix', $blogid_to_import, $ret);
         
+        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'renameDbPrefix', 'import', $blogid_to_import);        
         return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'countTableRows', 'renameDbPrefix');
     }
     
@@ -1489,6 +1619,7 @@ class PrimeMoverImporter implements PrimeMoverImport
         $ret['main_search_replace_total_rows_count'] = array_sum($table_rows_count);
         $ret = $this->cleanUpTableRowsMeta($ret);
         
+        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'countTableRows', 'import', $blogid_to_import);         
         return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'searchAndReplace', 'countTableRows');  
     }
     
@@ -1578,6 +1709,8 @@ class PrimeMoverImporter implements PrimeMoverImport
         
         if ( ! empty($ret['srch_rplc_completed'] ) ) {            
             do_action('prime_mover_log_processed_events',"Search replace COMPLETED check #2, moving to next process.", $blogid_to_import, 'import', 'searchAndReplace', $this);
+            $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'searchAndReplace', 'import', $blogid_to_import); 
+            
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'activatePluginsIfNotActivated', 'searchAndReplace');
             
         } else {            
@@ -1640,7 +1773,9 @@ class PrimeMoverImporter implements PrimeMoverImport
         
         $ret = apply_filters('prime_mover_filter_other_information', $ret, $blogid_to_import);
         
-        do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'markTargetSiteUploadsInformation', $this); 
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'markTargetSiteUploadsInformation', $this, true); 
+        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'markTargetSiteUploadsInformation', 'import', $blogid_to_import); 
+        
         return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'multisiteOptionallyImportPluginsThemes', 'markTargetSiteUploadsInformation');
     }
 
@@ -1677,8 +1812,9 @@ class PrimeMoverImporter implements PrimeMoverImport
         $this->getSystemFunctions()->updateBlogOption($blogid_to_import, 'upload_path', $upload_structure);
         $this->getSystemFunctions()->updateBlogOption($blogid_to_import, 'upload_url_path', $upload_url);
  
-        do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'restoreCurrentUploadsInformation', $this);
-
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', 'restoreCurrentUploadsInformation', $this, true);
+        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, 'restoreCurrentUploadsInformation', 'import', $blogid_to_import);
+        
         return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, 'markImportSuccess', 'restoreCurrentUploadsInformation');
     }
     

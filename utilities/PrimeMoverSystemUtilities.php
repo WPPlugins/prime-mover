@@ -92,6 +92,7 @@ class PrimeMoverSystemUtilities
         $hash = $option_value['hash'];
         delete_option($hash);
         delete_option($option_name);
+        delete_option($hash . '_filename');
     }
     
     /**
@@ -572,8 +573,7 @@ class PrimeMoverSystemUtilities
     {
         if ( ! $input_data ) {
             return false;
-        }
-        clearstatcache();
+        }        
         if ($make_dir) {
             /**
              * Make directory if not exist

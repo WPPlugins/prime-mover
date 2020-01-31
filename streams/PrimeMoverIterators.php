@@ -13,7 +13,6 @@ namespace Codexonics\PrimeMoverFramework\streams;
 
 use SplHeap;
 use SplFixedArray;
-use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization;
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions;
 
 if (! defined('ABSPATH')) {
@@ -27,16 +26,13 @@ if (! defined('ABSPATH')) {
 class PrimeMoverIterators extends SplHeap
 {
     private $system_functions;
-    private $system_authorization;
     
     /**
      * Constructor
-     * @param PrimeMoverSystemAuthorization $system_authorization
      * @param PrimeMoverSystemFunctions $system_functions
      */
-    public function __construct(PrimeMoverSystemAuthorization $system_authorization, PrimeMoverSystemFunctions $system_functions) {
+    public function __construct(PrimeMoverSystemFunctions $system_functions) {
         $this->system_functions = $system_functions;
-        $this->system_authorization = $system_authorization;
     }
 
     /**
@@ -54,7 +50,7 @@ class PrimeMoverIterators extends SplHeap
      */
     public function getSystemAuthorization()
     {
-        return $this->system_authorization;
+        return $this->getSystemFunctions()->getSystemAuthorization();
     }
     
      /**
@@ -76,9 +72,7 @@ class PrimeMoverIterators extends SplHeap
      * @see SplHeap::compare()
      */
     public function compare($a, $b)
-    {
-        clearstatcache();        
-        
+    {        
         if ($this->getSystemFunctions()->fileSize64($a) === $this->getSystemFunctions()->fileSize64($b)) {
             return 0;
         }

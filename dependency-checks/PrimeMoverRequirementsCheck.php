@@ -153,7 +153,7 @@ class PrimeMoverRequirementsCheck
      */
     private function handleDeactivateStatus()
     {
-        $input_get = filter_input_array(INPUT_GET, ['activate' => FILTER_VALIDATE_BOOLEAN]);
+        $input_get = filter_input_array(INPUT_GET, array('activate' => FILTER_VALIDATE_BOOLEAN));
         if (isset($input_get['activate'])) {
             unset($_GET['activate']);
             $_GET['deactivate'] = true;

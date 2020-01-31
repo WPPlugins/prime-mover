@@ -24,9 +24,7 @@ if (! defined('ABSPATH')) {
  *
  */
 class PrimeMoverProgressHandlers
-{
-    private $system_authorization;
-    private $system_initialization;
+{       
     private $shutdown_utilities;
     private $active_processes;
     
@@ -38,13 +36,9 @@ class PrimeMoverProgressHandlers
      * Constructor
      */
     public function __construct(
-        PrimeMoverSystemAuthorization $system_authorization,
-        PrimeMoverSystemInitialization $system_initialization,
         PrimeMoverShutdownUtilities $shutdown_utilities
         ) 
     {
-            $this->system_authorization = $system_authorization;
-            $this->system_initialization = $system_initialization;
             $this->shutdown_utilities = $shutdown_utilities;
             $this->active_processes = [];
     }
@@ -166,6 +160,26 @@ class PrimeMoverProgressHandlers
         }        
         
         add_action('init', [ $this, 'maintenanceModeControl' ], 35);
+        
+        /**
+         * Localized progress texts
+         */
+        add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setLocalizedProgressTexts'], 130, 1 );
+    }
+ 
+    /**
+     * Set export methods list
+     * @param array $args
+     * @return array
+     */
+    public function setLocalizedProgressTexts($args = [])
+    {
+        $args['prime_mover_download_percent_progress'] = esc_attr__('Download percent progress', 'prime-mover');
+        $args['prime_mover_dropbox_upload_progress'] = esc_attr__('Upload Dropbox progress', 'prime-mover');
+        $args['prime_mover_file_transfer_progress'] = esc_attr__('File transfer progress', 'prime-mover');
+        $args['prime_mover_overall_percent_progress'] = esc_attr__('Overall percent progress', 'prime-mover');
+        
+        return $args;
     }
     
     /**
@@ -396,7 +410,7 @@ class PrimeMoverProgressHandlers
             
             $response['logexist'] = true;
             $response['error_msg'] = esc_html__('Runtime error : ', 'prime-mover' ) . '  ' . '<a href="' . esc_url($errorlog_url) . '">' .
-                esc_html__( 'View error', 'prime-mover') . '</a>';
+                esc_html__( 'Report error', 'prime-mover') . '</a>';
         }
         return $response;
     }
@@ -433,21 +447,19 @@ class PrimeMoverProgressHandlers
     /**
      * Get System Initialization
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization
-     * @compatibility 5.6
      */
     public function getSystemInitialization()
     {
-        return $this->system_initialization;
+        return $this->getShutDownUtilities()->getSystemInitialization();
     }
     
     /**
      * Get System authorization
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization
-     * @compatibility 5.6
      */
     public function getSystemAuthorization()
     {
-        return $this->system_authorization;
+        return $this->getShutDownUtilities()->getSystemAuthorization();
     }
 
     /**
@@ -702,7 +714,7 @@ class PrimeMoverProgressHandlers
             return $process_id;
         }
         $user_id = get_current_user_id();
-        $browser = $_SERVER['HTTP_USER_AGENT'];
+        $browser = $this->getSystemInitialization()->getUserAgent();
         
         $string = $browser . $user_ip . $user_id . $blog_id . $mode;        
         

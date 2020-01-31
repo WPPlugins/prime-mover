@@ -22,7 +22,7 @@ if (! defined('ABSPATH')) {
  *
  * The Prime Mover Validation Handling Class handles basic input data validation processes.
  * The class performs earliest/first validation of sanitized inputs.
- * This is done as soon as user input data is received via POST or GET
+ * This is done as soon as user input data is received via POST, GET or HEAD
  * Capability checks SHOULD already be done at this stage.
  * Succeeding or secondary validation might happen in specific implementations before the data is actually used.
  *
@@ -113,11 +113,11 @@ class PrimeMoverValidationHandlers
         if ( ! $blog_id ) {
             return;
         }
-        do_action('prime_mover_log_processed_events', 'Start validating post parameters, before validating INPUT parameters', $blog_id, $mode, 'logBeforeValidation', $this);
-        do_action('prime_mover_log_processed_events', $sanitized, $blog_id, 'export', 'logBeforeValidation', $this);
+        do_action('prime_mover_log_processed_events', 'Start validating post parameters, before validating INPUT parameters', $blog_id, $mode, 'logBeforeValidation', $this, true);
+        do_action('prime_mover_log_processed_events', $sanitized, $blog_id, 'export', 'logBeforeValidation', $this, true);
         
-        do_action('prime_mover_log_processed_events', 'Validation protocol used:', $blog_id, $mode, 'logBeforeValidation', $this);
-        do_action('prime_mover_log_processed_events', $validation_protocol, $blog_id, $mode, 'logBeforeValidation', $this);
+        do_action('prime_mover_log_processed_events', 'Validation protocol used:', $blog_id, $mode, 'logBeforeValidation', $this, true);
+        do_action('prime_mover_log_processed_events', $validation_protocol, $blog_id, $mode, 'logBeforeValidation', $this, true);
     }
 
     /**
@@ -134,40 +134,43 @@ class PrimeMoverValidationHandlers
     {        
         if (is_array($protocol) && ! in_array($input_data, $protocol, true)) {
             $serialized = maybe_serialize($protocol);
-            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s of %s array parameter is an invalid data", 'prime-mover'), $input_data, $serialized) , true);            
+            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s of %s array parameter is an invalid data", 'prime-mover'), maybe_serialize($input_data), $serialized) , true);            
             
         } elseif ('nonce' === $protocol && ! ctype_alnum($input_data)) {
-            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a valid nonce format", 'prime-mover'), $input_data) , true);            
+            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a valid nonce format", 'prime-mover'), maybe_serialize($input_data)) , true);            
             
         } elseif('positive_int' === $protocol && ! filter_var($input_data, FILTER_VALIDATE_INT, ["options" => ["min_range"=> 1]] ) ) {
-            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a positive integer", 'prime-mover'), $input_data) , true);           
+            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a positive integer", 'prime-mover'), maybe_serialize($input_data)) , true);           
             
         } elseif('migration_package' === $protocol && ! $this->isValidMigrationPackage($input_data, $blog_id)) {
-            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a valid migration package", 'prime-mover'), $input_data) , true);                  
+            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a valid migration package", 'prime-mover'), maybe_serialize($input_data)) , true);                  
             
         } elseif('diff_json' === $protocol && ! $this->isValidJson($input_data)) {
             $validation_errors[$input_parameter] = print_r(esc_html__("Diff data is not a valid json format", 'prime-mover'), true);             
             
         } elseif('migration_dir' === $protocol && ! $this->isMigrationFolder($input_data, $blog_id, $mode)) {
-            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a directory", 'prime-mover'), $input_data) , true);              
+            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a directory", 'prime-mover'), maybe_serialize($input_data)) , true);              
             
         } elseif('sha256' === $protocol && ! $this->getDownloadUtilities()->isShaString($input_data, 256)) {
-            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a sha256 string", 'prime-mover'), $input_data) , true);            
+            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a sha256 string", 'prime-mover'), maybe_serialize($input_data)) , true);            
             
         } elseif('boolean' === $protocol && ! is_bool($input_data)) {
-            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not boolean", 'prime-mover'), $input_data) , true);            
+            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not boolean", 'prime-mover'), maybe_serialize($input_data)) , true);            
             
         } elseif('sha512' === $protocol && ! $this->getDownloadUtilities()->isShaString($input_data, 512)) {
-            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a sha512 string", 'prime-mover'), $input_data) , true);            
+            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a sha512 string", 'prime-mover'), maybe_serialize($input_data)) , true);            
             
         } elseif('url' === $protocol && false === filter_var($input_data, FILTER_VALIDATE_URL)) {
-            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not valid URL", 'prime-mover'), $input_data) , true);
+            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not valid URL", 'prime-mover'), maybe_serialize($input_data)) , true);
             
         } elseif('float' === $protocol && ! filter_var($input_data, FILTER_VALIDATE_FLOAT) ) {
-            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a valid float", 'prime-mover'), $input_data) , true);
+            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a valid float", 'prime-mover'), maybe_serialize($input_data)) , true);
             
         } elseif('any_migration_package' === $protocol && ! $this->isAnyMigrationPackage($input_data, $blog_id)) {
-            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a migration package format", 'prime-mover'), $input_data) , true);
+            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a migration package format", 'prime-mover'), maybe_serialize($input_data)) , true);
+            
+        } elseif('prime_mover_valid_request_method' === $protocol && ! (in_array(strtoupper($input_data), ['GET','HEAD', 'POST']))) {
+            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a valid request method", 'prime-mover'), maybe_serialize($input_data)) , true);
             
         } elseif('prime_mover_signature' === $protocol) {
             $signature_test = $this->verifyPrimeMoverPackageSignature($input_data, $blog_id);
@@ -178,10 +181,63 @@ class PrimeMoverValidationHandlers
             }
                     
         } elseif('tmp_dir_file' === $protocol && ! $this->isFileInTmpDir($input_data)) {
-            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a file inside tmp directory", 'prime-mover'), $input_data) , true); 
+            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a file inside tmp directory", 'prime-mover'), maybe_serialize($input_data)) , true); 
+        
+        } elseif('merging_zip_path' === $protocol && ! $this->isValidMergingZipPath($input_data)) {
+            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a valid merging zip path", 'prime-mover'), maybe_serialize($input_data)) , true);
+            
+        } elseif('prime_mover_menu_backups' === $protocol && ! $this->isValidPrimeMoverBackupsArray($input_data, $blog_id)) {
+            $validation_errors[$input_parameter] = print_r(sprintf(esc_html__("%s is not a valid backups array.", 'prime-mover'), maybe_serialize($input_data)) , true);
         }
         
         return apply_filters('prime_mover_perform_validation_logic', $validation_errors, $protocol, $input_parameter, $input_data);       
+    }
+    
+    /**
+     * 
+     * @param array $input_data
+     * @param number $blog_id
+     * @return boolean
+     */
+    private function isValidPrimeMoverBackupsArray($input_data = [], $blog_id = 0)
+    {
+        if (empty($input_data) || ! $blog_id ) {
+            return false;
+        }
+        
+        $filtered = array_filter( $input_data, function($path) use ($blog_id){
+            return $this->isAnyMigrationPackage($path, $blog_id);
+        });        
+        
+        return count($filtered) === count($input_data);
+    }
+    
+    private function filterValidPackage($input_data = '')
+    {
+        if ( ! $input_data ) {
+            return false;
+        }
+        return $this->isAnyMigrationPackage($input_data);
+    }
+    /**
+     * Checks if valid merging zip path
+     * @param string $input_data
+     * @return boolean
+     */
+    public function isValidMergingZipPath($input_data = '')
+    {
+        if ( ! $this->getMultisteMigration()->getSystemFunctions()->nonCachedFileExists($input_data)) {
+            return false;
+        }
+        $uploads = wp_upload_dir();
+        $basedir = $uploads['basedir'];
+        $upload_path_slug = $this->getMultisteMigration()->getSystemInitialization()->getUploadTmpPathSlug();
+        $target_directory = $basedir . DIRECTORY_SEPARATOR . $upload_path_slug;        
+        
+        if ( ! $this->getMultisteMigration()->getSystemFunctions()->fileIsInsideGivenDirectory($input_data , $target_directory)) {
+            return false;
+        }
+        return true;
     }
     
     /**
@@ -297,7 +353,7 @@ class PrimeMoverValidationHandlers
      */
     private function isMigrationFolder($input_data = '', $blog_id = 0, $mode = 'import')
     {
-        clearstatcache();
+        
         if ( ! $input_data || ! $blog_id) {
             return false;
         }
@@ -385,7 +441,7 @@ class PrimeMoverValidationHandlers
         if ( ! $filepath || ! $blog_id ) {
             return false;
         }
-        clearstatcache();
+        
         if ( ! file_exists($filepath) || ! is_file($filepath) ) {
             do_action('prime_mover_log_processed_events', 'Package zip does not seem to exist', $blog_id, 'common', 'isMigrationPackage', $this);
             return false;

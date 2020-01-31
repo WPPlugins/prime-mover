@@ -9,8 +9,45 @@
 			init: function() {
 				this.handleExportType();
 				this.doExport();	
-				this.doImport();   		
+				this.doImport();   
+				this.exportAutomation();
 			},
+			/**
+			 * Prime Mover Migration Tools
+			 */
+			prime_mover_migration_tools: prime_mover_js_ajax_renderer.prime_mover_migration_tools_url,
+			/**
+	    	 * Export automation
+	    	 */
+	        exportAutomation: function() {        	
+	        	var blog_id = this.getUrlParameter('blog_id');  
+	        	var action = this.getUrlParameter('action'); 	
+	        	
+	        	if ('prime_mover_create_backup_action' !== action || ! blog_id) {
+	        		return;
+	        	}        	
+	        	$('#js-prime_mover_exporting_blog_' + blog_id).click();   
+	        	
+	        	var prime_mover_tools = this.prime_mover_migration_tools;                	
+            	window.history.replaceState({}, "Title", prime_mover_tools);   
+	        },
+	        /**
+	         * Get URL parameter
+	         */
+			getUrlParameter: function(sParam) {
+			    var sPageURL = window.location.search.substring(1),
+			        sURLVariables = sPageURL.split('&'),
+			        sParameterName,
+			        i;
+		
+			    for (i = 0; i < sURLVariables.length; i++) {
+			        sParameterName = sURLVariables[i].split('=');
+		
+			        if (sParameterName[0] === sParam) {
+			            return sParameterName[1] === undefined ? true : decodeURIComponent(sParameterName[1]);
+			        }
+			    }
+	    	},
 			/**
 			 * Handle export type
 			 */
@@ -81,6 +118,8 @@
 					$(this).val( null );	
 					var blog_id = $(this).attr("data-multisiteblogid");
 					if (blog_id) {
+						$('#js-prime_mover_import_progress_span_p_'+ blog_id ).removeClass('notice notice-success');
+						$('#js-prime_mover_import_progress_span_p_'+ blog_id ).removeClass('notice notice-error');
 						PrimeMoverCoreJsObject.cleanProgressSpans(blog_id, 'import');   				
 					}    			
 				});	
@@ -706,6 +745,9 @@
 							},
 							open: function( event, ui ) {    
 								
+								$('#js-prime_mover_export_progress_span_p_'+ blog_id).removeClass('notice notice-success');
+								$('#js-prime_mover_export_progress_span_p_'+ blog_id).removeClass('notice notice-error');								
+								
 								$('.js-prime-mover-export-now-button').prop('disabled', true);
 								$('#js-multisite_export_span_'+ blog_id ).html('');
 								PrimeMoverCoreJsObject.cleanProgressSpans(blog_id, 'export');
@@ -942,7 +984,7 @@
 						} 	           	    
 						if ('total_download_size' in response && 'ongoing_size' in response) {							
 							var progress_span_selector = '#js-multisite_import_progress_span_'+ blog_id;
-							$(progress_span_selector).html( prime_mover_js_ajax_renderer.prime_mover_downloading_progress_text + '..<progress value="0"></progress>' );     	 				;
+							$(progress_span_selector).html( prime_mover_js_ajax_renderer.prime_mover_downloading_progress_text + '..<progress title="' + prime_mover_js_ajax_renderer.prime_mover_download_percent_progress + '" value="0"></progress>');     	 				;
 							$(progress_span_selector + ' progress').attr({
 								value: response.ongoing_size,
 								max: response.total_download_size,
@@ -957,7 +999,7 @@
 						} 	           	    
 						if ('total_upload_size' in response && 'ongoing_size' in response) {
 							var progress_span_selector = '#js-multisite_export_progress_span_'+ blog_id;
-							$(progress_span_selector).html( prime_mover_js_ajax_renderer.prime_mover_dropbox_upload_progress_text + '..<progress value="0"></progress>' );     	 				;
+							$(progress_span_selector).html( prime_mover_js_ajax_renderer.prime_mover_dropbox_upload_progress_text + '..<progress title"' + prime_mover_js_ajax_renderer.prime_mover_dropbox_upload_progress + '" value="0"></progress>');     	 				;
 							$(progress_span_selector + ' progress').attr({
 								value: response.ongoing_size,
 								max: response.total_upload_size,
@@ -1227,8 +1269,10 @@
 					$('#js-multisite_import_span_'+ blog_id ).css( 'color', 'red' );
 
 					PrimeMoverCoreJsObject.stop_interval_clear_progress_text( blog_id );
+					$('#js-multisite_import_span_'+ blog_id ).parent().addClass('notice notice-error');
 					$('#js-multisite_import_span_'+ blog_id ).css( 'width', '100%' );
-
+					$('#js-multisite_import_span_'+ blog_id ).css( 'float', 'none' );
+					
 					var process_id = myObj_prime_mover_import_status.process_id;
 					PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Error occurred and Import shutdown requested to server for process id' + process_id, 'import', 'import_result_handler');  	    		
 
@@ -1275,7 +1319,9 @@
 					PrimeMoverCoreJsObject.import_failed_handler( blog_id, response.message );	 	    		
 
 					PrimeMoverCoreJsObject.stop_interval_clear_progress_text( blog_id );
+					$('#js-multisite_import_span_'+ blog_id ).parent().addClass('notice notice-error');
 					$('#js-multisite_import_span_'+ blog_id ).css( 'width', '100%' ); 
+					$('#js-multisite_import_span_'+ blog_id ).css( 'float', 'none' );
 					PrimeMoverCoreJsObject.lockDownButtons(blog_id, false);
 				}	   		
 				PrimeMoverCoreJsObject.shutdown_process('import', response.process_id, blog_id);
@@ -1288,22 +1334,28 @@
 				if ( true  === myObj_prime_mover_export_status.status ) {	
 					PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Export final success clearing intervals.', 'export', 'export_success_handler');
 					PrimeMoverCoreJsObject.stop_interval_clear_progress_text( blog_id, true, 'export' );
-					$('#js-multisite_export_span_'+ blog_id ).html('');	 	    		
-					if ( 'download_link' in myObj_prime_mover_export_status ) { 
+					$('#js-multisite_export_span_'+ blog_id ).html('');	 
+					$('#js-prime_mover_export_progress_span_p_'+ blog_id ).addClass('notice notice-success');
+					if ( 'download_link' in myObj_prime_mover_export_status && 'generated_filename' in myObj_prime_mover_export_status) { 
 						PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Streaming download link.', 'export', 'export_success_handler');
 						var link = document.createElement('a');
 						link.href = myObj_prime_mover_export_status.download_link;
 
-						link.download = 'export_package.zip';
+						link.download = myObj_prime_mover_export_status.generated_filename;
 						document.body.appendChild(link);
 						link.click(); 	
-						$('#js-multisite_export_span_'+ blog_id ).html(prime_mover_js_ajax_renderer.prime_mover_export_downloaded);
+						
+						if ('prime_mover_export_downloaded' in myObj_prime_mover_export_status) {
+							$('#js-multisite_export_span_'+ blog_id ).html(myObj_prime_mover_export_status.prime_mover_export_downloaded);
+						}
+						
 					} else {		 	    	
 						PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Showing download link.', 'export', 'export_success_handler');
 						$('#js-multisite_export_span_'+ blog_id ).html("<p style='margin-top:10px;'>" + myObj_prime_mover_export_status.message + "</p>");
 						PrimeMoverCoreJsObject.showClipBoardButtonIfSupported(blog_id, myObj_prime_mover_export_status.restore_url);
 					}
 				} else if ( 'export_not_successful' in myObj_prime_mover_export_status ) {
+					$('#js-prime_mover_export_progress_span_p_'+ blog_id ).addClass('notice notice-error');
 					PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Export not successful received:' + myObj_prime_mover_export_status.export_not_successful, 'export', 'export_success_handler');
 					$('#js-multisite_export_span_'+ blog_id ).html( myObj_prime_mover_export_status.export_not_successful );
 					$('#js-multisite_export_span_'+ blog_id ).css( 'color', 'red' );		 	    		
@@ -1387,7 +1439,13 @@
 					PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Not multisite export target ID: ' + targetid, 'export', 'prime_mover_get_targetexport_id');
 					return targetid;
 				} 					
-			},    	
+			},  
+			/**
+			 * Overall progress circle indicator markup
+			 */
+			returnProgressCircleMarkup: function() {
+				return '<div class="progress-circle" title="' + prime_mover_js_ajax_renderer.prime_mover_overall_percent_progress  + '"><span>0%</span><div class="left-half-clipper"><div class="first50-bar"></div><div class="value-bar"></div></div></div>';
+			},
 			/**
 			 * Export process
 			 */
@@ -1397,7 +1455,7 @@
 				 * Validated
 				 */		
 				//Spinner
-				var html_ajax_loader='<img src="'+ prime_mover_js_ajax_renderer.prime_mover_ajax_ajax_loader_gif + '" />';
+				var html_ajax_loader= this.returnProgressCircleMarkup();
 
 				//Export location[
 				
@@ -1410,9 +1468,9 @@
 				var dropbox_upload = this.prime_mover_set_dropbox_option(blog_id);
 
 				//Target blog ID (single site only)
-				var targetexport_id = this.prime_mover_get_targetexport_id(blog_id);
-
-				$('#js-multisite_export_span_'+ blog_id ).html( html_ajax_loader );	
+				var targetexport_id = this.prime_mover_get_targetexport_id(blog_id);					
+					
+				$('#js-multisite_export_span_'+ blog_id ).html(html_ajax_loader );	
 				//Formulate data to post to server
 				var data = {
 						action: 'prime_mover_process_export',
@@ -1487,13 +1545,15 @@
 				var selector = this.getErrorSelectors(handling_mode);
 				$( selector + blog_id ).html( myObj_errorlog.error_msg );
 				$( selector + blog_id ).css( 'color', 'red' );
+				$( selector + blog_id ).parent().addClass('notice notice-error');
 				if ( 'import' === handling_mode ) {
 					PrimeMoverCoreJsObject.stop_interval_clear_progress_text( blog_id );
 				}
 				if ( 'export' === handling_mode ) {
 					PrimeMoverCoreJsObject.stop_interval_clear_progress_text( blog_id, true, 'export' );
-				}	 	    		
-				$( selector + blog_id ).css( 'width', '100%' ); 
+				}	 	    
+				$('#js-multisite_import_span_'+ blog_id ).css( 'float', 'none' );
+				$('#js-multisite_import_span_'+ blog_id ).css( 'width', '100%' ); 
 				PrimeMoverCoreJsObject.lockDownButtons(blog_id, false);
 			},
 			/**
@@ -1705,15 +1765,16 @@
 				if ('zip_analysis' === spinner_mode) {
 					spinner_text = prime_mover_js_ajax_renderer.prime_mover_spinner_zipanalysis_text;
 				}
+				
 				//User confirms import
-				//Spinner
-				var html_ajax_loader='<img src="'+ prime_mover_js_ajax_renderer.prime_mover_ajax_ajax_loader_gif + '" />';
+				//Spinner				
+				var html_ajax_loader = PrimeMoverCoreJsObject.returnProgressCircleMarkup();
 
 				//Append to span
 				$('#js-multisite_import_span_'+ blog_id ).html( html_ajax_loader );
 
 				//Add progress text
-				$('#js-multisite_import_progress_span_'+ blog_id ).html( spinner_text + '..<progress value="0"></progress>' );   		
+				$('#js-multisite_import_progress_span_'+ blog_id ).html( spinner_text + '..<progress title="' + prime_mover_js_ajax_renderer.prime_mover_file_transfer_progress + '" value="0"></progress>');   		
 			},
 			/**
 			 * User confirms to proceed to the import
@@ -1770,6 +1831,7 @@
 					checked_success = myObj_prime_mover_import_status.import_successful;
 				}
 				if ((parseInt( blog_id ) > 0 )) {
+					$('#js-prime_mover_import_progress_span_p_'+ blog_id ).addClass('notice notice-success');
 					$('#js-multisite_import_span_'+ blog_id ).html( '' );	
 					$('#js-multisite_import_span_'+ blog_id ).html(checked_success); 
 					$('#js-multisite_import_progress_span_'+ blog_id ).html( prime_mover_js_ajax_renderer.prime_mover_restore_done ); 
@@ -1928,12 +1990,24 @@
 			/**
 			 * Sends chunks of package to server
 			 */
-			send: function( piece, start, end, chunk, chunks, blog_id, file, sliceSize, uploadrefreshid, missing_chunk_to_fix ) {
+			send: function( piece, start, end, chunk, chunks, blog_id, file, sliceSize, uploadrefreshid, missing_chunk_to_fix, resume_parts_index, resume_filepath, resume_chunks) {
 
 				if (typeof( missing_chunk_to_fix ) === 'undefined') {
 					missing_chunk_to_fix = 0;
 				}
 
+				if (typeof( resume_parts_index ) === 'undefined') {
+					resume_parts_index = 0;
+				}
+				
+				if (typeof( resume_filepath ) === 'undefined') {
+					resume_filepath = '';
+				}
+
+				if (typeof( resume_chunks ) === 'undefined') {
+					resume_chunks = 0;
+				}
+				
 				var ajaxData = new FormData();
 				var filename = file.name;
 
@@ -1942,11 +2016,18 @@
 				ajaxData.set( 'multisite_blogid_to_import', blog_id );	
 				ajaxData.set( 'start', start );
 				ajaxData.set( 'end', end );
-				ajaxData.set( 'file', piece, filename );	
+				
+				if ( ! resume_parts_index ) {
+					ajaxData.set( 'file', piece, filename );				
+				}
+					
 				ajaxData.set( 'chunk', chunk );
 				ajaxData.set( 'chunks', chunks );
 				ajaxData.set( 'missing_chunk_to_fix', missing_chunk_to_fix );
-
+				ajaxData.set( 'resume_parts_index', resume_parts_index );
+				ajaxData.set( 'resume_filepath', resume_filepath );
+				ajaxData.set( 'resume_chunks', resume_chunks);
+				
 				jQuery.ajax({
 					url: ajaxurl,
 					type: 'post',
@@ -2017,6 +2098,18 @@
 
 							PrimeMoverCoreJsObject[uploadrefreshid] = setTimeout(function() { PrimeMoverCoreJsObject.send( piece_missing_chunk, missing_chunk_start, missing_chunk_end, missing_chunk, 
 									chunks, blog_id, file, sliceSize, uploadrefreshid, missing_chunk_to_fix ); }, prime_mover_js_ajax_renderer.prime_mover_upload_refresh_interval);
+
+						} else if ('resume_parts_index' in myObj_prime_mover_upload_status && myObj_prime_mover_upload_status.resume_parts_index && 
+								'resume_filepath' in myObj_prime_mover_upload_status && myObj_prime_mover_upload_status.resume_filepath &&
+								'resume_chunks' in myObj_prime_mover_upload_status && myObj_prime_mover_upload_status.resume_chunks
+						) {		 	    		
+                            
+							var resume_parts_index = myObj_prime_mover_upload_status.resume_parts_index;
+							var resume_filepath = myObj_prime_mover_upload_status.resume_filepath;
+							var resume_chunks = myObj_prime_mover_upload_status.resume_chunks;
+							
+							PrimeMoverCoreJsObject[uploadrefreshid] = setTimeout(function() { PrimeMoverCoreJsObject.send( 0, 0, 0, 0, 
+									0, blog_id, file, sliceSize, uploadrefreshid, 0, resume_parts_index, resume_filepath, resume_chunks ); }, prime_mover_js_ajax_renderer.prime_mover_upload_refresh_interval);							
 
 						} else if ( 'error' in myObj_prime_mover_upload_status && myObj_prime_mover_upload_status.error ) {		 	    		
 
@@ -2210,6 +2303,37 @@
 				PrimeMoverCoreJsObject.stop_interval_clear_progress_text( blog_id );        	
 			},
 			/**
+			 * Compute overall process percentage progress
+			 */
+			computeOverallPercentProgress: function(current_method, mode, blog_id) {
+			      var methods = [];
+				  if ('export' === mode) {
+					  methods = prime_mover_js_ajax_renderer.prime_mover_export_method_lists;
+				  }
+				  if ('import' === mode) {
+					  methods = prime_mover_js_ajax_renderer.prime_mover_import_method_lists;
+				  }				  
+				  
+				  var index = methods.indexOf(current_method);				  
+				  var progress = index + 1;				  
+				  var length = methods.length;				  
+				  
+				  var decimal = (progress/length) * (100);
+				  var numerical =  Math.floor(decimal);
+				  
+				  percent = numerical + '%';
+				  var progress_selector = '#js-multisite_' + mode + '_span_'+ blog_id;				  
+				  var overall_progress_selector = progress_selector + ' .progress-circle';				  
+				  var percent_class = 'p' + numerical;
+				 
+				  if (numerical >= 50) {
+					  percent_class = 'over50' + ' ' + percent_class;
+				  }
+				  
+				  $(overall_progress_selector).addClass(percent_class);
+				  $(overall_progress_selector + ' span').text(percent);
+			},
+			/**
 			 * Do export ajax call
 			 */
 			doExporterAjax: function(blog_id, data, retry_times, export_processing_times) {	
@@ -2226,7 +2350,7 @@
 					if (PrimeMoverCoreJsObject.prime_mover_is_js_object(response) && 'next_method' in response && 'current_method' in response) {
 						var next_method = response.next_method;
 						var current_method = response.current_method;
-
+						PrimeMoverCoreJsObject.computeOverallPercentProgress(current_method, 'export', blog_id);
 						data.prime_mover_next_export_method = next_method;
 						data.prime_mover_current_export_method = current_method;
 						
@@ -2347,6 +2471,7 @@
 						if (PrimeMoverCoreJsObject.prime_mover_is_js_object(response) && 'next_method' in response && 'current_method' in response) {
 							var next_method = response.next_method;
 							var current_method = response.current_method;
+							PrimeMoverCoreJsObject.computeOverallPercentProgress(current_method, 'import', blog_id);
 							var unzipped_directory = '';
 							var process_id = '';
                             if ('unzipped_directory' in response) {

@@ -24,8 +24,6 @@ if (! defined('ABSPATH')) {
  */
 class PrimeMoverConfigUtilities
 {        
-    
-    private $system_authorization;
     private $import_utilities;
     private $doing_devpackage_migration;
     
@@ -37,9 +35,8 @@ class PrimeMoverConfigUtilities
      * @param PrimeMoverSystemAuthorization $system_authorization
      * @param PrimeMoverImportUtilities $import_utilities
      */
-    public function __construct(PrimeMoverSystemAuthorization $system_authorization, PrimeMoverImportUtilities $import_utilities)
+    public function __construct(PrimeMoverImportUtilities $import_utilities)
     {
-        $this->system_authorization = $system_authorization;
         $this->import_utilities = $import_utilities;
         $this->doing_devpackage_migration = false;
     }
@@ -505,7 +502,7 @@ class PrimeMoverConfigUtilities
      */
     public function getSystemAuthorization()
     {
-        return $this->system_authorization;
+        return $this->getImportUtilities()->getSystemAuthorization();
     }
     
     /**

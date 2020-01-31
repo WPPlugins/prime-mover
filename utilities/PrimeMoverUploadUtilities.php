@@ -11,10 +11,7 @@ namespace Codexonics\PrimeMoverFramework\utilities;
  * source code.
  */
 
-use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization;
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemChecks;
-use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions;
-use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization;
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverProgressHandlers;
 
 if (! defined('ABSPATH')) {
@@ -28,9 +25,6 @@ if (! defined('ABSPATH')) {
  */
 class PrimeMoverUploadUtilities
 {
-    private $system_authorization;
-    private $system_initialization;
-    private $system_functions;
     private $system_checks;
     private $chunk;
     private $progress_handlers;
@@ -40,16 +34,10 @@ class PrimeMoverUploadUtilities
      * Constructor
      */
     public function __construct(
-        PrimeMoverSystemAuthorization $system_authorization,
-        PrimeMoverSystemInitialization $system_initialization,
-        PrimeMoverSystemFunctions $system_functions,
         PrimeMoverSystemChecks $system_checks,
         PrimeMoverProgressHandlers $progress_handlers
     ) 
     {
-        $this->system_authorization = $system_authorization;
-        $this->system_initialization = $system_initialization;
-        $this->system_functions = $system_functions;
         $this->system_checks = $system_checks;
         $this->chunk = 0;
         $this->progress_handlers = $progress_handlers;        
@@ -167,36 +155,30 @@ class PrimeMoverUploadUtilities
     }
     
     /**
-     *
      * Get system authorization
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization
-     * @compatible 5.6
      */
     public function getSystemAuthorization()
     {
-        return $this->system_authorization;
+        return $this->getSystemChecks()->getSystemAuthorization();
     }
     
     /**
-     *
      * Get system initialization
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization
-     * @compatible 5.6
      */
     public function getSystemInitialization()
     {
-        return $this->system_initialization;
+        return $this->getSystemChecks()->getSystemInitialization();
     }
     
     /**
-     *
      * Get system functions
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions
-     * @compatible 5.6
      */
     public function getSystemFunctions()
     {
-        return $this->system_functions;
+        return $this->getSystemChecks()->getSystemFunctions();
     }
     
     /**
@@ -464,14 +446,14 @@ class PrimeMoverUploadUtilities
         global $wp_filesystem;
         
         $import_blog_id = $this->getSystemInitialization()->getImportBlogID();
-        do_action('prime_mover_log_processed_events', "Moving chunk to uploads:", $import_blog_id, 'import', 'maybeReassembleImportPackageChunks', $this);
-        do_action('prime_mover_log_processed_events', $uploadedfile, $import_blog_id, 'import', 'maybeReassembleImportPackageChunks', $this);
+        do_action('prime_mover_log_processed_events', "Moving chunk to uploads:", $import_blog_id, 'import', 'moveUploadedChunkToUploads', $this);
+        do_action('prime_mover_log_processed_events', $uploadedfile, $import_blog_id, 'import', 'moveUploadedChunkToUploads', $this);
         
         $ongoing_assembly = $this->maybePackageIsUnderAssemblyNow($import_blog_id);        
         
         if ($wp_filesystem->exists($target_file_path) && ! $ongoing_assembly) {
             //we don't need the main file generated at this point. If it exists delete it.
-            do_action('prime_mover_log_processed_events', "Main target path EXIST, deleting $target_file_path:", $import_blog_id, 'import', 'maybeReassembleImportPackageChunks', $this);
+            do_action('prime_mover_log_processed_events', "Main target path EXIST, deleting $target_file_path:", $import_blog_id, 'import', 'moveUploadedChunkToUploads', $this);
             $this->getSystemFunctions()->primeMoverDoDelete($target_file_path);
         }
         
@@ -525,7 +507,10 @@ class PrimeMoverUploadUtilities
             'end' => FILTER_SANITIZE_NUMBER_INT,
             'chunk' => FILTER_SANITIZE_NUMBER_INT,
             'chunks' => FILTER_SANITIZE_NUMBER_INT,
-            'missing_chunk_to_fix' => FILTER_SANITIZE_NUMBER_INT
+            'missing_chunk_to_fix' => FILTER_SANITIZE_NUMBER_INT,
+            'resume_parts_index' => FILTER_SANITIZE_NUMBER_INT,
+            'resume_filepath' => FILTER_SANITIZE_STRING,
+            'resume_chunks' => FILTER_SANITIZE_NUMBER_INT
         ];
 
         return $this->getSystemInitialization()->getUserInput('post', $args, 'chunk_upload_ajax', 'import');
@@ -553,55 +538,80 @@ class PrimeMoverUploadUtilities
         
         return $ret;
     }
+    
     /**
-     *
      * Maybe reassemble import package chunks after uploading
-     * @param int $chunks
-     * @param int $chunk
+     * @param number $chunks
+     * @param number $chunk
      * @param string $filePath
-     * @compatible 5.6
+     * @param boolean $isFixingMissingChunk
+     * @param number $start_time
+     * @param boolean $retry_parts_merging
+     * @param number $resume_parts_index
+     * @param string $resume_filepath
+     * @param number $resume_chunks
+     * @return void|number|boolean|string[]|number[]
      */
-    public function maybeReassembleImportPackageChunks($chunks = 0, $chunk = 0, $filePath = '', $isFixingMissingChunk = false)
+    public function maybeReassembleImportPackageChunks($chunks = 0, $chunk = 0, $filePath = '', $isFixingMissingChunk = false, 
+        $start_time = 0, $retry_parts_merging = false, $resume_parts_index = 0, $resume_filepath = '', $resume_chunks = 0)
     {
         $done = false;
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
-        }
+        }        
         $import_blog_id = $this->getSystemInitialization()->getImportBlogID();
-        if ($chunk === $chunks || $isFixingMissingChunk) {
+        if ($chunk === $chunks || $isFixingMissingChunk || $retry_parts_merging) {
             
-            /**
-             * First we need to validate if ALL chunks indeed are "physically" present in the uploads directory
-             * We need to do this check before we re-assemble the zip, otherwise it will result to corrupted zip packages.
-             */
-            $this->getSystemInitialization()->setProcessingDelay(1);
-            if ( ! $this->maybePackageIsUnderAssemblyNow($import_blog_id) ) {
-                for ($i = 1; $i <= $chunks; $i++) {
-                    $chunk_to_check = $filePath . '-' . $i . '.part';
-                    if (! file_exists($chunk_to_check) && ! file_exists($filePath)) {
-                        
-                        /**
-                         * A "chunk" is not detected to exist, let's attempt to re-upload this missing chunk
-                         */
-                        $i = (int) $i;
-                        return $i;
+            if ( ! $retry_parts_merging ) {
+                $this->getSystemInitialization()->setProcessingDelay(1);
+                if ( ! $this->maybePackageIsUnderAssemblyNow($import_blog_id) ) {
+                    for ($i = 1; $i <= $chunks; $i++) {
+                        $chunk_to_check = $filePath . '-' . $i . '.part';
+                        if (! file_exists($chunk_to_check) && ! file_exists($filePath)) {
+                            $i = (int) $i;
+                            return $i;
+                        }
                     }
                 }
-            }
-            if (file_exists($filePath)) {
+                if (file_exists($filePath)) {
+                    return true;
+                }
                 
-                /**
-                 * A re-assembled zip package already exist, we don't need to re-process anymore.
-                 */
-                return true;
-            }            
+                do_action('prime_mover_log_processed_events', "Chunks all detected, READY TO ASSEMBLE", $import_blog_id, 'import', 'maybeReassembleImportPackageChunks', $this);                
+            }  
             
-            do_action('prime_mover_log_processed_events', "Chunks all detected, READY TO ASSEMBLE", $import_blog_id, 'import', 'maybeReassembleImportPackageChunks', $this);
             $process_id = $this->getProgressHandlers()->generateTrackerId($import_blog_id, 'import');
             $this->markPackageAsUnderAssembly($process_id);
             
-            $out = @fopen($filePath, 'wb');
-            for ($i = 0; $i <= $chunks; $i++) {
+            $index = 0;
+            if ($resume_filepath && $retry_parts_merging && $resume_parts_index && $resume_chunks) {
+                $filePath = $resume_filepath;
+                $index = $resume_parts_index;
+                $chunks = $resume_chunks;
+            }
+            if ( $retry_parts_merging && $this->getSystemFunctions()->nonCachedFileExists($filePath)) {
+                $out = @fopen($filePath, 'ab');
+            }
+            
+            if ( $retry_parts_merging && ! $this->getSystemFunctions()->nonCachedFileExists($filePath)) {
+                $out = @fopen($filePath, 'wb');
+            }
+            if ( ! $retry_parts_merging ) {
+                $out = @fopen($filePath, 'wb');
+            }
+            
+            for ($i = $index; $i <= $chunks; $i++) {    
+                $this->maybeTestSlowZipMerging();
+                $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, 'maybeReassembleImportPackageChunks');
+                if (microtime(true) - $start_time > $retry_timeout && $i) {
+                    @fclose($out);
+                    $retry_parameters = ['resume_parts_index' => $i, 'resume_filepath' => $filePath, 'resume_chunks' => $chunks];
+                    
+                    do_action('prime_mover_log_processed_events', "Merging timeout, need to retry with the following parameters: ", $import_blog_id, 'import', 'maybeReassembleImportPackageChunks', $this);
+                    do_action('prime_mover_log_processed_events', $retry_parameters, $import_blog_id, 'import', 'maybeReassembleImportPackageChunks', $this);
+                    
+                    return $retry_parameters;
+                } 
                 $in = @fopen($filePath . '-' . $i . '.part', 'rb');
                 if ($in) {
                     stream_copy_to_stream($in, $out);
@@ -619,6 +629,27 @@ class PrimeMoverUploadUtilities
         }
         
         return $done;
+    }
+    
+    /**
+     * Maybe test slow merging of zip parts
+     */
+    protected function maybeTestSlowZipMerging()
+    {
+        if (defined('PRIME_MOVER_TEST_SLOW_ZIP_MERGING') && PRIME_MOVER_TEST_SLOW_ZIP_MERGING) {
+            $delay = (int) PRIME_MOVER_TEST_SLOW_ZIP_MERGING;
+            $this->getSystemInitialization()->setProcessingDelay($delay);
+        }
+    }
+    
+    /**
+     * Checks if retrying merging zip
+     * @param array $input
+     * @return boolean
+     */
+    public function isRetryingZipMerging($input = [])
+    {
+        return ( ! empty($input['resume_parts_index']) && ! empty($input['resume_filepath']) && ! empty($input['resume_chunks']));
     }
     
     /**
@@ -648,24 +679,8 @@ class PrimeMoverUploadUtilities
      * @return boolean
      */
     public function isZipByMime($filePath = '')
-    {
-        clearstatcache();
-        if ( ! $filePath || ! is_readable($filePath)) {
-            do_action('prime_mover_log_processed_events', "File is not readable", 0, '', 'isZipByMime', $this);
-            return false;
-        }
-        $fh = @fopen($filePath, "r");            
-        if ( ! $fh) {
-            do_action('prime_mover_log_processed_events', "Cannot open file for checking", 0, '', 'isZipByMime', $this);
-            return false;
-        }         
-        $blob = fgets($fh, 5);            
-        fclose($fh);        
-        if (false !== strpos($blob, 'PK')) {
-            return true;
-        }        
-        do_action('prime_mover_log_processed_events', "File is not zip.", 0, '', 'isZipByMime', $this);
-        return false;
+    {        
+        return $this->getSystemFunctions()->isZipByMime($filePath);
     }
     
     /**
@@ -677,14 +692,6 @@ class PrimeMoverUploadUtilities
      */
     public function isReallyZip($filePath = '')
     {
-        $really_zip = false;        
-        if ($this->isZipByMime($filePath)) {
-            $zip = new \ZipArchive();
-            $res = $zip->open($filePath, \ZipArchive::CHECKCONS);
-            if (true === $res) {
-                $really_zip = true;
-            }
-        }
-        return $really_zip;
+        return $this->getSystemFunctions()->isReallyZip($filePath);
     }
 }

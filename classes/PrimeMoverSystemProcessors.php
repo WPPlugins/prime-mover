@@ -24,38 +24,22 @@ if (! defined('ABSPATH')) {
  */
 class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
 {
-
-    private $system_authorization;
-    private $system_checks;
-    private $system_initialization;
-    private $system_functions;
     private $importer;
     private $upload_utilities;
     private $export_utilities;
-    private $progress_handlers;
 
     /**
      * Constructor
      *
-     * @param PrimeMoverSystemAuthorization $system_authorization
-     * @param PrimeMoverSystemChecks $system_checks
-     * @param PrimeMoverSystemInitialization $system_initialization
-     * @param PrimeMoverSystemFunctions $system_functions
      * @param PrimeMoverImporter $importer
      * @param PrimeMoverUploadUtilities $upload_utilities
      * @param PrimeMoverExportUtilities $export_utilities
-     * @param PrimeMoverProgressHandlers $progress_handlers
      */
-    public function __construct(PrimeMoverSystemAuthorization $system_authorization, PrimeMoverSystemChecks $system_checks, PrimeMoverSystemInitialization $system_initialization, PrimeMoverSystemFunctions $system_functions, PrimeMoverImporter $importer, PrimeMoverUploadUtilities $upload_utilities, PrimeMoverExportUtilities $export_utilities, PrimeMoverProgressHandlers $progress_handlers)
+    public function __construct(PrimeMoverImporter $importer, PrimeMoverUploadUtilities $upload_utilities, PrimeMoverExportUtilities $export_utilities)
     {
-        $this->system_authorization = $system_authorization;
-        $this->system_checks = $system_checks;
-        $this->system_initialization = $system_initialization;
-        $this->system_functions = $system_functions;
         $this->importer = $importer;
         $this->upload_utilities = $upload_utilities;
         $this->export_utilities = $export_utilities;
-        $this->progress_handlers = $progress_handlers;
     }
 
     /**
@@ -66,7 +50,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
      */
     public function getProgressHandlers()
     {
-        return $this->progress_handlers;
+        return $this->getImporter()->getProgressHandlers();
     }
 
     /**
@@ -114,7 +98,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
      */
     public function getSystemFunctions()
     {
-        return $this->system_functions;
+        return $this->getUploadUtilities()->getSystemFunctions();
     }
 
     /**
@@ -126,19 +110,16 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
      */
     public function getSystemInitialization()
     {
-        return $this->system_initialization;
+        return $this->getImporter()->getSystemInitialization();
     }
 
     /**
-     *
      * Get System checks
-     *
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemChecks
-     * @compatible 5.6
      */
     public function getSystemChecks()
     {
-        return $this->system_checks;
+        return $this->getUploadUtilities()->getSystemChecks();
     }
 
     /**
@@ -150,7 +131,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
      */
     public function getSystemAuthorization()
     {
-        return $this->system_authorization;
+        return $this->getExportUtilities()->getSystemAuthorization();
     }
 
     /**
@@ -344,9 +325,8 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
      */
     public function primeMoverUploadsProcessor()
     {
+        $start_time = $this->getSystemInitialization()->getStartTime();
         $all_clear = false;
-
-        // Initialize response
         $response = [];
 
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
@@ -360,99 +340,135 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         if (! empty($uploads_ajax_input['multisite_blogid_to_import'])) {
             $this->getSystemInitialization()->setImportBlogID($uploads_ajax_input['multisite_blogid_to_import']);
         }
-        $all_clear = $this->getUploadUtilities()->validateChunkUploadCall($uploads_ajax_input, $uploads_ajax_input['multisite_blogid_to_import']);
-        $assembled = $this->getUploadUtilities()->maybePackageIsNowAssembled($uploads_ajax_input['multisite_blogid_to_import']);
-
-        if ($assembled) {
-            $response['assembled'] = true;
-            do_action('prime_mover_log_processed_events', "Package already assembled, no more work needed", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this);
-            return wp_send_json($response);
-        }
-
-        $isFixingMissingChunk = $this->getUploadUtilities()->isFixingMissingChunk($uploads_ajax_input);
-
-        if (false === $all_clear) {
-            do_action('prime_mover_log_processed_events', "Upload chunk validation failed.", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this);
-            return wp_send_json($response);
-        }
-
-        /**
-         * All clear here
-         */
-        $files_array = $all_clear;
-
-        if (! isset($files_array['file'])) {
-            $response['status'] = false;
-            $response['error'] = esc_html__('No file uploaded', 'prime-mover');
-
-            return wp_send_json($response);
-        }
-
-        $uploadedfile = $files_array['file'];
-        $upload_overrides = [
-            'test_form' => false,
-            'test_type' => false
-        ];
-        $fileName = sanitize_file_name($files_array["file"]["name"]);
-
-        // Get which chunk is being received
-        $chunk = (int) $uploads_ajax_input['chunk'];
-        $chunks = (int) $uploads_ajax_input['chunks'];
-
-        do_action('prime_mover_log_processed_events', "Server side processing chunk: $chunk of $chunks", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this);
-        $this->getUploadUtilities()->setChunk($chunk);
-
-        $ret = $this->getUploadUtilities()->moveUploadedChunkToUploads($uploadedfile, $upload_overrides, $fileName);
-
-        // Check for uploading errors
-        global $wp_filesystem;
-        if (! isset($ret['file']) || ! $wp_filesystem->exists($ret['file'])) {
-            return wp_send_json($response);
-        }
-
-        if (isset($ret['error'])) {
-            // Error exist, terminate upload and inform client.
-            $response['status'] = false;
-            $response['error'] = esc_html__('Chunk upload error.', 'prime-mover');
-            $this->getSystemFunctions()->primeMoverDoDelete($ret['file']);
-            return wp_send_json($response);
-        }
-
-        $filePath = dirname($ret['file']) . DIRECTORY_SEPARATOR . $fileName;
-        $done = $this->getUploadUtilities()->maybeReassembleImportPackageChunks($chunks, $chunk, $filePath, $isFixingMissingChunk);
-
-        if (! is_bool($done) && $done > 0) {
-            do_action('prime_mover_log_processed_events', "Reporting missing chunk back to client browser: $done", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this);
+        if ($this->getUploadUtilities()->isRetryingZipMerging($uploads_ajax_input)) {
+            do_action('prime_mover_log_processed_events', "A zip merging retry request is validated, proceed directly to merging process..", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this);
+            $resume_parts_index = (int)$uploads_ajax_input['resume_parts_index'];
+            $resume_filepath = $uploads_ajax_input['resume_filepath'];
+            $resume_chunks = $uploads_ajax_input['resume_chunks'];
+            $this->doUploadFinishingTasks(0, 0, '', false, $start_time, $uploads_ajax_input, true, $resume_parts_index, $resume_filepath, $resume_chunks);
+            
+        } else {
+            $all_clear = $this->getUploadUtilities()->validateChunkUploadCall($uploads_ajax_input, $uploads_ajax_input['multisite_blogid_to_import']);
+            $assembled = $this->getUploadUtilities()->maybePackageIsNowAssembled($uploads_ajax_input['multisite_blogid_to_import']);
+            
+            if ($assembled) {
+                $response['assembled'] = true;
+                do_action('prime_mover_log_processed_events', "Package already assembled, no more work needed", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this);
+                return wp_send_json($response);
+            }
+            
+            $isFixingMissingChunk = $this->getUploadUtilities()->isFixingMissingChunk($uploads_ajax_input);
+            
+            if (false === $all_clear) {
+                do_action('prime_mover_log_processed_events', "Upload chunk validation failed.", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this);
+                return wp_send_json($response);
+            }
+            
+            $files_array = $all_clear;
+            
+            if (! isset($files_array['file'])) {
+                $response['status'] = false;
+                $response['error'] = esc_html__('No file uploaded', 'prime-mover');
+                
+                return wp_send_json($response);
+            }
+            
+            $uploadedfile = $files_array['file'];
+            $upload_overrides = [
+                'test_form' => false,
+                'test_type' => false
+            ];
+            $fileName = sanitize_file_name($files_array["file"]["name"]);            
+            
+            $chunk = (int) $uploads_ajax_input['chunk'];
+            $chunks = (int) $uploads_ajax_input['chunks'];
+            
+            do_action('prime_mover_log_processed_events', "Server side processing chunk: $chunk of $chunks", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this);
+            $this->getUploadUtilities()->setChunk($chunk);
+            
+            $ret = $this->getUploadUtilities()->moveUploadedChunkToUploads($uploadedfile, $upload_overrides, $fileName);
+            
+            global $wp_filesystem;
+            if (! isset($ret['file']) || ! $wp_filesystem->exists($ret['file'])) {
+                return wp_send_json($response);
+            }
+            
+            if (isset($ret['error'])) {                
+                $response['status'] = false;
+                $response['error'] = esc_html__('Chunk upload error.', 'prime-mover');
+                $this->getSystemFunctions()->primeMoverDoDelete($ret['file']);
+                return wp_send_json($response);
+            }
+            
+            $filePath = dirname($ret['file']) . DIRECTORY_SEPARATOR . $fileName;
+            $this->doUploadFinishingTasks($chunks, $chunk, $filePath, $isFixingMissingChunk, $start_time, $uploads_ajax_input);            
+        }               
+    }
+    
+    /**
+     * Do Upload finishing tasks
+     * @param number $chunks
+     * @param number $chunk
+     * @param string $filePath
+     * @param boolean $isFixingMissingChunk
+     * @param number $start_time
+     * @param array $uploads_ajax_input
+     * @param boolean $retry_parts_merging
+     * @param number $resume_parts_index
+     * @param string $resume_filepath
+     * @param number $resume_chunks
+     */
+    protected function doUploadFinishingTasks($chunks = 0, $chunk = 0, $filePath = '', $isFixingMissingChunk = false, $start_time = 0, 
+        $uploads_ajax_input = [], $retry_parts_merging = false, $resume_parts_index = 0, $resume_filepath = '', $resume_chunks = 0)
+    {
+        $done = $this->getUploadUtilities()->maybeReassembleImportPackageChunks($chunks, $chunk, $filePath, $isFixingMissingChunk, 
+            $start_time, $retry_parts_merging, $resume_parts_index, $resume_filepath, $resume_chunks);
+        
+        if (! is_bool($done) && ! is_array($done) && $done > 0) {
+            do_action('prime_mover_log_processed_events', "Reporting missing chunk back to client browser: $done", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'doUploadFinishingTasks', $this);
             $response['missing_chunk'] = $done;
             return wp_send_json($response);
         }
-
+        
+        if (is_array($done) && $this->getUploadUtilities()->isRetryingZipMerging($done) ) {
+            do_action('prime_mover_log_processed_events', "Sending back to client browser, the need to retry zip merging with parameters: ", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'doUploadFinishingTasks', $this);
+            do_action('prime_mover_log_processed_events', $done, $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'doUploadFinishingTasks', $this);
+            
+            $response['resume_parts_index'] = $done['resume_parts_index'];
+            $response['resume_filepath'] = $done['resume_filepath'];
+            $response['resume_chunks'] = $done['resume_chunks'];
+            
+            return wp_send_json($response);
+        }
+        
         while ($this->getUploadUtilities()->maybePackageIsUnderAssemblyNow($uploads_ajax_input['multisite_blogid_to_import'])) {
             $this->getSystemInitialization()->setProcessingDelay(1);
         }
-
+        if ($resume_filepath) {
+            $filePath = $resume_filepath;
+        }
         if (true === $done && ! $this->getUploadUtilities()->isReallyZip($filePath)) {
             $response['status'] = false;
             $response['error'] = esc_html__('File type error.', 'prime-mover');
-
-            do_action('prime_mover_log_processed_events', "File type error DETECTED: $filePath", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this);
+            
+            do_action('prime_mover_log_processed_events', "File type error DETECTED: $filePath", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'doUploadFinishingTasks', $this);
             $this->getSystemFunctions()->primeMoverDoDelete($filePath);
             return wp_send_json($response);
         }
         $this->getSystemInitialization()->setSlowProcess();
         $response['status'] = true;
         $response['done'] = $done;
-
+        
         $response['chunk'] = $chunk;
         $response['chunks'] = $chunks;
         $response['filepath'] = $filePath;
-
+        
         $actual_progress = $this->getUploadUtilities()->getActualUploadProgress($uploads_ajax_input['multisite_blogid_to_import'], $chunk);
         $response['actualprogress'] = $actual_progress;
-
-        do_action('prime_mover_log_processed_events', "Returning response $chunk of $chunks of $filePath", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this);
-        do_action('prime_mover_log_processed_events', "Returning actual upload progress of $actual_progress out of $chunks", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'primeMoverUploadsProcessor', $this);
-        wp_send_json($response);
+        
+        do_action('prime_mover_log_processed_events', "Returning response $chunk of $chunks of $filePath", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'doUploadFinishingTasks', $this);
+        do_action('prime_mover_log_processed_events', "Returning actual upload progress of $actual_progress out of $chunks", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'doUploadFinishingTasks', $this);
+        wp_send_json($response);       
     }
 
     /**
@@ -615,6 +631,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
                 $response['status'] = false;
                 $error_message = $results['error'];
                 $response['import_not_successful'] = esc_js($error_message);
+                return $this->returnFatalRunTimeErrors($results);
             } elseif (isset($results['diff'])) {
 
                 $stop_tracking = true;
@@ -795,7 +812,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             if (! empty($export_ajax_input['prime_mover_export_targetid'])) {
                 $export_options_array['prime_mover_export_targetid'] = $export_ajax_input['prime_mover_export_targetid'];
             }
-
+            
             @set_time_limit(0);
             $processor_array = apply_filters('prime_mover_export_processor_array', $export_options_array, $blogid_to_export, $export_ajax_input);
 
@@ -808,6 +825,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
                 $error_message = $results['error'];
                 $response['export_not_successful'] = esc_js($error_message);
                 do_action('prime_mover_log_processed_events', 'Export result error found:' . $error_message, $blogid_to_export, 'export', 'primeMoverExportProcessor', $this);
+                return $this->returnFatalRunTimeErrors($results);
             } elseif (isset($results['ongoing_export']) && isset($results['next_method']) && isset($results['current_method'])) {
                 $response['ongoing_export'] = $results['ongoing_export'];
                 $response['next_method'] = $results['next_method'];
@@ -824,12 +842,19 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
                 $response['export_location'] = 'export_directory';
                 $response['restore_url'] = esc_url_raw($results['download_url']);
                 $response['message'] = apply_filters('prime_mover_filter_custom_export_success_message', esc_js(__('Export saved !', 'prime-mover')), $blogid_to_export);
-            } elseif (isset($results['download_url'])) {
+            } elseif (isset($results['download_url']) && isset($results['generated_filename'])) {
+                
                 $stop_tracking = true;
                 do_action('prime_mover_log_processed_events', 'Download URL defined', $blogid_to_export, 'export', 'primeMoverExportProcessor', $this);
                 $download_url = $results['download_url'];
+                $generated_filename = $results['generated_filename'];
+                
                 $response['status'] = true;
                 $response['download_link'] = esc_url_raw($download_url);
+                
+                $response['generated_filename'] = esc_js($generated_filename);
+                $response['prime_mover_export_downloaded'] = $this->outputExportSuccessHTML($blogid_to_export);
+                
             } else {
                 $stop_tracking = true;
                 do_action('prime_mover_log_processed_events', 'Generic export not successful logged', $blogid_to_export, 'export', 'primeMoverExportProcessor', $this);
@@ -855,6 +880,38 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         wp_die();
     }
 
+    /**
+     * Output export success HTML
+     * @return string
+     */
+    protected function outputExportSuccessHTML($blog_id = 0)
+    {
+        if ( ! $blog_id ) {
+            return '';
+        }
+        $backup_menu_url = $this->getSystemFunctions()->getBackupMenuUrl();
+        $backup_menu_site = esc_url(add_query_arg(['prime-mover-select-blog-to-query' => $blog_id], $backup_menu_url));
+        
+        $out = '';
+        $out .= esc_js(__('Export downloaded.', 'prime-mover'));
+        $out .= ' <a href="' . $backup_menu_site . '" class="prime-mover-export-directory-path" title="' . esc_attr($this->getSystemInitialization()->getMultisiteExportFolder()) . '">' . esc_html__('Backup Saved !', 'prime-mover') . '</a>';
+        
+        return $out;
+    }
+    
+    /**
+     * Return fatal runtime errors with logs to user.
+     * @param array $ret
+     */
+    protected function returnFatalRunTimeErrors($ret = [])
+    {
+        if (empty($ret['error'])) {
+            return;
+        }
+        $validation_error = print_r($ret['error'], true);
+        do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => $validation_error] );
+        wp_die();
+    }
     /**
      * Log stop tracking
      *

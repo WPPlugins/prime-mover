@@ -13,7 +13,6 @@ namespace Codexonics\PrimeMoverFramework\streams;
  * ORIGINAL CREDITS: kosinix: https://gist.github.com/kosinix/4cf0d432638817888149
  */
 
-use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization;
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions;
 
 if (! defined('ABSPATH')) {
@@ -28,12 +27,10 @@ class PrimeMoverResumableDownloadStream
     private $boundary;
     private $delay = 0;
     private $size = 0;
-    private $system_authorization;
     private $system_functions;
     
-    public function __construct(PrimeMoverSystemAuthorization $system_authorization, PrimeMoverSystemFunctions $system_functions) 
+    public function __construct(PrimeMoverSystemFunctions $system_functions) 
     {
-        $this->system_authorization = $system_authorization;
         $this->system_functions = $system_functions;
     }
     
@@ -53,7 +50,7 @@ class PrimeMoverResumableDownloadStream
  
     public function getSystemAuthorization()
     {
-        return $this->system_authorization;
+        return $this->getSystemFunctions()->getSystemAuthorization();
     }
     
     private function canProcess()

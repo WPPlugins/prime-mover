@@ -26,26 +26,17 @@ if (! defined('ABSPATH')) {
 class PrimeMoverErrorHandlers
 {
     
-    private $system_functions;
-    private $system_initialization;
     private $shutdown_utilities;
-    private $system_authorization;
     
     /**
      *
      * Constructor
      */
     public function __construct(
-        PrimeMoverSystemFunctions $system_functions, 
-        PrimeMoverSystemInitialization $system_initialization,
-        PrimeMoverShutdownUtilities $shutdown_utilities,
-        PrimeMoverSystemAuthorization $system_authorization
+        PrimeMoverShutdownUtilities $shutdown_utilities
         ) 
     {
-            $this->system_functions = $system_functions;
-            $this->system_initialization = $system_initialization;
             $this->shutdown_utilities = $shutdown_utilities;
-            $this->system_authorization = $system_authorization;
     }
 
     /**
@@ -65,7 +56,7 @@ class PrimeMoverErrorHandlers
      */
     public function getSystemAuthorization()
     {
-        return $this->system_authorization;
+        return $this->getShutDownUtilities()->getSystemAuthorization();
     }
     
     /**
@@ -76,7 +67,7 @@ class PrimeMoverErrorHandlers
      */
     public function getSystemFunctions()
     {
-        return $this->system_functions;
+        return $this->getShutDownUtilities()->getSystemFunctions();
     }
     
     /**
@@ -87,7 +78,7 @@ class PrimeMoverErrorHandlers
      */
     public function getSystemInitialization()
     {
-        return $this->system_initialization;
+        return $this->getShutDownUtilities()->getSystemInitialization();
     }
     
     /**
@@ -112,7 +103,7 @@ class PrimeMoverErrorHandlers
         
         add_action('init', [$this, 'streamError'], 1);
         add_action('prime_mover_before_doing_export', [$this, 'primeMoverDeleteErrorLog'], 10, 2 );
-        add_action('prime_mover_log_processed_events', [$this, 'primeMoverLogEvents'], 10, 5);
+        add_action('prime_mover_log_processed_events', [$this, 'primeMoverLogEvents'], 10, 6);
         
         add_action('prime_mover_bootup', [$this,'maybeRefreshLogEventFile'], 0, 3);
         add_filter('prime_mover_filter_error_output', [$this, 'appendSiteIdentityOnErrorLog'], 10, 2);
@@ -121,9 +112,38 @@ class PrimeMoverErrorHandlers
         add_filter('prime_mover_filter_error_output', [$this, 'appendNetworkActivePluginsOnLog'], 100, 1);
         add_filter('prime_mover_filter_error_output', [$this, 'appendPHPInfoArrayOnLog'], 300, 1);
         
-        add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setTotalWaitingSecondsOnError'], 85, 1 );
+        add_filter('prime_mover_ajax_rendered_js_object', [$this, 'setTotalWaitingSecondsOnError'], 85, 1 );
+        add_action('prime_mover_after_error_is_logged', [$this, 'appendMigrationLogToErrorLog'], 10, 1);
     }
  
+    /**
+     * Append migration log to error log in event of runtime error.
+     * @param string $error_log_file
+     */
+    public function appendMigrationLogToErrorLog($error_log_file = '')
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        if ( ! $this->getSystemFunctions()->nonCachedFileExists($error_log_file) ) {
+            return;
+        }
+        $troubleshooting_path = $this->getSystemInitialization()->getTroubleShootingLogPath('migration'); 
+        if ( ! $this->getSystemFunctions()->nonCachedFileExists($troubleshooting_path) ) {
+            return;
+        }
+        $migration_log_handle = fopen($troubleshooting_path, 'rb');
+        $error_log_handle = fopen($error_log_file, 'ab');
+        
+        if (false === $migration_log_handle || false === $error_log_handle) {
+            return;
+        }
+        stream_copy_to_stream($migration_log_handle, $error_log_handle);
+        
+        fclose($migration_log_handle);
+        fclose($error_log_handle);
+    }
+    
     /**
      * Set total waitning seconds on error
      * @param array $args
@@ -159,7 +179,7 @@ class PrimeMoverErrorHandlers
             return $error_output;
         }
         $keys = array_keys($network_active);
-        clearstatcache();
+        
         foreach ($keys as $plugin) {
             $plugin_full_path	= PRIME_MOVER_PLUGIN_CORE_PATH . $plugin;            
             if ( ! file_exists($plugin_full_path)) {
@@ -181,8 +201,16 @@ class PrimeMoverErrorHandlers
         if ( ! is_array($error_output) ) {
             return $error_output;
         }
+        /**
+         * @var Type $output phpinfo CLI output
+         */
+        if ('cli' === php_sapi_name()) {
+            exec("php -i", $output);
+            $phpinfoarray = $output;
+        } else {
+            $phpinfoarray = $this->getShutDownUtilities()->phpinfo2array();
+        }        
         
-        $phpinfoarray = $this->getShutDownUtilities()->phpinfo2array();
         $error_output = array_merge($error_output, $phpinfoarray);        
         
         return $error_output;
@@ -247,23 +275,30 @@ class PrimeMoverErrorHandlers
             $persist = true;
         }
         $persist = apply_filters('prime_mover_persist_troubleshooting_logs', $persist);
-        clearstatcache();
+        
         if (file_exists($troubleshooting_path) && ! $diffmode && ! $persist) {
             unlink($troubleshooting_path);
         }
     }
     
-    /**
+     /**
      * Log events as requested
-     * @param $log
+     * @param mixed $log
      * @param number $blog_id
      * @param string $mode
      * @param string $source
      * @param mixed $object
+     * @param boolean $low_level_log
      */
-    public function primeMoverLogEvents($log, $blog_id = 0, $mode = '', $source = '', $object)
+    public function primeMoverLogEvents($log, $blog_id = 0, $mode = '', $source = '', $object, $low_level_log = false)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        if ($this->getSystemFunctions()->isRefererBackupMenu()) {
+            return;
+        }
+        if ($low_level_log && ! $this->enableFileLogging() ) {
             return;
         }
         $troubleshooting_path = $this->getSystemInitialization()->getTroubleShootingLogPath('migration');        
@@ -273,6 +308,7 @@ class PrimeMoverErrorHandlers
         if ( ! $this->isLogPathValid($troubleshooting_path) ) {
             return;
         }
+        
         $disabled_by_default = false;
         if ($troubleshooting_path) {
             $disabled_by_default = false;
@@ -298,6 +334,15 @@ class PrimeMoverErrorHandlers
     }
     
     /**
+     * Checks if user wants a detailed file log
+     * @return boolean
+     */
+    protected function enableFileLogging()
+    {
+        return (defined('PRIME_MOVER_ENABLE_FILE_LOG') && true === PRIME_MOVER_ENABLE_FILE_LOG);
+    }
+    
+    /**
      * Checks if log path is valid
      * @param string $path
      * @return boolean
@@ -305,6 +350,10 @@ class PrimeMoverErrorHandlers
     protected function isLogPathValid($path = '')
     {
         if ( ! $path ) {
+            return false;
+        }
+        $basename = basename($path);
+        if ($path === $basename) {
             return false;
         }
         $input = strtolower($path);
@@ -349,8 +398,8 @@ class PrimeMoverErrorHandlers
             flush();
             $this->getSystemFunctions()->readfileChunked($errorlogfile, false);
         }
-        
-        wp_die('', '', 200);
+ 
+        $this->getSystemFunctions()->wpDie();
     }
     
     /**
@@ -393,7 +442,7 @@ class PrimeMoverErrorHandlers
             
             $response['logexist'] = true;
             $response['error_msg'] = esc_html__('Runtime Error : ', 'prime-mover' ) . '  ' . '<a href="' . esc_url($errorlog_url) . '">' .
-                esc_html__( 'View error', 'prime-mover') . '</a>';
+                esc_html__( 'Report error', 'prime-mover') . '</a>';
         }
         
         //Update client of the status        
@@ -430,7 +479,9 @@ class PrimeMoverErrorHandlers
         }
         $error_log = $this->getSystemInitialization()->getErrorLogFile($blog_id);
         $error_log_file = $this->getShutDownUtilities()->getPrimeMoverErrorPath($blog_id, $error_log);
-        $report_instructions = '### You can report this issue to https://codexonics.com/ for tips and bug fixing ###';
+        $report_instructions = '### Please submit bug report to https://codexonics.com/contact/ for tips and bug fixing ###';
+        $report_instructions .= PHP_EOL;
+        $report_instructions .= '### This report is only accessible to developers and to you. Please do not share this log with anyone or post publicly. ###';
         $report_instructions .= PHP_EOL;
         
         if ( ! $wp_filesystem->exists($error_log_file)) {
@@ -444,6 +495,8 @@ class PrimeMoverErrorHandlers
         
         $this->getShutDownUtilities()->logErrorHash($blog_id, $error_log_file, $error_hash_option);
         $this->errorLog($error_string, $error_log_file);
+        
+        do_action('prime_mover_after_error_is_logged', $error_log_file);
     }
     
     /**
@@ -461,8 +514,8 @@ class PrimeMoverErrorHandlers
      * @param string $error_log_file
      */
     protected function errorLog($error_string = '', $error_log_file = '')
-    {
-        @error_log($error_string, 3, $error_log_file);
+    {        
+        file_put_contents($error_log_file, $error_string, FILE_APPEND | LOCK_EX);
     }
     
     /**
