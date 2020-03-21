@@ -15,6 +15,7 @@ use ZipArchive;
 use DateTime;
 use DateTimeZone;
 use WP_Screen;
+use WP_Error;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -44,6 +45,8 @@ class PrimeMoverSystemFunctions
      * @param number $blog_id
      * @param string $custom_path
      * @return array|string[][]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsFilesToRestore()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsEmptyIfDirectoryNotDefined()
      */
     public function getFilesToRestore($blog_id = 0, $custom_path = '')
     {
@@ -51,8 +54,8 @@ class PrimeMoverSystemFunctions
         $dir = $this->getSystemInitialization()->getExportDirectoryPath($blog_id, true, $custom_path);
         if ( ! $dir ) {
             return $zips;
-        }
-        $files = new \DirectoryIterator($dir);
+        }        
+        $files = $this->getSystemInitialization()->getDirectoryIteratorInstance($dir);
         $this->switchToBlog($blog_id);
         foreach($files as $item) {
             if (!$item->isDot() && $item->isFile()) {
@@ -74,6 +77,7 @@ class PrimeMoverSystemFunctions
      * Get package creation date time
      * @param number $timestamp
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsPackageCreationDateTime() 
      */
     public function getPackageCreationDateTime($timestamp = 0)
     {
@@ -93,6 +97,7 @@ class PrimeMoverSystemFunctions
      * filesize() 64-bit/32-bit compatible
      * @param string $file
      * @return string
+     * @codeCoverageIgnore
      */
     public function fileSize64($file = '')
     {
@@ -109,6 +114,7 @@ class PrimeMoverSystemFunctions
      * 32-bit compatible
      * @param string $path
      * @return number
+     * @codeCoverageIgnore
      */
     public function realFileSize($path = '')
     {
@@ -170,6 +176,7 @@ class PrimeMoverSystemFunctions
      * @param $bytes
      * @param number $decimals
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsHumanFileSize() 
      */
     public function humanFileSize($bytes, $decimals = 1)
     {
@@ -200,7 +207,8 @@ class PrimeMoverSystemFunctions
     /**
      * System hooks
      * @compatible 5.6
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itLoadsSystemhooks() (1.0.4 updated)
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itLoadsSystemhooks())
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfHooksAreOutdated()
      */
     public function systemHooks()
     {
@@ -232,6 +240,11 @@ class PrimeMoverSystemFunctions
      * @param array $replaceables
      * @return array
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGeneratesReplaceableForUploadInfoAdjustment()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotGenerateReplaceablesIfNotSet()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotGenerateReplaceablesIfNotAuthorized() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotGenerateReplaceablesIfRetUrlsNotSet() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotGenerateReplaceablesIfBlogIdNotSet() 
      */
     public function generateReplaceableForUploadInfoAdjustment(array $replaceables, array $ret)
     {
@@ -319,6 +332,8 @@ class PrimeMoverSystemFunctions
      * @param array $footprint
      * @return array
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotAddFootPrintKeyIfUnAuthorized() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itAddsUploadInfoFootprintKey()
      */
     public function addUploadinfoFootprintKey(array $footprint_keys, array $footprint)
     {
@@ -341,6 +356,8 @@ class PrimeMoverSystemFunctions
      * @param array $footprint_temp
      * @return boolean
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsTrueIfIfFootPrintHasUploadInfo()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsFalseIfFootPrintDoesNotHaveUploadInfo() 
      */
     public function validateIfFootprintHasUploadInfo($overall_valid = true, array $footprint_temp)
     {
@@ -359,6 +376,8 @@ class PrimeMoverSystemFunctions
      * @param array $footprint
      * @return array
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itAddsSchemeToFootPrintKey()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotAddSchemeToFootPrintKeyNotAuthorized()
      */
     public function addSchemeFootprintKey(array $footprint_keys, array $footprint)
     {
@@ -456,6 +475,7 @@ class PrimeMoverSystemFunctions
      * Check if zip extension is loaded
      * @return boolean
      * @compatible 5.6
+     * @codeCoverageIgnore
      */
     public function primeMoverCheckIfZipEnabled()
     {
@@ -866,7 +886,7 @@ class PrimeMoverSystemFunctions
      */
     public function isUsingChildTheme($blog_id = 0)
     {
-        $ret	= 'no';
+        $ret = 'no';
         
         //Switch to this blog
         $this->switchToBlog($blog_id);
@@ -1307,6 +1327,16 @@ class PrimeMoverSystemFunctions
     }
     
     /**
+     * Get md5 file
+     * @param string $file
+     * @return string
+     */
+    public function getMd5File($file = '')
+    {
+        return md5_file($file);
+    }
+    
+    /**
      * Encapsulated method to retrieved upload_max_filesize
      * Publicly overridable no auth check
      * @return string
@@ -1314,7 +1344,7 @@ class PrimeMoverSystemFunctions
      */
     public function getUploadMaxFilesizeCorePhpValue()
     {
-        $upload_max_size	= ini_get('upload_max_filesize');
+        $upload_max_size = ini_get('upload_max_filesize');
         return $upload_max_size;
     }
     
@@ -1345,10 +1375,10 @@ class PrimeMoverSystemFunctions
     public function getUploadmaxFilesizeInPhpini()
     {
         $bytes	= 0;
-        $upload_max_size	= $this->getUploadMaxFilesizeCorePhpValue();
+        $upload_max_size = $this->getUploadMaxFilesizeCorePhpValue();
         
         //Translate to bytes
-        $bytes	=	$this->getBytes($upload_max_size);
+        $bytes = $this->getBytes($upload_max_size);
         return $bytes;
     }
     
@@ -1438,7 +1468,7 @@ class PrimeMoverSystemFunctions
     public function getCorrectFolderNameFromZip($zip_path = '')
     {
         $dir_or_file = '';
-        $archive = new ZipArchive();
+        $archive = $this->getZipArchiveInstance();
         $archive->open($zip_path);
         for ($i = 0; $i < $archive->numFiles; $i++) {
             $data = $archive->statIndex($i);
@@ -1552,6 +1582,7 @@ class PrimeMoverSystemFunctions
     
     /**
      * Temporarily increase limits
+     * @codeCoverageIgnore
      */
     public function temporarilyIncreaseMemoryLimits()
     {
@@ -1567,6 +1598,7 @@ class PrimeMoverSystemFunctions
      * Non-cached file exist call
      * @param string $given
      * @return boolean
+     * 
      */
     public function nonCachedFileExists($given = '')
     {
@@ -1581,6 +1613,7 @@ class PrimeMoverSystemFunctions
      * Sha256 File
      * @param string $results
      * @return string
+     * 
      */
     public function sha256File($results = '')
     {
@@ -1606,6 +1639,7 @@ class PrimeMoverSystemFunctions
      *
      * @param string $input
      * @return boolean|string
+     * @codeCoverageIgnore
      */
     public function hashEntity($input = '')
     {
@@ -1889,6 +1923,7 @@ class PrimeMoverSystemFunctions
      * @param number $offset
      * @param number $blog_id
      * @return boolean|number
+     * @codeCoverageIgnore
      */
     public function readfileChunked($filename = '', $retbytes = true, $flush_var = false, $offset = 0, $blog_id = 0) 
     {
@@ -1935,7 +1970,7 @@ class PrimeMoverSystemFunctions
      * @param string $file_path
      * @param string $destination
      * @param number $blog_id
-     * @tested skipped
+     * @codeCoverageIgnore
      */
     public function unzipFileChunked($file_path = '', $destination = '', $blog_id = 0)
     {
@@ -1984,6 +2019,9 @@ class PrimeMoverSystemFunctions
      * Get libzip version
      * @param array $phpinfo
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsLibZipVersion() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsEmptyLibZipVersionIfNoZipInstalled() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsEmptyLibZipVersionIfCannotDetermine()
      */
     public function getLibZipversion($phpinfo = [])
     {
@@ -2037,6 +2075,7 @@ class PrimeMoverSystemFunctions
     /**
      * Parse DB_HOST for PDO
      * @return boolean|string[]|
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itParsesDbHostForPdo() 
      */
     public function parsedBHostForPDO()
     {
@@ -2045,7 +2084,7 @@ class PrimeMoverSystemFunctions
         if ( ! is_object($wpdb) ) {
             return false;
         }
-        if ( ! method_exists($wpdb, 'parse_db_host') ) {
+        if (! is_callable([$wpdb, 'parse_db_host'])) {
             return false;
         }
         $host_array = $wpdb->parse_db_host(DB_HOST);
@@ -2072,6 +2111,9 @@ class PrimeMoverSystemFunctions
      * @param string $plugin
      * @return string
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsPluginFullPath() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsNullIfWpFileSystemNotSet()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsNullIfPluginsNotExist()
      */
     public function getPluginFullPath($plugin = '', $exist_check = true)
     {
@@ -2098,6 +2140,9 @@ class PrimeMoverSystemFunctions
      * Activate Prime Mover Plugin Only (in cases when restoring a site and we are deactivating all plugins)
      * @param number $blog_id
      * @return void|boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itSkipsPrimeMoverPluginActivationOnMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itSkipsPrimeMoverActivationNotAuthorized()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itActivatesPrimeMoverOnlySingleSite()
      */
     public function activatePrimeMoverPluginOnly($blog_id = 0)
     {
@@ -2148,7 +2193,7 @@ class PrimeMoverSystemFunctions
         if ( ! $signature_file ) {
             $signature_file = $this->getSystemInitialization()->getSignatureFile();
         }
-        $za = new \ZipArchive();
+        $za = $this->getZipArchiveInstance();
         $zip = $za->open($tmp_path);
         if (true === $zip && false !== $za->locateName($signature_file, \ZIPARCHIVE::FL_NODIR)) {
             return true;
@@ -2194,7 +2239,7 @@ class PrimeMoverSystemFunctions
         if ( ! $zippath || ! $entity) {
             return false;
         }
-        $zip = new \ZipArchive();
+        $zip = $this->getZipArchiveInstance();
         if ($createzip) {
             $res = $zip->open($zippath, \ZipArchive::CREATE);
         } else {
@@ -2279,6 +2324,7 @@ class PrimeMoverSystemFunctions
     
     /**
      * Flush
+     * @codeCoverageIgnore
      */
     public function flush()
     {
@@ -2358,6 +2404,8 @@ class PrimeMoverSystemFunctions
      * Checks if the download URL is a default Prime Mover download zip URL format
      * @param string $url
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsFalseIfNotPrimeMoverDownloadUrl()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfPrimeMoverDownloadZipUrl()
      */
     public function isPrimeMoverDownloadZipURLFormat($url = '')
     {
@@ -2365,7 +2413,8 @@ class PrimeMoverSystemFunctions
         if ( ! $parsed || ! isset($parsed['query'])) {
             return false;
         }
-        $query = wp_parse_str($parsed['query'], $query_array);
+        $query_array = [];
+        wp_parse_str($parsed['query'], $query_array);
         if (empty($query_array['prime_mover_export_hash']) || empty($query_array['prime_mover_blogid'])) {
             return false;
         }
@@ -2375,6 +2424,8 @@ class PrimeMoverSystemFunctions
     /**
      * Get upgrade URL
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsUpgradeUrlInMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsUpgradeUrlInSingleSite()
      */
     public function getUpgradeUrl()
     {
@@ -2391,6 +2442,7 @@ class PrimeMoverSystemFunctions
      * Uses finfo_open instead of relying on $_FILES['type']
      * @param string $filePath
      * @return boolean
+     * @codeCoverageIgnore
      */
     public function isZipByMime($filePath = '')
     {
@@ -2413,17 +2465,30 @@ class PrimeMoverSystemFunctions
     }
     
     /**
+     * Get zip archive instance
+     * @return ZipArchive
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsZipArchiveInstance()
+     */
+    public function getZipArchiveInstance()
+    {
+        return $this->getSystemInitialization()->getZipArchiveInstance();
+    }
+    
+    /**
      * Do low-level checks if the file is really zip.
      * Check if the uploaded file is really zip (no WP filters here to be sure)
      * @param string $filePath
      * @return boolean
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsTrueIfReallyZip()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsFalseIfNotZip()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsFalseIfNotZipByMime() 
      */
     public function isReallyZip($filePath = '')
     {
         $really_zip = false;
         if ($this->isZipByMime($filePath)) {
-            $zip = new \ZipArchive();
+            $zip = $this->getZipArchiveInstance();
             $res = $zip->open($filePath, \ZipArchive::CHECKCONS);
             if (true === $res) {
                 $really_zip = true;
@@ -2434,6 +2499,8 @@ class PrimeMoverSystemFunctions
     
     /**
      * Initialize site export directory
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itInitializesSiteExportDirectoryInMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itInitializesSiteExportDirectoryInSingleSite() 
      */
     public function initializeSiteExportDirectory()
     {
@@ -2447,6 +2514,9 @@ class PrimeMoverSystemFunctions
     /**
      * Create site export directory
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itCreatesSiteExportDirectory()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotCreateDirectoryIfNoBlogId()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotCreateSiteExportDirectoryWhenWpFileSystemUnusable()
      */
     public function createSiteExportDirectory($blog_id = 0) {
         if ( ! $blog_id ) {
@@ -2527,6 +2597,8 @@ class PrimeMoverSystemFunctions
     /**
      * Get backup menu URL
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsBackupMenuUrlOnMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsBackupMenuUrlInSingleSite()
      */
     public function getBackupMenuUrl()
     {
@@ -2541,6 +2613,7 @@ class PrimeMoverSystemFunctions
     /**
      * Get peak memory usage
      * @return number
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsPeakMemoryUsage()
      */
     public function getPeakMemoryUsage()
     {
@@ -2554,6 +2627,7 @@ class PrimeMoverSystemFunctions
      * @param string $mode
      * @param number $blog_id
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoMemoryLogs()
      */
     public function doMemoryLogs($ret = [], $method = '', $mode = 'export', $blog_id = 0)
     {
@@ -2569,6 +2643,7 @@ class PrimeMoverSystemFunctions
      * Returns true if referer is backup menu
      * @param string $referer
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itRefererBackupMenu() 
      */
     public function isRefererBackupMenu($referer = '')
     {
@@ -2588,4 +2663,106 @@ class PrimeMoverSystemFunctions
         return ( ! empty($query_array['page']) && 'migration-panel-backup-menu' === $query_array['page']);
     }
     
+    /**
+     * Log cli re-processing array
+     * @param array $ret
+     * @param array $pending_to_process
+     */
+    public function logCliReProcessingArray($ret = [], $pending_to_process = [])
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized() ) {
+            return;
+        }
+        
+        if ( ! $this->getSystemInitialization()->isCliEnvironment()) {
+            return;
+        }
+        
+        $cli_tmpname = $this->getSystemInitialization()->generateCliReprocessingTmpName($ret);  
+        if ( ! $cli_tmpname ) {
+            return;
+        }
+        if ($this->nonCachedFileExists($cli_tmpname)) {            
+            return;
+        }
+        $pending_to_process_string = json_encode($pending_to_process);        
+        global $wp_filesystem;
+        $wp_filesystem->put_contents($cli_tmpname, $pending_to_process_string);            
+    }
+    
+    /**
+     * Maybe test slow copy
+     */
+    protected function maybeTestSlowCopy()
+    {
+        $delay = 0;
+        if (defined('PRIME_MOVER_TEST_SLOW_CLI_RECURSE_COPY') ) {
+            $delay = (int) PRIME_MOVER_TEST_SLOW_CLI_RECURSE_COPY;
+        }
+        if ($delay) {
+            usleep($delay);
+        }
+    }
+    
+    /**
+     * Log recursive copy restart
+     * @param array $identifier
+     */
+    protected function doLogRecurseCopyRestart($identifier = [])
+    {
+        if ( empty($identifier['source']) || empty($identifier['mode'] ) || empty($identifier['blog_id']) ) {
+            return;
+        }
+        
+        $source = $identifier['source'];
+        $mode = $identifier['mode'];
+        $blog_id = $identifier['blog_id'];
+        
+        do_action('prime_mover_log_processed_events', "Recurse copy needs to restart - calling method: $source", $blog_id, $mode, 'recurseCopy', $this);        
+    }
+    
+    /**
+     * Recursive copy used in shell mode
+     * @param string $src
+     * @param string $dst
+     * @param array $processor_array
+     * @param array $pending_to_copy
+     * @return void|\WP_Error
+     */
+    public function recurseCopy($src = '', $dst = '', $processor_array = [], $pending_to_copy = [], $identifier = []) {
+        $dir = opendir($src);
+        if ( ! is_resource($dir) ) {
+            return new WP_Error( 'recurseCopyCannotOpen', __( 'Recurse copy invalid input resource' ), $src);
+        }
+        @mkdir($dst);
+        $retried = false;
+        while(false !== ( $file = readdir($dir)) ) {
+            $retry_timeout = apply_filters('prime_mover_cli_timeout_seconds', PRIME_MOVER_CLI_TIMEOUT_SECONDS, 'recurseCopy');
+            if (microtime(true) - $processor_array['cli_start_time'] > $retry_timeout && $this->getSystemInitialization()->isCliEnvironment()) {
+                $this->logCliReProcessingArray($processor_array, $pending_to_copy);
+                $retried = true;
+                $this->doLogRecurseCopyRestart($identifier);
+                break;
+            }
+            if (( $file != '.' ) && ( $file != '..' )) {
+                if ( is_dir($src . '/' . $file) ) {
+                    $this->recurseCopy($src . '/' . $file, $dst . '/' . $file, $processor_array, $pending_to_copy);
+                } else {
+                    $ret = true;
+                    if ( ! $this->nonCachedFileExists($dst . '/' . $file) ) {                        
+                        $ret = copy($src . '/' . $file, $dst . '/' . $file);
+                        $this->maybeTestSlowCopy();
+                    }
+                    if (true === $ret) {
+                        do_action('prime_mover_log_processed_events', "File $src SUCCESSFULY COPIED TO $dst", 0, 'export', 'recurseCopy', $this, true);
+                    }
+                }
+            }
+        }
+        
+        closedir($dir);
+        if ($retried) {
+            return;
+        }
+    }
 }

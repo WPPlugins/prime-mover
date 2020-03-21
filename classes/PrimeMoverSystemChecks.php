@@ -85,7 +85,8 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
     /**
      * System hooks
      * @compatible 5.6
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemChecks::itAddsInitHooks()  (1.0.4 updated)
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemChecks::itAddsInitHooks()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemChecks::itChecksIfHooksAreOutdated()
      */
     public function systemCheckHooks()
     {
@@ -688,7 +689,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         $source = $this->normalizePath($source);
         $destination = wp_normalize_path($destination);
         
-        $zip = new ZipArchive();
+        $zip = $this->getSystemInitialization()->getZipArchiveInstance();
         $res = false;
         
         if ($this->getSystemFunctions()->nonCachedFileExists($destination)) {
@@ -1028,7 +1029,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         if (version_compare(PHP_VERSION, '7.2.0') >= 0) {
             $compatible_php_version = true;
         }
-        $ziparchive = new ZipArchive();
+        $ziparchive = $this->getSystemInitialization()->getZipArchiveInstance();
         $methods = get_class_methods($ziparchive);
         if (in_array('setEncryptionName', $methods)) {
             $has_encrypted_zip_support = true;

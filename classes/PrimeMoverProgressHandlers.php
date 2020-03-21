@@ -47,6 +47,7 @@ class PrimeMoverProgressHandlers
      * Get system functions
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itGetsSystemfunctions() 
      */
     public function getSystemFunctions()
     {
@@ -54,9 +55,21 @@ class PrimeMoverProgressHandlers
     }
     
     /**
+     * Get active processess
+     * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDoesNotDuplicateActiveProcessesIfAlreadySet() 
+     */
+    public function getActiveProcesses()
+    {
+        return $this->active_processes;
+    }
+    
+    /**
      * Get active process ID
      * @param string $process_id
      * @return number|mixed
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itReturnsBlogIdOfActiveProcessIfSet() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDoesNotDuplicateActiveProcessesIfAlreadySet() 
      */
     public function getActiveProcessBlogId($process_id = '')
     {
@@ -72,6 +85,7 @@ class PrimeMoverProgressHandlers
      * Set active processes
      * @param string $process_id
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itReturnsBlogIdOfActiveProcessIfSet() 
      */
     public function setActiveProcesses($process_id = '', $blog_id = 0)
     {
@@ -84,11 +98,12 @@ class PrimeMoverProgressHandlers
     /**
      * Initialize hooks
      * @compatibility 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itAddsShutdownProgressInitHooks() (1.0.4 updated)
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itAddsBootUpProgressHooks() (1.0.4 updated)
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itAddsOtherProgressHooks() (1.0.4 updated)
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itAddsMaintenanceHooksWhenEnabled() (1.0.4 updated)
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDoesNotAddMaintenanceHooksWhenDisabled() (1.0.4 updated)
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itAddsShutdownProgressInitHooks() (1.0.4 updated)
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itAddsBootUpProgressHooks() (1.0.4 updated)
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itAddsOtherProgressHooks() (1.0.4 updated)
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itAddsMaintenanceHooksWhenEnabled() (1.0.4 updated)
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDoesNotAddMaintenanceHooksWhenDisabled() (1.0.4 updated)
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itChecksIfHooksAreOutdated()
      */
     public function initHooks() 
     {
@@ -108,7 +123,7 @@ class PrimeMoverProgressHandlers
         add_action('prime_mover_shutdown', [$this,'primeMoverDeleteAssembledOption'], 10, 2);
         add_action('prime_mover_shutdown', [$this,'primeMoverDeleteUploadProgressOption'], 10, 2);
         add_action('prime_mover_shutdown', [$this,'primeMoverDeleteUserProgressMeta'], 10, 2);
-        
+        add_action('prime_mover_shutdown', [$this,'deleteCliTmpFiles'], 10, 1);
         /**
          * On boot-up progress hooks
          */
@@ -126,6 +141,7 @@ class PrimeMoverProgressHandlers
         add_action('prime_mover_bootup', [$this,'primeMoverDeleteAssembledOption'], 10, 2);
         add_action('prime_mover_bootup', [$this,'primeMoverDeleteUploadProgressOption'], 10, 2);        
         add_action('prime_mover_bootup', [$this,'primeMoverDeleteUserProgressMeta'], 10, 2);
+        add_action('prime_mover_bootup', [$this,'deleteCliTmpFiles'], 10, 1);
         
         /**
          * Must be after all boot-up actions
@@ -167,6 +183,29 @@ class PrimeMoverProgressHandlers
         add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setLocalizedProgressTexts'], 130, 1 );
     }
  
+    /**
+     * Delete CLI tmp files on boot and shutdown sequence
+     * @param string $process_id
+     */
+    public function deleteCliTmpFiles($process_id = '')
+    {       
+        if ( ! $process_id) {
+            return;
+        }
+
+        $cli_progress_keys = $this->getSystemInitialization()->getCliProgressKeys();
+        if ( ! is_array($cli_progress_keys) ) {
+            return;
+        }
+        
+        foreach ($cli_progress_keys as $cli_progress_key) {
+            $cli_tmpname_path = $this->getSystemInitialization()->generateCliReprocessingTmpName([], $process_id, $cli_progress_key, true);
+            if ($this->getSystemFunctions()->nonCachedFileExists($cli_tmpname_path)) {                
+                $this->getSystemFunctions()->primeMoverDoDelete($cli_tmpname_path, true);
+            }
+        }
+    }
+    
     /**
      * Set export methods list
      * @param array $args
@@ -345,6 +384,7 @@ class PrimeMoverProgressHandlers
      * Deactivate all plugins before import
      * @param number $blogid_to_import
      * @param boolean $import_initiated
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeactivatesAllPlugins()
      */
     public function primeMoverDeactivateAllPlugins($blogid_to_import = 0, $import_initiated = false)
     {
@@ -378,6 +418,7 @@ class PrimeMoverProgressHandlers
      * Delete runtime error log on fresh boot
      * @param string $process_id
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeletesRunTimeErrorLog()
      */
     public function primeMoverDeleteRunTimeErrorLog($process_id = '', $blog_id = 0)
     {
@@ -397,6 +438,7 @@ class PrimeMoverProgressHandlers
      * Catch fatal runtime errors on progress handlers
      * @param number $blog_id
      * @return array|boolean[]|string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itGetsFatalRunTimeErrors() 
      */
     public function getFatalRunTimeErrors($blog_id = 0)
     {        
@@ -421,6 +463,7 @@ class PrimeMoverProgressHandlers
      * @param number $blog_id
      * @param boolean $diffmode
      * @param string $mode
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itSetsPrimeMoverBooted()
      */
     public function primeMoverBooted($process_id = '', $blog_id = 0, $diffmode = false, $mode = 'import')
     {
@@ -434,6 +477,7 @@ class PrimeMoverProgressHandlers
      * Setup progress error
      * @param array $args
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itSetsProgressError() 
      */
     public function setProgressError( array $args )
     {
@@ -465,6 +509,7 @@ class PrimeMoverProgressHandlers
     /**
      * Set Shutdown nonces
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itSetsProgressShutdownNonces()
      */
     public function setProgressShutDownNonces( array $args )
     {
@@ -672,6 +717,7 @@ class PrimeMoverProgressHandlers
      * @param number $blog_id
      * @param string $mode
      * @return string|mixed|boolean|NULL|array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itGetsTrackerProgressNonCached()
      */
     public function getTrackerProgressNonCached($blog_id = 0, $mode = 'import')
     {
@@ -699,6 +745,7 @@ class PrimeMoverProgressHandlers
      * @param string $mode
      * @return number|string
      * @compatibility 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itGeneratesTrackerId()
      */
     public function generateTrackerId( $blog_id = 0, $mode = 'import')
     {
@@ -726,6 +773,7 @@ class PrimeMoverProgressHandlers
      * @param int $blog_id
      * @param string $mode
      * @compatibility 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itInitializesProgressTrackers() 
      */
     public function initializeProgressTracker( $blog_id = 0, $mode = 'import')
     {
@@ -755,41 +803,36 @@ class PrimeMoverProgressHandlers
      * @param string $progress
      * @param string $mode
      * @param string $process_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itUpdatesTrackerProgress()
      */
     public function updateTrackerProgress($progress = '', $mode = 'import', $process_id = '')
     {        
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        if ('import' === $mode ) {
-            $import_id = $this->getSystemInitialization()->getImportId();
-            if ($process_id) {
-                $import_id = $process_id;
-            }            
-            if ($import_id) {
-                add_action( "update_site_option_{$import_id}", [$this, 'dontCache'], 10, 1);
-                $this->getSystemFunctions()->updateSiteOption($import_id , $progress, true);
-                $blog_id = $this->getActiveProcessBlogId($import_id);
-                do_action('prime_mover_log_processed_events', "Update tracker progress: updateSiteOption($import_id, $progress);", $blog_id, 'import', 'updateTrackerProgress', $this);
-            }
+        $input_id = '';
+        if ('import' === $mode) {
+            $input_id = $this->getSystemInitialization()->getImportId();
         }
-        if ('export' === $mode ) {
-            $export_id = $this->getSystemInitialization()->getExportId();
-            if ($process_id) {
-                $export_id = $process_id;
-            }           
-            if ($export_id) {
-                add_action( "update_site_option_{$export_id }", [$this, 'dontCache'], 10, 1);
-                $this->getSystemFunctions()->updateSiteOption($export_id, $progress, true);
-                $blog_id = $this->getActiveProcessBlogId($export_id);
-                do_action('prime_mover_log_processed_events', "Update tracker progress: updateSiteOption($export_id, $progress);", $blog_id, 'export', 'updateTrackerProgress', $this);
-            }
+        if ('export' === $mode) {
+            $input_id = $this->getSystemInitialization()->getExportId();
+        }      
+            
+        if ($process_id) {
+            $input_id = $process_id;
+        }            
+        if ($input_id) {
+            add_action( "update_site_option_{$input_id}", [$this, 'dontCache'], 10, 1);
+            $this->getSystemFunctions()->updateSiteOption($input_id , $progress, true);
+            $blog_id = $this->getActiveProcessBlogId($input_id);
+            do_action('prime_mover_log_processed_events', "Update tracker progress: updateSiteOption($input_id, $progress);", $blog_id, $mode, 'updateTrackerProgress', $this);
         }  
     }
  
     /**
      * Dont cache tracker progress for reporting accuracy
      * @param string $option
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDontCache() 
      */
     public function dontCache($option = '')
     {
@@ -803,6 +846,7 @@ class PrimeMoverProgressHandlers
      * Delete download result ID on PHP shutdown
      * @param number $import_id
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeletesDownloadResultId()
      */
     public function primeMoverDeleteDownloadResultId($import_id = 0, $blog_id = 0)
     {
@@ -816,6 +860,7 @@ class PrimeMoverProgressHandlers
      * Delete export result ID on PHP shutdown
      * @param number $export_id
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeletesExportResultId()
      */
     public function primeMoverDeleteExportResultId($export_id = 0, $blog_id = 0)
     {
@@ -829,6 +874,7 @@ class PrimeMoverProgressHandlers
      * Delete import result ID on PHP shutdown
      * @param number $import_id
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeletesImportResultId()
      */
     public function primeMoverDeleteImportResultId($import_id = 0, $blog_id = 0)
     {
@@ -842,6 +888,7 @@ class PrimeMoverProgressHandlers
      * @compatibility 5.6
      * @param number $import_id
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeletesImportId()
      */
     public function primeMoverDeleteImportId($import_id = 0, $blog_id = 0)
     {
@@ -855,6 +902,7 @@ class PrimeMoverProgressHandlers
      * @compatibility 5.6
      * @param number $export_id
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeletesExportId()
      */
     public function primeMoverDeleteExportId($export_id = 0, $blog_id = 0)
     {        
@@ -866,6 +914,7 @@ class PrimeMoverProgressHandlers
      * Delete download size ID
      * @param number $import_id
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeletesDownloadSizeId()
      */
     public function primeMoverDeleteDownloadSizeId($import_id = 0, $blog_id = 0)
     {
@@ -879,6 +928,7 @@ class PrimeMoverProgressHandlers
      * Delete dropbox upload size ID
      * @param number $export_id
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeleteDropBoxUploadSizeOption()
      */
     public function primeMoverDeleteUploadDropBoxSize($export_id = 0, $blog_id = 0)
     {
@@ -892,6 +942,7 @@ class PrimeMoverProgressHandlers
      * Delete download tmp file ID
      * @param number $import_id
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeletesDownloadTmpFileId()
      */
     public function primeMoverDeleteDownloadTmpFileId($import_id = 0, $blog_id = 0)
     {
@@ -905,6 +956,7 @@ class PrimeMoverProgressHandlers
      * Set downloaded package
      * @param string $process_id
      * @param number $content_length
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itSetsDownloadPackageSize()
      */
     public function setDownloadedPackageSize($process_id = '', $content_length = 0)
     {
@@ -926,6 +978,7 @@ class PrimeMoverProgressHandlers
      * @param string $process_id
      * @param number $content_length
      * @param number $fileSize
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itSetsUploadSizeDropbox() 
      */
     public function setUploadSizeDropBox($process_id = '', $content_length = 0, $fileSize = 0) 
     {
@@ -946,7 +999,7 @@ class PrimeMoverProgressHandlers
     /**
      * Set temp file path
      * @param array $r
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itSetsTmpFilePathIfAuthorized()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itSetsTmpFilePath()
      */
     public function setTempFilePath($r = [])
     {
@@ -973,8 +1026,8 @@ class PrimeMoverProgressHandlers
      * Delete user progress meta
      * @param number $process_id
      * @param number $blog_id
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeletesUserProgressMetaWhenUserIsSet()
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDoesNotDeletesUserProgressMetaWhenUserIsNotSet() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeletesUserProgressMetaWhenUserIsSet()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDoesNotDeletesUserProgressMetaWhenUserIsNotSet() 
      */
     public function primeMoverDeleteUserProgressMeta($process_id = 0, $blog_id = 0)
     {

@@ -70,7 +70,8 @@ class PrimeMoverSystemCheckUtilities
     /**
      * Initialize hooks
      * @compatible 5.6
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemCheckUtilities::itAddsInitHoooks() (1.0.4 updated)
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemCheckUtilities::itAddsInitHoooks()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemCheckUtilities::itChecksIfHooksAreOutdated()
      */
     public function initHooks() 
     {
@@ -86,6 +87,22 @@ class PrimeMoverSystemCheckUtilities
         add_filter('prime_mover_validate_site_footprint_data', [ $this, 'validateVersionIfSet' ], 35, 2);
         
         add_action('prime_mover_after_actual_import', [$this, 'maybeDeactivateSomePlugins'], 10, 2);
+        add_filter('prime_mover_retry_timeout_seconds', [$this, 'cliRestartFallBackTimeout'], 10, 2);
+    }
+    
+    /**
+     * Fall to CLI restart timeout on CLI environment
+     * @param number $default_time
+     * @param string $method
+     * @return number|mixed|NULL|array
+     */
+    public function cliRestartFallBackTimeout($default_time = 0, $method = '')
+    {
+        if ( ! $default_time || ! $method || ! $this->getSystemInitialization()->isCliEnvironment()) {
+            return $default_time;
+        }
+        
+        return apply_filters('prime_mover_cli_timeout_seconds', PRIME_MOVER_CLI_TIMEOUT_SECONDS, $method);
     }
     
     /**
@@ -322,9 +339,9 @@ class PrimeMoverSystemCheckUtilities
      * Return MySQL executable based on base directory location
      * @param string $command
      * @return void|string
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemCheckUtilities::itGetsMySQLBaseDirExecutablePath() 
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemCheckUtilities::itReturnsNullWhenThereIsNoResult()
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemCheckUtilities::itReturnsEmptyWhenExecutableDoesNotExist()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemCheckUtilities::itGetsMySQLBaseDirExecutablePath() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemCheckUtilities::itReturnsNullWhenThereIsNoResult()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemCheckUtilities::itReturnsEmptyWhenExecutableDoesNotExist()
      */
     public function getMySQLBaseDirExecutablePath($command = 'mysql', $is_windows = false)
     {
@@ -519,12 +536,13 @@ class PrimeMoverSystemCheckUtilities
      * @param boolean $shell
      * @param string $mode
      * @param number $blogid
+     * @param array $ret
      * @return array
      */
     protected function resumableZipExtractor($zipfile = '', $extraction_path = '', $start = 0, $index = 0, $bytes_offset = 0, $return = [],
-        $shell = false, $mode = '', $blogid = 0)
+        $shell = false, $mode = '', $blogid = 0, $ret = [])
     {
-        $zip = new ZipArchive();
+        $zip = $this->getSystemInitialization()->getZipArchiveInstance();
         if (true !== $zip->open($zipfile)) {
             $return['error'] = sprintf(esc_html__('%s Error opening zip path', 'prime-mover'), $mode);
             return $return;
@@ -538,118 +556,32 @@ class PrimeMoverSystemCheckUtilities
         $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, 'resumableZipExtractor');
         
         for($i = $index; $i < $total_numfiles_zip; $i++) {
-            $result = false;
-            $resource = null;
-            $statindex = $zip->statindex($i);
-            $size = $statindex['size'];
-            $name = $zip->getNameIndex($i);
-            
-            do_action('prime_mover_log_processed_events', "Extracting from main package: " . $name . " to $extraction_path", $blogid, 'import', 'resumableZipExtractor', $this, true);
-            
-            $path = $extraction_path . $name;
-            $directory = rtrim($name, '/');
+            list($result, $resource, $size, $path, $directory, $name) = $this->computeExtractionParameters($shell, $i, $zip, $extraction_path, $blogid);            
             if ($directory !== $name ) {
                 $result = wp_mkdir_p($path);
                 continue;
-            }
+            }  
             
-            $use_extract_to = true;
-            $chunkSize = $size;
-            if ($size > 1048576) {
-                $use_extract_to = false;
-                $chunkSize = 1048576;
-            }
-            
-            if ( ! $use_extract_to ) {
-                $resource = $zip->getStream($name);
-                if ( ! is_resource($resource) ) {
-                    $use_extract_to = true;
-                    unset($resource);
-                }
-            }
+            list($use_extract_to, $chunkSize) = $this->computeChunkSize($size);           
+            list($use_extract_to, $resource) = $this->getResource($use_extract_to, $zip, $name, $resource);
             
             if ($use_extract_to) {
                 $result = $zip->extractTo($extraction_path, [$name]);
                 $finished = microtime(true) - $start;
-                if ($result && $finished > $retry_timeout && false === $shell) {
-                    
-                    $return['media_zip_last_index'] = $i;
-                    $return['zip_bytes_offset'] = 0;
-                    
-                    do_action('prime_mover_log_processed_events', "Zip extraction retry needed on index $i for file $name", $blogid, 'import', 'resumableZipExtractor', $this, true);
-                    
-                    return $return;
-                }
-                
+                if ($result && $finished > $retry_timeout) {
+                    return $this->maybeExtractionNeedsToRestart($return, 0, $i, $shell, $ret, $name, $blogid);
+                }                
             } else {
-                $mode = "wb";
-                if ($bytes_offset) {
-                    $mode = "ab";
+                $result = $this->doExtractionByFileLevelChunks($bytes_offset, $name, $blogid, $path, $resource, $chunkSize, $shell, $start, $retry_timeout, $i, $ret, $return);
+                if (is_array($result)) {
+                    return $result;
                 }
-                do_action('prime_mover_log_processed_events', "Opening file $name in $mode for writing.", $blogid, 'import', 'resumableZipExtractor', $this, true);
-                $unzipped = fopen($path, $mode);
-                if (! is_resource($unzipped)) {
-                    $return['error'] = esc_html__("Target path cannot be written", 'prime-mover');
-                    return $return;
-                }
-                if (! is_resource($resource) ) {
-                    $return['error'] = esc_html__("Invalid zip stream resource", 'prime-mover');
-                    return $return;
-                }
-                $seek_position = 0;
-                if ($bytes_offset) {
-                    $seek_position = $bytes_offset;
-                }
-                while (!feof($resource)) {
-                    if ( ! $chunkSize ) {
-                        break;
-                    }
-                    $chunk = fread($resource, $chunkSize);
-                    if (false === $chunk) {
-                        do_action('prime_mover_log_processed_events', "Fread error detected on seek position $seek_position for entry $name", $blogid, 'import', 'resumableZipExtractor', $this, true);
-                    }
-                    $current_position = ftell($resource);
-                    if (false === $current_position) {
-                        do_action('prime_mover_log_processed_events', "Ftell error detected on seek position $seek_position for entry $name", $blogid, 'import', 'resumableZipExtractor', $this, true);
-                    }
-                    if ($seek_position && $current_position <= $seek_position) {
-                        unset($chunk);
-                        continue;
-                    }
-                    if(false !== $chunk) {
-                        $result = fwrite($unzipped, $chunk);
-                    } else {
-                        do_action('prime_mover_log_processed_events', "Missed write error on seek position $seek_position for entry $name", $blogid, 'import', 'resumableZipExtractor', $this, true);
-                    }
-                    $finished = microtime(true) - $start;
-                    if ($finished > $retry_timeout && false === $shell) {
-                        $return['media_zip_last_index'] = $i;
-                        $return['zip_bytes_offset'] = $current_position;
-                        
-                        do_action('prime_mover_log_processed_events', "Zip extraction retry needed on index $i and last position $current_position for file $name", $blogid, 'import', 'resumableZipExtractor', $this, true);
-                        return $return;
-                    }
-                }
-                
-                $result = fclose($unzipped);
             }
             
             if ($result) {
-                $bytes_offset = 0;
-                
+                $bytes_offset = 0;                
             } else {
-                $error = $zip->getStatusString();
-                do_action('prime_mover_log_processed_events', "Some $mode extraction error found.", $blogid, 'import', 'resumableZipExtractor', $this);
-                if ($error) {
-                    $extraction_failed = $extraction_failed . ' ' . $error;
-                }
-                
-                $return['error'] = $extraction_failed;
-                if (is_resource($zip)) {
-                    $zip->close();
-                }
-                
-                return $return;
+                return $this->handleExtractionError($zip, $mode, $blogid, $extraction_failed);
             }
         }
         
@@ -658,7 +590,230 @@ class PrimeMoverSystemCheckUtilities
     }
     
     /**
+     * 
+     * @param boolean $use_extract_to
+     * @param ZipArchive $zip
+     * @param string $name
+     * @param resource $resource
+     * @return string[]|boolean[]|resource[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemCheckUtilities::itGetsResource() 
+     */
+    protected function getResource($use_extract_to = false, ZipArchive $zip, $name = '', $resource)
+    {
+        if ( ! $use_extract_to ) {
+            $resource = $zip->getStream($name);
+            if ( ! is_resource($resource) ) {
+                $use_extract_to = true;
+                $resource = null;
+            }
+        }
+        return [$use_extract_to, $resource];
+    }
+    
+    /**
+     * Compute extraction parameters
+     * @param boolean $shell
+     * @param number $i
+     * @param ZipArchive $zip
+     * @param string $extraction_path
+     * @param number $blogid
+     * @return boolean[]|NULL[]|string[]|mixed[]
+     */
+    protected function computeExtractionParameters($shell = false, $i = 0, ZipArchive $zip, $extraction_path = '', $blogid = 0)
+    {    
+        $this->maybeThrottleExtraction($shell);
+        $result = false;
+        $resource = null;
+        
+        $statindex = $zip->statindex($i);
+        $size = $statindex['size'];
+        $name = $zip->getNameIndex($i);
+        
+        do_action('prime_mover_log_processed_events', "Extracting from main package: " . $name . " to $extraction_path", $blogid, 'import', 'resumableZipExtractor', $this, true);
+        
+        $path = $extraction_path . $name;
+        $directory = rtrim($name, '/');
+        
+        return [$result, $resource, $size, $path, $directory, $name];
+    }
+    
+    /**
+     * Maybe throttle extraction
+     * @param boolean $shell
+     */
+    protected function maybeThrottleExtraction($shell = false)
+    {
+        $throttle = 0;
+        if ( defined('PRIME_MOVER_TEST_SLOW_CLI_EXTRACTION') && PRIME_MOVER_TEST_SLOW_CLI_EXTRACTION) {
+            $throttle = (int) PRIME_MOVER_TEST_SLOW_CLI_EXTRACTION;
+            usleep($throttle);
+        }        
+    }
+    
+    /**
+     * Compute chunk size
+     * @param number $size
+     * @return boolean[]|number[]
+     */
+    protected function computeChunkSize($size = 0)
+    {
+        $use_extract_to = true;
+        $chunkSize = $size;
+        if ($size > 1048576) {
+            $use_extract_to = false;
+            $chunkSize = 1048576;
+        } 
+        
+        return [$use_extract_to, $chunkSize];
+    }
+    
+    /**
+     * Do file level extraction by chunks
+     * @param number $bytes_offset
+     * @param string $name
+     * @param number $blogid
+     * @param string $path
+     * @param resource $resource
+     * @param number $chunkSize
+     * @param boolean $shell
+     * @param number $start
+     * @param number $retry_timeout
+     * @param number $i
+     * @param array $ret
+     * @param array $return
+     * @return string|array|boolean
+     */
+    protected function doExtractionByFileLevelChunks($bytes_offset = 0, $name = '', $blogid = 0, $path = '', $resource, $chunkSize = 0, $shell = false, 
+        $start = 0, $retry_timeout = 0, $i = 0, $ret = [], $return = [])
+    {
+        $mode = "wb";
+        if ($bytes_offset) {
+            $mode = "ab";
+        }
+        do_action('prime_mover_log_processed_events', "Opening file $name in $mode for writing.", $blogid, 'import', 'resumableZipExtractor', $this, true);
+        $unzipped = fopen($path, $mode);
+        $return = $this->validateResource($return, $unzipped, $resource);
+        if ( ! empty($return['error']) ) {
+            return $return;
+        }
+        $seek_position = $this->computeSeekPosition($bytes_offset);
+        while (!feof($resource)) {
+            if ( ! $chunkSize ) {
+                break;
+            }
+            $chunk = fread($resource, $chunkSize);
+            if (false === $chunk) {
+                do_action('prime_mover_log_processed_events', "Fread error detected on seek position $seek_position for entry $name", $blogid, 'import', 'resumableZipExtractor', $this, true);
+            }
+            $current_position = ftell($resource);
+            if (false === $current_position) {
+                do_action('prime_mover_log_processed_events', "Ftell error detected on seek position $seek_position for entry $name", $blogid, 'import', 'resumableZipExtractor', $this, true);
+            }
+            if ($seek_position && $current_position <= $seek_position) {
+                unset($chunk);
+                continue;
+            }
+            if(false !== $chunk) {
+                $result = fwrite($unzipped, $chunk);
+                $this->maybeThrottleExtraction($shell);
+            } else {
+                do_action('prime_mover_log_processed_events', "Missed write error on seek position $seek_position for entry $name", $blogid, 'import', 'resumableZipExtractor', $this, true);
+            }
+            $finished = microtime(true) - $start;
+            if ($finished > $retry_timeout) {
+                return $this->maybeExtractionNeedsToRestart($return, $current_position, $i, $shell, $ret, $name, $blogid);
+            }
+        }        
+        $result = fclose($unzipped);
+        return $result;
+    }
+    
+    /**
+     * Compute seek position
+     * @param number $bytes_offset
+     * @return number
+     */
+    protected function computeSeekPosition($bytes_offset = 0)
+    {
+        $seek_position = 0;
+        if ($bytes_offset) {
+            $seek_position = $bytes_offset;
+        }
+        return $seek_position;
+    }
+    
+    /**
+     * Validate resource
+     * @param array $return
+     * @param resource $unzipped
+     * @param resource $resource
+     * @return string
+     */
+    protected function validateResource($return = [], $unzipped, $resource)
+    {
+        if (! is_resource($unzipped)) {
+            $return['error'] = esc_html__("Target path cannot be written", 'prime-mover');
+            return $return;
+        }
+        if (! is_resource($resource) ) {
+            $return['error'] = esc_html__("Invalid zip stream resource", 'prime-mover');
+            return $return;
+        }
+        
+        return $return;
+    }
+    
+    /**
+     * Handle extraction error
+     * @param ZipArchive $zip
+     * @param string $mode
+     * @param number $blogid
+     * @param string $extraction_failed
+     * @return string
+     */
+    protected function handleExtractionError(ZipArchive $zip, $mode = '', $blogid = 0, $extraction_failed = '')
+    {
+        $error = $zip->getStatusString();
+        do_action('prime_mover_log_processed_events', "Some $mode extraction error found.", $blogid, 'import', 'resumableZipExtractor', $this);
+        if ($error) {
+            $extraction_failed = $extraction_failed . ' ' . $error;
+        }
+        
+        $return['error'] = $extraction_failed;
+        if (is_resource($zip)) {
+            $zip->close();
+        }
+        
+        return $return;
+    }
+    
+    /**
+     * Check if extraction needs to restart , $current_position needs to be zero for native extractor
+     * @param array $return
+     * @param number $current_position
+     * @param number $i
+     * @param boolean $shell
+     * @param array $ret
+     * @param string $name
+     * @param number $blogid
+     * @return array
+     */
+    protected function maybeExtractionNeedsToRestart($return = [], $current_position = 0, $i = 0, $shell = false, $ret = [], $name = '', $blogid = 0)
+    {
+        $return['media_zip_last_index'] = $i;
+        $return['zip_bytes_offset'] = $current_position;
+        
+        if ($shell) {
+            $this->getSystemFunctions()->logCliReProcessingArray($ret, ['media_zip_last_index' => $i, 'zip_bytes_offset' => $current_position]);
+        }
+        do_action('prime_mover_log_processed_events', "Zip extraction retry needed on index $i and last position $current_position for file $name", $blogid, 'import', 'resumableZipExtractor', $this);
+        return $return;      
+    }
+    
+    
+    /**
      * Extract zip by parts
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemCheckUtilities::itExtractZipByParts()
      * @param string $media_path
      * @param array $ret
      * @param string $extraction_path
@@ -692,7 +847,43 @@ class PrimeMoverSystemCheckUtilities
         if ( ! empty($ret['zip_bytes_offset'])) {
             $bytes_offset = (int) $ret['zip_bytes_offset'];            
         }
+        list($index, $bytes_offset) = $this->getExtractionReprocessingParameters($ret, $index, $bytes_offset, $shell);
+        return $this->resumableZipExtractor($media_path, $extraction_path, $extract_start, $index, $bytes_offset, $return, $shell, $mode, $blogid_to_import, $ret);
+    }  
+    
+    /**
+     * Get extraction reprocessiong parameters
+     * @param array $ret
+     * @param number $index
+     * @param number $bytes_offset
+     * @param boolean $shell
+     * @return number[]
+     */
+    protected function getExtractionReprocessingParameters($ret = [], $index = 0, $bytes_offset = 0, $shell = false)
+    {
+        if ( ! $shell ) {
+            return [$index, $bytes_offset];
+        }
+        global $wp_filesystem;
+        $cli_tmpname = $this->getSystemInitialization()->generateCliReprocessingTmpName($ret, $ret['process_id'], $ret['shell_progress_key']);
+        if ( ! $this->getSystemFunctions()->nonCachedFileExists($cli_tmpname)) {
+            return [$index, $bytes_offset];
+        }
+
+        $json_string = $wp_filesystem->get_contents($cli_tmpname);
+        $extraction_parameters = json_decode($json_string, true);
+        $this->getSystemFunctions()->primeMoverDoDelete($cli_tmpname, true);
+       
+        $index = 0;
+        if ( ! empty($extraction_parameters['media_zip_last_index'])) {
+            $index = (int) $extraction_parameters['media_zip_last_index'];
+        }
         
-        return $this->resumableZipExtractor($media_path, $extraction_path, $extract_start, $index, $bytes_offset, $return, $shell, $mode, $blogid_to_import);
-    }    
+        $bytes_offset = 0;
+        if ( ! empty($extraction_parameters['zip_bytes_offset'])) {
+            $bytes_offset = (int)$extraction_parameters['zip_bytes_offset'];
+        }
+        
+        return [$index, $bytes_offset];
+    }
 }

@@ -218,6 +218,7 @@ class PrimeMoverCLIShellArchiver
     
     /**
      * Get exporter array on export and importer array on import
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIShellArchiver::itRunsCliArchiver()
      */
     public function getImporterExporterArray()
     {
@@ -226,6 +227,7 @@ class PrimeMoverCLIShellArchiver
     
     /**
      * Get aux array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIShellArchiver::itRunsCliArchiver()
      */
     public function getAuxArray()
     {
@@ -243,6 +245,7 @@ class PrimeMoverCLIShellArchiver
     /**
      * Get mode
      * @return string|mixed
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIShellArchiver::itRunsCliArchiver()
      */
     public function getMode()
     {
@@ -251,6 +254,8 @@ class PrimeMoverCLIShellArchiver
     
     /**
      * Initialize hooks
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIShellArchiver::itChecksIfHooksAreOutdated()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIShellArchiver::itAddsInitHooks() 
      */
     public function initHooks()
     {
@@ -259,6 +264,7 @@ class PrimeMoverCLIShellArchiver
     
     /**
      * Hooked in `wp_loaded`
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIShellArchiver::itRunsCliArchiver()
      */
     public function maybeRunCLIArchiver()
     {
@@ -358,22 +364,53 @@ class PrimeMoverCLIShellArchiver
     
     /**
      * Import plugins import
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIShellArchiver::itProcessPluginsImport()
      */
     protected function processPluginsImport()
     {
         $ret = $this->getImporterExporterArray();
         $blogid_to_import = $this->getBlogId();
-        do_action('prime_mover_import_plugins_by_shell', $ret, $blogid_to_import, false, 0, true);
-        do_action('prime_mover_import_themes', $ret, $blogid_to_import);
+        $plugins_import = apply_filters('prime_mover_import_plugins_by_shell', $ret, $blogid_to_import, false, 0, true);        
+        $themes_import = false;        
+        if (true === $plugins_import) {            
+            $themes_import = apply_filters('prime_mover_import_themes', $ret, $blogid_to_import);
+        } elseif (isset($plugins_import['error'])) {
+            do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => $plugins_import['error']] );
+        }
         
-        $this->deleteMediaTmpFile();
-        
-        $memory_used = $this->getSystemFunctions()->getPeakMemoryUsage();
-        $this->getSystemFunctions()->logPeakMemoryUsage($blogid_to_import, 'processPluginsImport', 'import', $memory_used);
+        if (true === $themes_import) {
+            $this->deleteMediaTmpFile();
+            
+            $memory_used = $this->getSystemFunctions()->getPeakMemoryUsage();
+            $this->getSystemFunctions()->logPeakMemoryUsage($blogid_to_import, 'processPluginsImport', 'import', $memory_used);            
+        } 
     }
+ 
+    /**
+     * Process plugins and themes for export archiving
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIShellArchiver::itProcessPluginsForArchiving()
+     */
+    protected function processPluginsForArchiving()
+    {
+        $blog_id = $this->getBlogId();
+        $ret = $this->getImporterExporterArray();
+        $zippath = $this->getZipPath();
+        
+        $plugins_archiving = apply_filters('prime_mover_export_plugins_by_shell', $ret);
+        $themes_archiving = false;
+        if (true === $plugins_archiving) {
+            $themes_archiving = apply_filters('prime_mover_export_themes', $ret, $zippath, true);
+        }
+        if (true === $themes_archiving) {
+            $this->deleteMediaTmpFile();
+            $memory_used = $this->getSystemFunctions()->getPeakMemoryUsage();
+            $this->getSystemFunctions()->logPeakMemoryUsage($blog_id, 'processPluginsForArchiving', 'export', $memory_used);
+        }
+    } 
     
     /**
      * Extract Prime Mover main package
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIShellArchiver::itDoExtractionWork()
      */
     protected function doExtractionWork()
     {
@@ -383,13 +420,23 @@ class PrimeMoverCLIShellArchiver
         list($file_path, $destination, $unzipped_directory, $mode) = $this->getImporter()->computeExtractVariables($ret);
         $blogid_to_import = $this->getBlogId();
         
-        $this->getImporter()->doExtractionWork($ret, $blogid_to_import, 0, true, $file_path, $destination, $mode); 
+        $start_time = $ret['cli_start_time'];
+        $extraction_result = $this->getImporter()->doExtractionWork($ret, $blogid_to_import, $start_time, true, $file_path, $destination, $mode);         
+        $done = false;
         
-        $this->getImporter()->doAfterExtraction($ret, $blogid_to_import, $unzipped_directory, $file_path, true);        
-        $this->deleteMediaTmpFile();
+        if (isset($extraction_result['media_zip_extraction_done'])) {            
+            $done = true;
+        } elseif(isset($extraction_result['error'])) {            
+            do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => $extraction_result['error']] );            
+        } 
         
-        $memory_used = $this->getSystemFunctions()->getPeakMemoryUsage();
-        $this->getSystemFunctions()->logPeakMemoryUsage($blogid_to_import, 'doExtractionWork', 'import', $memory_used);
+        if ($done) {
+            $this->getImporter()->doAfterExtraction($ret, $blogid_to_import, $unzipped_directory, $file_path, true);
+            $this->deleteMediaTmpFile();
+            
+            $memory_used = $this->getSystemFunctions()->getPeakMemoryUsage();
+            $this->getSystemFunctions()->logPeakMemoryUsage($blogid_to_import, 'doExtractionWork', 'import', $memory_used);
+        }        
     }
     
     /**
@@ -471,25 +518,7 @@ class PrimeMoverCLIShellArchiver
         
         $memory_used = $this->getSystemFunctions()->getPeakMemoryUsage();
         $this->getSystemFunctions()->logPeakMemoryUsage($blog_id, 'processFootPrintForArchiving', 'export', $memory_used);
-    }   
-    
-    /**
-     * Process plugins and themes for archiving
-     */
-    protected function processPluginsForArchiving()
-    {
-        $blog_id = $this->getBlogId(); 
-        $ret = $this->getImporterExporterArray();       
-        $zippath = $this->getZipPath();        
-
-        do_action('prime_mover_export_plugins_by_shell', $ret);
-        do_action('prime_mover_export_themes', $ret, $zippath, true); 
-        
-        $this->deleteMediaTmpFile();
-        
-        $memory_used = $this->getSystemFunctions()->getPeakMemoryUsage();
-        $this->getSystemFunctions()->logPeakMemoryUsage($blog_id, 'processPluginsForArchiving', 'export', $memory_used);
-    }    
+    }      
     
     /**
      * Set auxiliary data for archiving
@@ -651,8 +680,8 @@ class PrimeMoverCLIShellArchiver
             $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Zipping %s in CLI completed..', 'prime-mover'), $this->getMode()), 'export', $this->getExportId());
         } else {
             $mode = $this->getMode();
-            do_action('prime_mover_log_processed_events', "ERROR: Unable to zip {$mode} directory in shell process.", 0, 'common', 'zipDirectory', $this);
-            do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => sprintf(esc_html__('ERROR: Unable to zip %s directory in shell process.', 'prime-mover'), $mode)] );            
+            do_action('prime_mover_log_processed_events', "ERROR: Unable to zip {$mode} directory in shell process.", 0, 'common', 'zipDirectory', $this);           
+            do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => sprintf(esc_html__('ERROR: Unable to zip %s directory in shell process.', 'prime-mover'), $mode)] );  
         }        
     }
     

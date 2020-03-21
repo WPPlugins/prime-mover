@@ -1,6 +1,9 @@
 <?php
 namespace Codexonics\PrimeMoverFramework\menus;
 
+if ( !class_exists( 'WP_List_Table' ) ) {
+    require_once( '/home/emerson/sourcecode/wordpress_experiment/wp-admin/includes/class-wp-list-table.php' );
+}
 /*
  * This file is part of the Codexonics.PrimeMoverFramework package.
  *
@@ -32,6 +35,8 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     
     /**
      * Initialize hooks
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itAddsInitHooks() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itChecksIfHooksAreOutdated()
      */
     public function initHooks()
     {

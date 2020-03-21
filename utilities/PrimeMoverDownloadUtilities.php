@@ -82,7 +82,8 @@ class PrimeMoverDownloadUtilities
     /**
      * Init hooks
      * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverDownloadUtilities::itAddsInitHooks()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExportUtilities::itAddsInitHooks() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverDownloadUtilities::itChecksIfHooksAreOutdated() 
      */
     public function initHooks()
     {

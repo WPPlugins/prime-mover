@@ -103,6 +103,8 @@ class PrimeMoverBackupMenus
     
     /**
     * Initialize hooks
+    * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itAddsInitHooks() 
+    * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itChecksIfHooksAreOutdated()
     */
     public function initHooks()
     {
@@ -118,6 +120,10 @@ class PrimeMoverBackupMenus
      * Only shows sites that exists for backups
      * @param array $sites
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itOnlyShowsSitesThatExistsForBackup() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itDoesNotFilterWhenNotMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itDoesNotFilterWhenNoSitesInBackup()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itDoesNotFilterWhenNotArray() 
      */
     public function onlyShowsSitesThatExistsForBackups($sites = [])
     {
@@ -139,6 +145,7 @@ class PrimeMoverBackupMenus
      * Set migration tools URL
      * @param array $args
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itSetsMigrationToolssUrl()
      */
     public function setMigrationTools( array $args )
     {
@@ -148,6 +155,9 @@ class PrimeMoverBackupMenus
     
     /**
      * Remove distractions on backup page
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itRemovesDistractionsOnBackupsPage()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itDoesNotRemoveDistractionIfNotAuthorized()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itDoesNotRemoveDistractionIfNotBackupPage() 
      */
     public function removeDistractionsOnBackupsPage()
     {
@@ -164,6 +174,9 @@ class PrimeMoverBackupMenus
      * Checks if we are on backup menu page by using page hook
      * @param string $hook
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itReturnsTrueIfBackupMenuPageInMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itReturnsFalseIfNotBackupMenu()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itReturnsTrueIfBackupMenuPageInSingleSite()
      */
     public function isBackupsMenuPage($hook = '')
     {
@@ -177,6 +190,9 @@ class PrimeMoverBackupMenus
     /**
      * Checks if really backup menu page
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itReturnsTrueIfBackupMenuPageInMultisite() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itReturnsFalseIfNotBackupMenu()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itReturnsTrueIfBackupMenuPageInSingleSite()
      */
     public function isReallyBackupMenuPage()
     {
@@ -189,6 +205,9 @@ class PrimeMoverBackupMenus
     /**
      * Enqueue backup menu assets
      * @param string $hook
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itEnqueuesScriptsOnBackupPage() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itDoesNotEnqueueNotOnBackupPage() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itDoesNotEnqueueIfNotAuthorized() 
      */
     public function enqueueScripts($hook = '')
     {
@@ -283,6 +302,7 @@ class PrimeMoverBackupMenus
     
     /**
      * Added menu page for backups
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itAddsBackupMenuPageCallBack()
      */
     public function addBackupsMenuPageCallBack()
     {
@@ -432,6 +452,8 @@ In %s version, you can restore backup or migrate to another site (single site or
     
     /**
      * Added menu page for backups
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itAddsBackupMenuPageOnSingleSite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itAddsBackupMenuPageOnMultisite()
      */
     public function addBackupsMenuPage()
     {

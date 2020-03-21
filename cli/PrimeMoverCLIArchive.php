@@ -105,6 +105,8 @@ class PrimeMoverCLIArchive
      * @param string $mode
      * @param string $action
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIArchive::itGenerateMediaArgumentsForShell() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIArchive::itDoesNotGenerateMediaArgumentsForShellIfUnauthorized() 
      */
     public function generateMediaArchivingArgumentsForShell($encrypt_media = false, $media_source_path = '', $zippath = '', $exclusion_rules = [], 
         $blogid_to_export = [], $error_log_path = '', $delete_source = false, $mode = '', $action = 'export')
@@ -171,6 +173,11 @@ class PrimeMoverCLIArchive
         $error_log_encoded = base64_encode($aux_data['error_log_path']);
         $error_log = escapeshellarg($error_log_encoded);
 
+        $ret['shell_progress_key'] = $shell_progress_key;
+        if ( ! empty($aux_data['action']) && ! empty($aux_data[$aux_data['action'] . '_id'])) {
+            $ret['process_id'] = $aux_data[$aux_data['action'] . '_id'];
+        }
+        $ret['cli_start_time'] = microtime(true);
         $ret_tmp = $ret;
         $aux_data['media_tmp_file'] = $media_tmp_file;
         $aux_data['shell_progress_key'] = $shell_progress_key;
@@ -416,10 +423,23 @@ class PrimeMoverCLIArchive
     /**
      * Checks if we need to process using shell functions
      * @return boolean|string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIArchive::itMaybeArchiveMediaByShell()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIArchive::itDoesNotArchiveMediaByShellIfUnauthorized()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIArchive::itDoesNotArchiveMediaShellIfFileSystemNotSet()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIArchive::itDoesNotArchiveMediaShellIfSlowWebHost()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIArchive::itDoesNotArchiveMediaShellIfWindows()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIArchive::itDoesNotArchiveMediaShellIfNoExecFunctions()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIArchive::itDoesNotArchiveMediaShellIfNoPHPExecutables() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIArchive::itDoesNotArchiveMediaShellIfNoCoreLoadFile()
      */
     public function maybeArchiveMediaByShell()
     {
+        global $wp_filesystem;
+        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return false;
+        }        
+        if ( ! $this->getSystemFunctions()->isWpFileSystemUsable($wp_filesystem) ) {
             return false;
         }
         if (defined('PRIME_MOVER_SLOW_WEB_HOST') && true === PRIME_MOVER_SLOW_WEB_HOST) {
@@ -439,7 +459,7 @@ class PrimeMoverCLIArchive
         }        
         
         $core_load_path = ABSPATH . 'wp-load.php';                
-        if ( ! file_exists($core_load_path)) {
+        if ( ! $wp_filesystem->exists($core_load_path)) {
             return false;
         }
         
@@ -520,8 +540,13 @@ class PrimeMoverCLIArchive
             $task = esc_html__('Archiving', 'prime-mover');
         }
         
-        if ($this->shellMediaArchivingHasNotStarted($copymediabyshell, $ret, $shell_progress_key)) {
+        if ($this->shellMediaArchivingHasRestarted($copymediabyshell, $ret, $shell_progress_key, $action) || $this->shellMediaArchivingHasNotStarted($copymediabyshell, $ret, $shell_progress_key)) {
             
+            $ret = $this->processShellRunTimeErrors($ret, $media_tmp_file, true, $blogid, $action, $task, $shell_progress_key);
+            if (isset($ret['error'])) {
+                return $ret;
+            }
+
             do_action('prime_mover_log_processed_events', "$task $mode files in shell environment.", $blogid, $action, 'doShellArchivingTasks', $this);
             $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__("$task %s via CLI", 'prime-mover'), $mode), $action);
             $aux_data = $this->generateMediaArchivingArgumentsForShell($encrypt_media, $source, $zippath, $exclusion_rules, $blogid, $error_log_path, $delete_source, $mode, $action);
@@ -541,35 +566,88 @@ class PrimeMoverCLIArchive
             
             return apply_filters("prime_mover_save_return_{$action}_progress", $ret, $blogid, $next, $current);
             
-        } elseif ($this->shellMediaArchivingStopped($ret, $copymediabyshell, $media_tmp_file, $shell_progress_key, $blogid)) {
+        } elseif ($this->shellMediaArchivingStopped($ret, $copymediabyshell, $media_tmp_file, $shell_progress_key, $blogid)) {            
             
-            do_action('prime_mover_log_processed_events', "{$task} is now STOPPED in shell environment.", $blogid, $action, 'doShellArchivingTasks', $this);
-            return $this->processShellRunTimeErrors($ret, $media_tmp_file);
+            return $this->processShellRunTimeErrors($ret, $media_tmp_file, false, $blogid, $action, $task);
         }
     } 
     
+     /**
+     * Checks if CLI processing is restarted
+     * @param array $copymediabyshell
+     * @param array $ret
+     * @param string $shell_progress_key
+     * @param string $action
+     * @return boolean
+     */
+    public function shellMediaArchivingHasRestarted($copymediabyshell = [], $ret = [], $shell_progress_key = '', $action = '')
+    {
+        $restarted = false;
+        $cli_tmpname = '';
+        
+        if ( ! $action || ! $shell_progress_key) {
+            return $restarted;
+        }
+        if (is_array($copymediabyshell) && $this->getSystemInitialization()->getProcessIdBasedOnGivenAction($action)) {
+            $process_id = $this->getSystemInitialization()->getProcessIdBasedOnGivenAction($action);
+            $cli_tmpname = $this->getSystemInitialization()->generateCliReprocessingTmpName($ret, $process_id, $shell_progress_key);
+        }
+        if ($cli_tmpname && $this->getSystemFunctions()->nonCachedFileExists($cli_tmpname)) {            
+            $restarted = true;            
+        }
+        
+        return $restarted;
+    }
+    
     /**
-     * Process shell runtime errors
+     * Process runtime shell errors
      * @param array $ret
      * @param string $media_tmp_file
+     * @param boolean $strict_check
+     * @param number $blogid
+     * @param string $action
+     * @param string $task
+     * @param string $shell_progress_key
      * @return string
      */
-    protected function processShellRunTimeErrors($ret = [], $media_tmp_file = '')
+    protected function processShellRunTimeErrors($ret = [], $media_tmp_file = '', $strict_check = false, $blogid = 0, $action = '', $task = '', $shell_progress_key = '')
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return $ret;
         }
+        do_action('prime_mover_log_processed_events', "{$task} is now STOPPED in shell environment.", $blogid, $action, 'doShellArchivingTasks', $this);
         global $wp_filesystem;
         $shell_runtime_error = trim($wp_filesystem->get_contents($media_tmp_file));
         $note = esc_html__('ERROR: Shell process terminated =', 'prime-mover');
         
         if ($shell_runtime_error && false !== strpos($shell_runtime_error, 'prime-mover-shell-shutdown-error')) {
             $ret['error'] = $note . ' ' . $shell_runtime_error;
-        } else {
+        } elseif ( ! $strict_check ) {
             $ret['error'] = $note . ' ' . sprintf(esc_html__('by your web host due to insufficient resources. Try adding this in wp-config.php to see if it helps: %s ', 'prime-mover'), 
                 'define("PRIME_MOVER_SLOW_WEB_HOST", true);');
+        }       
+        if ( ! empty($ret['error']) ) {
+            $this->maybeDeleteCliRestartTmpFile($action, $ret, $shell_progress_key);
+            $wp_filesystem->delete($media_tmp_file);
         }
-        $wp_filesystem->delete($media_tmp_file);
+        
         return $ret;
-    }    
+    } 
+    
+    /**
+     * Maybe delete CLI restart tmp file
+     * @param string $action
+     * @param array $ret
+     * @param string $shell_progress_key
+     */
+    protected function maybeDeleteCliRestartTmpFile($action = '', $ret = [], $shell_progress_key = '')
+    {
+        global $wp_filesystem;
+        $process_id = $this->getSystemInitialization()->getProcessIdBasedOnGivenAction($action);
+        $cli_tmpname = $this->getSystemInitialization()->generateCliReprocessingTmpName($ret, $process_id, $shell_progress_key);
+        
+        if ($cli_tmpname && $this->getSystemFunctions()->nonCachedFileExists($cli_tmpname)) {
+            $wp_filesystem->delete($cli_tmpname);
+        }
+    }
 }

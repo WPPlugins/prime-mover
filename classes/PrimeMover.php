@@ -124,8 +124,9 @@ class PrimeMover
     /**
      * Hook in methods
      * @compatible 5.6
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itAddsInitHooksOnMultisite() (updated 1.0.4)
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itAddsInitHooksOnSingleSite() (updated 1.0.4)
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itAddsInitHooksOnMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itAddsInitHooksOnSingleSite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itChecksIfHooksAreOutdated()
      */
     public function primeMoverLoadHooks()
     {        
@@ -264,6 +265,7 @@ class PrimeMover
      * @param string $classes
      * @return string
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itAddsJsBodyClassOnNetworkSitesPage()
      */
     public function addJsBodyClassOnNetworkSitesPage($classes = '')
     {
@@ -275,6 +277,7 @@ class PrimeMover
      * @param string $column_name
      * @param number $blog_id
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itShowsPrimeMoverExportSection()
      */
     public function primeMoverExportSection($column_name = '', $blog_id = 0)
     {
@@ -286,6 +289,7 @@ class PrimeMover
      * @param string $column_name
      * @param number $blog_id
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itShowsPrimeMoverImportSection()
      */
     public function primeMoverImportSection($column_name = '', $blog_id = 0)
     {
@@ -296,6 +300,7 @@ class PrimeMover
      * Enqueue scripts
      * @param string $hook
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itEnqueuesPrimeMoverScripts() 
      */
     public function primeMoverEnqueueScripts($hook = '')
     {
@@ -305,6 +310,7 @@ class PrimeMover
     /**
      * Show network admin notice
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itShowsMultisiteNetworkAdminNotice()
      */
     public function multisiteShowNetworkAdminNotice()
     {
@@ -314,40 +320,74 @@ class PrimeMover
     /*********************
      * SYSTEM PROCESSORS**
      * *******************
-     * @compatible 5.6
+     */
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itRunsPrimeMoverExportProcessor()
      */
     public function primeMoverExportProcessor()
     {
         $this->getSystemProcessors()->primeMoverExportProcessor();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itRunsPrimeMoverImportProcessor()
+     */
     public function primeMoverImportProcessor()
     {
         $this->getSystemProcessors()->primeMoverImportProcessor();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itRunsImportProgressProcessor()
+     */
     public function primeMoverImportProgressProcessor()
     {
         $this->getSystemProcessors()->primeMoverImportProgressProcessor();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itProcessesDeleteTmpFileProcessor()
+     */
     public function primeMoverTempfileDeleteProcessor()
     {
         $this->getSystemProcessors()->primeMoverTempfileDeleteProcessor();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itRunsPrimeMoverUploadsProcessor()
+     */
     public function primeMoverUploadsProcessor()
     {
         $this->getSystemProcessors()->primeMoverUploadsProcessor();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itRunsExportProgressProcessor() 
+     */
     public function primeMoverExportProgressProcessor()
     {
         $this->getSystemProcessors()->primeMoverExportProgressProcessor();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itRunsPrimeMoverShutdownExportProcessor()
+     */
     public function primeMoverShutdownExportProcessor()
     {
         $this->getSystemProcessors()->primeMoverShutdownExportProcessor();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itRunsPrimeMoverShutdownImportProcessor()
+     */
     public function primeMoverShutdownImportProcessor()
     {
         $this->getSystemProcessors()->primeMoverShutdownImportProcessor();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itVerifyEncryptedPackage()
+     */
     public function primeMoverVerifyEncryptedPackage()
     {
         $this->getSystemProcessors()->primeMoverVerifyEncryptedPackage();
@@ -355,45 +395,86 @@ class PrimeMover
     /******************************
      * SYSTEM INITIALIZATION HOOKS*
      * ****************************
-     * @compatible 5.6
+     */
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itCreatesFolder()
      */
     public function primeMoverCreateFolder()
     {
         $this->getSystemInitialization()->primeMoverCreateFolder();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itCreateTmpDownloadsFolder() 
+     */
     public function primeMoverCreateTmpDownloadsFolder()
     {
         $this->getSystemInitialization()->primeMoverCreateTmpDownloadsFolder();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itInitializesWpFileSystemApi()
+     */
     public function multisiteInitializeWpFilesystemApi()
     {
         $this->getSystemInitialization()->multisiteInitializeWpFilesystemApi();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itInitializesWpFileSystemApiCli() 
+     */
     public function multisiteInitializeWpFilesystemApiCli()
     {
         $this->getSystemInitialization()->multisiteInitializeWpFilesystemApiCli();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itInitializesExportSiteDirectory() 
+     */
     public function initializeSiteExportDirectory()
     {
         $this->getSystemFunctions()->initializeSiteExportDirectory();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itInitializesExportDirectoryProtection() 
+     */
     public function initializeExportDirectoryProtection()
     {
         $this->getSystemInitialization()->initializeExportDirectoryProtection();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itInitializesTroubleShootingLog() 
+     */
     public function initializeTroubleShootingLog()
     {
         $this->getSystemInitialization()->initializeTroubleShootingLog();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itInitializesSiteInfoLog()
+     */
     public function initializeSiteInfoLog()
     {
         $this->getSystemInitialization()->initializeSiteInfoLog();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itInitializesExportDirIdentity() 
+     */
     public function initializeExportDirIdentity()
     {
         $this->getSystemInitialization()->initializeExportDirIdentity();
     }
     
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itInitializesCliMustUsePlugin()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itDoesNotInitializeMustUseIfNotAuthorized()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itDoesNotInitializeMustUseIfNoExecFunctions()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itDoesNotUpdateScriptIfAlreadyUpdated()
+     */
     public function initializeCliMustUsePlugin()
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
@@ -403,7 +484,7 @@ class PrimeMover
             return;
         }
         $must_use_cli_script = $this->getSystemInitialization()->getCliMustUsePluginPath();
-        if ($this->getSystemFunctions()->nonCachedFileExists($must_use_cli_script) && md5_file($must_use_cli_script) === md5_file(PRIME_MOVER_MUST_USE_PLUGIN_SCRIPT)) {
+        if ($this->getSystemFunctions()->nonCachedFileExists($must_use_cli_script) && $this->getSystemFunctions()->getMd5File($must_use_cli_script) === $this->getSystemFunctions()->getMd5File(PRIME_MOVER_MUST_USE_PLUGIN_SCRIPT)) {
             return;
         }
         global $wp_filesystem;
@@ -455,10 +536,27 @@ class PrimeMover
     {
         $this->getSystemChecks()->systemCheckHooks();
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itAddsZipFileTypeSupport()
+     * @param string $value
+     * @param string $option
+     * @param number $network_id
+     * @return string
+     */
     public function addZipFileTypeSupport($value = '', $option = '', $network_id = 0)
     {
         return $this->getSystemChecks()->addZipFileTypeSupport($value, $option, $network_id);
     }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itAddsPluginActionLinks()
+     * @param array $actions
+     * @param string $plugin_file
+     * @param array $plugin_data
+     * @param string $context
+     * @return array|void|string
+     */
     public function addPluginActionLinks($actions = [], $plugin_file = '', $plugin_data = [], $context ='')
     {
         return $this->getSystemChecks()->addPluginActionLinks($actions, $plugin_file, $plugin_data, $context);

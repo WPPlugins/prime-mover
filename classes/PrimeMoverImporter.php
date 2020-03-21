@@ -109,7 +109,9 @@ class PrimeMoverImporter implements PrimeMoverImport
     /**
      * Importer hooks
      * @compatible 5.6
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itAddsImporterHooks() (1.0.4 updated)
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itAddsImporterHooks()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itChecksIfHooksAreOutdated()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itDoesNotAddImporterHooksIfNotAuthorized() 
      * @audited
      */
     public function importerHooks()
@@ -143,6 +145,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @see \Codexonics\PrimeMoverFramework\interfaces\PrimeMoverImport::multisiteOptionallyImportPluginsThemes()
      * @compatible 5.6
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itImportsPluginsAndThemes()
      */
     public function multisiteOptionallyImportPluginsThemes($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -208,6 +211,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @return array
      * @compatible 5.6
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itRemovesUploadInfoInPreFilterComparison()
      */
     public function removeUploadinfoInPrefilterComparison(array $system_footprint_site, array $ret, $blogid_to_import = 0)
     {
@@ -228,6 +232,7 @@ class PrimeMoverImporter implements PrimeMoverImport
     
     /**
      * Remove scheme in prefilter_comparison
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itRemovesSchemeInPreFilterComparison()
      * @param array $system_footprint_site
      * @param array $ret
      * @param int $blogid_to_import
@@ -254,6 +259,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @see PrimeMoverImport::moveImportedFilesToUploads()
      * @compatible 5.6
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itMovesImportedFilesToUploads()
      */
     public function moveImportedFilesToUploads($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -280,6 +286,7 @@ class PrimeMoverImporter implements PrimeMoverImport
     /**
      * Create temporary monitor file
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itCreatesTmpShellFile() 
      */
     protected function createTmpShellFile()
     {
@@ -411,6 +418,7 @@ class PrimeMoverImporter implements PrimeMoverImport
     
     /**
      * Do After extraction
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itPerformTaskAfterExtraction()
      * @param number $blogid_to_import
      * @param string $unzipped_directory
      * @param string $file_path
@@ -461,6 +469,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param number $blogid_to_import
      * @param number $start_time
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itDoExtractionWork() 
      */
     public function doExtractionWork($ret = [], $blogid_to_import = 0, $start_time = 0, $shell = false, $file_path = '', $destination = '', $mode = '')
     {               
@@ -472,6 +481,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * Clean up media indexes
      * @param array $ret
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itCleanUpMediaIndexes()
      */
     private function cleanUpMediaIndexes($ret = [])
     {
@@ -1147,6 +1157,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * Formulate MySQL restore command with encryption support.
      * @param string $sql_file_name
      * @return string[]|boolean[]
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverImporter::itImportsUnencryptedDbWhenRequested()
      * @audited
      */
     protected function mysqlRestoreCommand($sql_file_name = '')
@@ -1310,6 +1321,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @see \Codexonics\PrimeMoverFramework\interfaces\PrimeMoverImport::markImportSuccess()
      * @compatible 5.6
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itMarkImportSuccess() 
      */
     public function markImportSuccess($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -1627,6 +1639,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * Clean up table rows meta
      * @param array $ret
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itCleanUpTablesRowsMeta()
      */
     private function cleanUpTableRowsMeta($ret = [])
     {
@@ -1826,6 +1839,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param string $current_method
      * @return array
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itSavesImportProgress()
      */
     public function saveImportProgressData($ret = [], $blogid_to_import = 0, $next_method = '', $current_method = '')
     {
@@ -1863,6 +1877,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param number $blogid_to_export
      * @return array
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itGetsImportProgressData()
      */
     public function getImportProgressData($ret = [], $blogid_to_import = 0)
     {
@@ -1881,6 +1896,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param array $ret
      * @return array
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itCleanUpProgressForFinalReturn() 
      */
     protected function cleanUpProgressForFinalReturn($ret = [])
     {

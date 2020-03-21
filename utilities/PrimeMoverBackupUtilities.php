@@ -40,6 +40,7 @@ class PrimeMoverBackupUtilities
      * @param string $backups_hash_db
      * @param string $current_backup_hash
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupUtilities::itMaybeRefreshBackupsData() 
      */
     public function maybeRefreshBackupData($backups_hash_db = '', $current_backup_hash = '')
     {        
@@ -87,6 +88,7 @@ class PrimeMoverBackupUtilities
      * @param array $backups
      * @param number $blog_id
      * @return boolean|mixed
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupUtilities::itGetsBackupHashInDb()
      */
     public function getBackupsHashInDb($backups = [], $blog_id = 0)
     {

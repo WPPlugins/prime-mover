@@ -84,7 +84,8 @@ class PrimeMoverErrorHandlers
     /**
      * Initialize error handling hooks
      * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itAddsInitHooks() (1.0.4 updated)
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itAddsInitHooks() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itChecksIfHooksAreOutdated() 
      * 
      */
     public function initHooks()

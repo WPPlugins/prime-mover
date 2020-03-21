@@ -111,6 +111,7 @@ class PrimeMoverComponentAuxiliary
     /**
      * Init hook class
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itAddsInitHooks()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itChecksIfHooksAreOutdated()
      */
     public function initHooks()
     {
@@ -149,6 +150,8 @@ class PrimeMoverComponentAuxiliary
      * Delete all settings
      * @return boolean
      * @moved
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itDeletesAllPrimeMoverSettings() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itDoesNotDeletesAllPrimeMoverSettingsIfNotAuthorized() 
      */
     public function deleteAllPrimeMoverSettings()
     {
@@ -162,6 +165,11 @@ class PrimeMoverComponentAuxiliary
     /**
      * Restore control panel settings after dB processing
      * @moved
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itRestoreControlPanelSettingsInSingleSite() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itSkipsRestorationControlPanelSettingsInMultisite() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itSkipsRestorationControlPanelSettingsNotAuthorized()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itDoesNotDeleteControlPanelSettingsIfNotExist()
+     * 
      */
     public function restoreControlPanelSettings()
     {
@@ -183,6 +191,7 @@ class PrimeMoverComponentAuxiliary
     
     /**
      * Sanitize prime mover setting before dumping database
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itSanitizesPrimeMoverSettings() 
      */
     public function sanitizePrimeMoverSetting()
     {
@@ -198,6 +207,7 @@ class PrimeMoverComponentAuxiliary
     
     /**
      * Restore gearbox packages after dB processing
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itRestoreGearBoxPackages() 
      * @moved
      */
     public function restoreGearBoxPackages()
@@ -223,8 +233,8 @@ class PrimeMoverComponentAuxiliary
      /**
      * Get all Prime Mover settings
      * @return mixed|boolean|NULL|array
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSettings::itGetsAllPrimeMoverSettings()
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSettings::itReturnsOriginalValueIfEncryptedKeyNotSet()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itGetsAllPrimeMoverSettings()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itReturnsOriginalValueIfEncryptedKeyNotSet()
      * @moved
      */
     public function getAllPrimeMoverSettings() 
@@ -236,6 +246,7 @@ class PrimeMoverComponentAuxiliary
     /**
      * Backup control panel settings before dB processing
      * @moved
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itBackupsControlPanelSettings() 
      */
     public function backupControlPanelSettings()
     {
@@ -257,6 +268,7 @@ class PrimeMoverComponentAuxiliary
      * @param number $blog_id
      * @return string[]|number[]
      * @moved
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itGeneratesDownloadUrlArgs()
      */
     public function generateDownloadURLArgs($hash = '', $blog_id = 0)
     {
@@ -271,6 +283,7 @@ class PrimeMoverComponentAuxiliary
      * @param string $sanitized_name
      * @param number $blog_id
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itGeneratesDownloadUrlForClipboard()
      * @moved
      */
     public function generateDownloadURLForClipBoard($sanitized_name = '', $blog_id = 0, $ret_array = false)
@@ -375,6 +388,7 @@ class PrimeMoverComponentAuxiliary
      * @param number $blog_id
      * @param string $dir
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itGetsValidatedBackupsInExportDirectoryCached() 
      */
     public function getValidatedBackupsInExportDirectoryCached($blog_id = 0, $dir = '')
     {
@@ -456,6 +470,7 @@ class PrimeMoverComponentAuxiliary
     
     /**
      * Backup gearbox packages before dB processing
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itBackupsGearBoxPackages()
      * @moved
      */
     public function backupGearBoxPackages()
@@ -500,7 +515,7 @@ class PrimeMoverComponentAuxiliary
      * @param boolean $delete
      * @return array|string
      */
-    private function generateBackupFilesArray($blog_id = 0, $delete = false)
+    protected function generateBackupFilesArray($blog_id = 0, $delete = false)
     {
         $override_dir = false;
         if ($delete && ! defined('PRIME_MOVER_PANEL_VERSION') ) {
@@ -525,7 +540,7 @@ class PrimeMoverComponentAuxiliary
      * @param array $gearbox_packages
      * @return mixed|boolean|NULL|array
      */
-    private function generateGearBoxPackages($files = [], $packages = [], $blog_id = 0, $gearbox_packages = [])
+    protected function generateGearBoxPackages($files = [], $packages = [], $blog_id = 0, $gearbox_packages = [])
     {
         $result = [];        
         foreach ($files as $file) {
@@ -560,6 +575,7 @@ class PrimeMoverComponentAuxiliary
      * @param string $sanitized_name
      * @param string $db_option
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::generateEncryptionStatusTestData() 
      */
     public function getEncryptionStatusGivenOption($blog_id = 0, $sanitized_name = '', $db_option = 'encrypted_db')
     {
@@ -578,6 +594,7 @@ class PrimeMoverComponentAuxiliary
     
     /**
      * Enqueue clipboard js
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itEnqueuesClipboardJs()
      */
     public function enqueueClipBoardJs($backup_menu = false)
     {
@@ -603,6 +620,7 @@ class PrimeMoverComponentAuxiliary
     /**
      * Get sites with backups in multisite
      * @return void|array|mixed|boolean|NULL
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itGetSitesWithBackupsInMultisite() 
      */
     public function getSitesWithBackupsInMultisite()
     {

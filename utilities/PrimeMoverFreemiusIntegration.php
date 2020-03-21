@@ -99,6 +99,7 @@ class PrimeMoverFreemiusIntegration
     /**
      * Init hook class
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itAddsInitHooks()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itChecksIfHooksAreOutdated()
      */
     public function initHooks()
     {      

@@ -107,7 +107,8 @@ class PrimeMoverExportUtilities
     /**
      * Init hooks
      * @compatible 5.6
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExportUtilities::itAddsInitHooks() (1.0.4 updated)
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExportUtilities::itAddsInitHooks()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExportUtilities::itChecksIfHooksAreOutdated()
      */
     public function initHooks()
     {
@@ -143,10 +144,10 @@ class PrimeMoverExportUtilities
         add_filter('prime_mover_export_plugins', [ $this, 'primeMoverExportPluginsFuncByParts' ], 10, 4);
         add_filter('prime_mover_filter_basezip_folder', [$this, 'prependPluginsFolderInsideZipArchive'], 10, 4);
         
-        add_action('prime_mover_export_themes', [ $this, 'primeMoverExportThemesFunc' ], 10, 3);        
+        add_filter('prime_mover_export_themes', [ $this, 'primeMoverExportThemesFunc' ], 10, 3);        
         add_filter('prime_mover_filter_basezip_folder', [$this, 'prependThemesFolderInsideZipArchive'], 10, 4);
         
-        add_action('prime_mover_export_plugins_by_shell', [ $this, 'primeMoverExportPluginsFunc' ], 10, 1);
+        add_filter('prime_mover_export_plugins_by_shell', [ $this, 'primeMoverExportPluginsFunc' ], 10, 1);
         add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setExportMethodLists'], 110, 1 );
     }
     
@@ -240,6 +241,8 @@ class PrimeMoverExportUtilities
                 $this->handleThemeCopy($template, $export_data, $zippath);
             }            
         }
+        
+        return true;
     }
     
     /**
@@ -341,18 +344,57 @@ class PrimeMoverExportUtilities
     }
  
     /**
-     * Export plugins by whole directory (used in shell mode)
-     * @param array $export_data
-     * @compatible 5.6
+     * Handle error copying plugins
+     * @param mixed $copy_directory_result
+     * @param string $error_message
      */
-    public function primeMoverExportPluginsFunc($export_data = [])
+    protected function handleErrorCopyingPlugins($copy_directory_result, $error_message = '')
     {
+        if (is_wp_error($copy_directory_result)) {
+            $copying_error = $copy_directory_result->get_error_message();
+            $copying_error_data = $copy_directory_result->get_error_data();
+            if (is_array($copying_error_data)) {
+                $copying_error_data = implode(',', $copying_error_data);
+            }
+            $error_message = $copying_error . ' ' . $copying_error_data;
+        } 
+        
+        do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => $error_message] );
+        wp_die();
+    }
+    
+    /**
+     * Get plugins list for re-processing
+     * @param array $plugins_list
+     * @param string $cli_tmpname
+     * @return mixed
+     */
+    public function getPluginListForReprocessing($plugins_list = [], $cli_tmpname = '')
+    {
+        global $wp_filesystem;
+        if ($this->getExporter()->getSystemFunctions()->nonCachedFileExists($cli_tmpname)) {            
+            $json_string = $wp_filesystem->get_contents($cli_tmpname);
+            $plugins_list = json_decode($json_string, true);
+            $this->getExporter()->getSystemFunctions()->primeMoverDoDelete($cli_tmpname, true);
+        }
+        return $plugins_list;
+    }
+    
+    /**
+     * Get plugins for export in CLI
+     * @param array $export_data
+     * @return string[]|array[]
+     */
+    public function getPluginsForExport($export_data = [])
+    {
+        global $wp_filesystem;
+        $blog_id = $this->getBlogIdFromExporterArray($export_data);
         if (! isset($export_data['export_system_footprint']['plugins'])) {
-            return;
+            $this->handleErrorCopyingPlugins('', esc_html__('Plugins array does not exists', 'prime-mover'));
         }
         $plugins = $export_data['export_system_footprint']['plugins'];
         if (empty($plugins) || empty($export_data['temp_folder_path'])) {
-            return;
+            $this->handleErrorCopyingPlugins('', esc_html__('Tmp folder path does not exist', 'prime-mover'));
         }
         
         $tmp_folderpath = $export_data['temp_folder_path'];
@@ -361,24 +403,60 @@ class PrimeMoverExportUtilities
         $plugins_target_copy_path = $tmp_folderpath . $plugin_foldername . DIRECTORY_SEPARATOR;
         
         global $wp_filesystem;
-        $make_directory_result = $wp_filesystem->mkdir($plugins_target_copy_path);
-        
-        if (false === $make_directory_result) {
-            return;
-        }
-
+        if ( ! $this->getExporter()->getSystemFunctions()->nonCachedFileExists($plugins_target_copy_path)) {
+            $make_directory_result = $wp_filesystem->mkdir($plugins_target_copy_path);
+            if (false === $make_directory_result) {
+                $this->handleErrorCopyingPlugins('', esc_html__('Cannot create target plugins directory.', 'prime-mover'));
+            }
+        }        
         $plugins = apply_filters('prime_mover_exclude_plugins_in_export', $plugins);
         $plugins_list = [];
         if ( ! is_array($plugins) ) {
-            return;
+            $this->handleErrorCopyingPlugins('', esc_html__('Invalid plugins data format - should be array.', 'prime-mover'));
         }
         $plugins_list = array_keys($plugins);
-        foreach ($plugins_list as $plugin) {
+        $cli_tmpname = $this->getExporter()->getSystemInitialization()->generateCliReprocessingTmpName($export_data, $export_data['process_id'], $export_data['shell_progress_key']);
+        $plugins_list = $this->getPluginListForReprocessing($plugins_list, $cli_tmpname);
+        
+        do_action('prime_mover_log_processed_events', "Archiving these list of plugins: ", $blog_id, 'export', 'primeMoverExportPluginsFunc', $this);
+        do_action('prime_mover_log_processed_events', $plugins_list, $blog_id, 'export', 'primeMoverExportPluginsFunc', $this);
+        
+        return [$plugins_list, $plugins_target_copy_path, $cli_tmpname];
+    }
+    
+    /**
+     * Get blog ID from exporter array
+     * @param array $ret
+     * @return number
+     */
+    protected function getBlogIdFromExporterArray($ret = [])
+    {
+        $blog_id = 0;
+        if ( ! empty($ret['original_blogid'] ) ) {
+            $blog_id = $ret['original_blogid'];
+        }
+        return $blog_id;
+    }
+    
+    /**
+     * Export plugins by whole directory (used in shell mode)
+     * @param array $export_data
+     * @return string|void|WP_Error|boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExportUtilities::itExportsPluginsInShellMode()
+     */
+    public function primeMoverExportPluginsFunc($export_data = [])
+    {
+        global $wp_filesystem;
+        list($plugins_list, $plugins_target_copy_path, $cli_tmpname) = $this->getPluginsForExport($export_data);  
+        $blog_id = 0;
+        if (isset($export_data['original_blogid'])) {
+            $blog_id = $export_data['original_blogid'];
+        }        
+        foreach ($plugins_list as $k => $plugin) {
             $path_to_copy = $this->getPluginFullPath($plugin);
             if (! $path_to_copy) {
                 continue;
-            }
-            
+            }            
             $ds = DIRECTORY_SEPARATOR;
             if ($this->isPluginFile($path_to_copy)) {
                 $ds = '';
@@ -387,58 +465,26 @@ class PrimeMoverExportUtilities
             $plugin_dirname = basename($path_to_copy);
             $plugin_target_copy_path = $plugins_target_copy_path . $plugin_dirname . $ds;
             
-            if ($ds) {
-                $plugin_make_directory_result = $wp_filesystem->mkdir($plugin_target_copy_path);
-                if (false === $plugin_make_directory_result) {
-                    continue;
-                }
+            if ($ds) {                
+                $wp_filesystem->mkdir($plugin_target_copy_path);
             }
             $copy_directory_result = '';
             if ($ds) {
-                $copy_directory_result = $this->recurseCopy($path_to_copy, $plugin_target_copy_path);                
+                $copy_directory_result = $this->getExporter()->getSystemFunctions()->recurseCopy($path_to_copy, $plugin_target_copy_path, $export_data, $plugins_list,
+                    ['source' => __METHOD__, 'mode' => 'export', 'blog_id' => $blog_id]);                 
             } else {
                 $copy_directory_result = $wp_filesystem->copy($path_to_copy, $plugin_target_copy_path, true);
             }
             
-            if (is_wp_error($copy_directory_result)) {
-                $copying_error = $copy_directory_result->get_error_message();
-                $copying_error_data = $copy_directory_result->get_error_data();
-                if (is_array($copying_error_data)) {
-                    $copying_error_data = implode(',', $copying_error_data);
-                }
-                $error_message = $copying_error . ' ' . $copying_error_data;
-                do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => $error_message] );
-                wp_die();
+            if (is_wp_error($copy_directory_result)) {                
+                $this->handleErrorCopyingPlugins($copy_directory_result, '');
+            } elseif ($this->getExporter()->getSystemFunctions()->nonCachedFileExists($cli_tmpname) ) {                
+                return $copy_directory_result;
+            } else {                
+                unset($plugins_list[$k]);
             }
-        }
-    }
-    
-    /**
-     * Recursive copy used in shell mode
-     * @param string $src
-     * @param string $dst
-     * @return \WP_Error
-     */
-    public function recurseCopy($src = '', $dst = '') {
-        $dir = opendir($src);   
-        if ( ! is_resource($dir) ) {
-            return new WP_Error( 'recurseCopyCannotOpen', __( 'Recurse copy invalid input resource' ), $src);
-        }
-        @mkdir($dst); 
-        while(false !== ( $file = readdir($dir)) ) {
-            if (( $file != '.' ) && ( $file != '..' )) {
-                if ( is_dir($src . '/' . $file) ) {
-                    $this->recurseCopy($src . '/' . $file,$dst . '/' . $file);
-                }
-                else {
-                    $ret = copy($src . '/' . $file,$dst . '/' . $file);
-                    if (true === $ret) {
-                        do_action('prime_mover_log_processed_events', "File $src SUCCESSFULY COPIED TO $dst", 0, 'export', 'recurseCopy', $this, true);
-                    }
-                }
-            }
-        }
-        closedir($dir);
+        }        
+        return true;
     } 
     
     /**

@@ -77,7 +77,7 @@ class PrimeMoverShutdownUtilities
     /**
      * Get parameters
      * @compatibility 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itStreamsErrorLog() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itStreamsErrorLog() 
      */
     public function getParameters()
     {
@@ -94,7 +94,7 @@ class PrimeMoverShutdownUtilities
      * @param string $hash_option
      * @return boolean|mixed|boolean|NULL|array
      * @compatibility 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itStreamsErrorLog() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itStreamsErrorLog() 
      */
     public function getErrorHash( $blog_id = 0, $hash_option = '') 
     {
@@ -149,8 +149,8 @@ class PrimeMoverShutdownUtilities
      * Get Processed blog ID
      * @return number
      * @compatibility 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDeletesPackageOnFatalError() 
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDoesNotDeletePackageUserCreatedPackage()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDeletesPackageOnFatalError() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDoesNotDeletePackageUserCreatedPackage()
      */
     public function primeMoverGetProcessedID() 
     {
@@ -174,8 +174,8 @@ class PrimeMoverShutdownUtilities
      * @param string $error_hash
      * @param string $hash_option
      * @compatibility 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverShutdownUtilities::itLogsErrorHash()
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverShutdownUtilities::itDoesNotLogErrorHashIfBlogIdIsNotSet()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverShutdownUtilities::itLogsErrorHash()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverShutdownUtilities::itDoesNotLogErrorHashIfBlogIdIsNotSet()
      */
     public function logErrorHash( $blog_id = 0, $error_hash = '', $hash_option = '' )
     {
@@ -194,8 +194,8 @@ class PrimeMoverShutdownUtilities
     
     /**
      * Get Processed path
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDeletesPackageOnFatalError() 
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDoesNotDeletePackageUserCreatedPackage()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDeletesPackageOnFatalError() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDoesNotDeletePackageUserCreatedPackage()
      * @param number $blog_id
      * @return string[]|mixed[]
      * @compatibility 5.6

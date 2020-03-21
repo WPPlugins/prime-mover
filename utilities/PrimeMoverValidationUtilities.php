@@ -87,6 +87,7 @@ class PrimeMoverValidationUtilities
     /**
     * Initialize hooks
     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverValidationUtilities::itAddsInitHooks()
+    * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverValidationUtilities::itChecksIfHooksAreOutdated()
     */
     public function initHooks()
     {
@@ -120,6 +121,7 @@ class PrimeMoverValidationUtilities
      * Screen option basic validation
      * @return string[]|string[][]
      * @reviewed
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverValidationUtilities::itReturnsValidationGearBoxOptions() 
      */
     public function returnValidationGearBoxScreenOption()
     {
@@ -135,6 +137,7 @@ class PrimeMoverValidationUtilities
     /**
      * Return validation backups menu
      * @return string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverValidationUtilities::itReturnsValidationProtocolBackupsMenu()
      */
     public function returnValidationProtocolBackupsMenu()
     {

@@ -12,6 +12,8 @@ namespace Codexonics\PrimeMoverFramework\classes;
  */
 
 use Codexonics\PrimeMoverFramework\interfaces\PrimeMoverSystemInitialize;
+use ZipArchive;
+use DirectoryIterator;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -161,6 +163,9 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /** @var string */
     private $prime_mover_gearbox_backups;
     
+    /** @var array */
+    private $cli_progress_keys;
+    
     /**
      * Constructor
      * @param PrimeMoverSystemAuthorization $system_authorization
@@ -264,12 +269,32 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             'activatePluginsIfNotActivated',
             'restoreCurrentUploadsInformation',
             'markImportSuccess' 
-        ];        
+        ];  
+        
+        $this->cli_progress_keys = [
+            'archiving_plugins_shell_started',
+            'copying_media_shell_started',
+            'zipping_main_directory_started',
+            'deleting_tmp_dir_started',
+            'importing_plugins_started',
+            'unzipping_main_directory_started'           
+        ];
+    }
+    
+    /**
+     * Get Cli progress keys
+     * @return array|string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsCliProgressKeys()
+     */
+    public function getCliProgressKeys()
+    {
+        return $this->cli_progress_keys;
     }
     
     /**
      * Get Prime Mover gearbox backup option
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsPrimeMoverGearBoxBackupOption() 
      */
     public function getPrimeMoverGearBoxBackupOption()
     {
@@ -279,6 +304,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Get option name for Prime Mover menu backups
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsPrimeMoverMenuBackupOption()
      */
     public function getPrimeMoverMenuBackupsOption()
     {
@@ -288,6 +314,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Get option ame for Prime Mover validated backups
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsPrimeMoverValidatedBackupsOption() 
      */
     public function getPrimeMoverValidatedBackupsOption()
     {
@@ -606,19 +633,34 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * @param boolean $return_data
      * @param boolean $return_error
      * @return mixed|NULL|array|array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsUserInput
      */
     public function getUserInput($method = 'post', $args, $validation_id = '', $mode = '', $blog_id = 0, $return_data = false, $return_error = false)
     {
-        if ('post' === $method) {
-            return apply_filters('prime_mover_validate_user_input_data', filter_input_array(INPUT_POST, $args), $validation_id, $mode, $blog_id, $return_data, $return_error);
-        }
-        if ('get' === $method) {
-            return apply_filters('prime_mover_validate_user_input_data', filter_input_array(INPUT_GET, $args), $validation_id, $mode, $blog_id, $return_data, $return_error);
-        }
-        if ('server' === $method) {
-            return apply_filters('prime_mover_validate_user_input_data', filter_input_array(INPUT_SERVER, $args), $validation_id, $mode, $blog_id, $return_data, $return_error);
+        if (in_array($method, ['post', 'get', 'server'])) {
+            return apply_filters('prime_mover_validate_user_input_data', $this->filterInputArray($method, $args), $validation_id, $mode, $blog_id, $return_data, $return_error);
         }
         return [];
+    }
+    
+    /**
+     * 
+     * @param string $mode
+     * @param mixed $args
+     * @return mixed
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsUserInput
+     */
+    protected function filterInputArray($mode = 'post', $args)
+    {
+        if ('post' === $mode) {
+            return filter_input_array(INPUT_POST, $args);
+        }
+        if ('get' === $mode) {
+            return filter_input_array(INPUT_GET, $args);
+        }
+        if ('server' === $mode) {
+            return filter_input_array(INPUT_SERVER, $args);
+        }
     }
     
     /**
@@ -979,6 +1021,8 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * Nginx server should manually add this protection in their config files
      * Hooked to `admin_init` right after WP_FileSystem Initialization
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itInitializesExportDirectoryProtection()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itDoesNotInitializeDirectoryProtectionNotAuthorized()
      */
     public function initializeExportDirectoryProtection()
     {
@@ -998,6 +1042,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Initialize htaccess
      * @param string $export_folder
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itInitializesExportDirectoryProtection()
      */
     protected function initializeHtAccess($export_folder = '')
     {
@@ -1016,6 +1061,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Initialize basic index HTML
      * @param string $path
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itInitializesExportDirectoryProtection()
      */
     protected function initializeIndexHTML($path = '')
     {
@@ -1043,6 +1089,8 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     
     /**
      * Initialize export dir identity
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itInitializesExportDirIdentity() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itDoesNotInitializeExportDirIdentityNotAuthorized()
      */
     public function initializeExportDirIdentity()
     {
@@ -1063,6 +1111,8 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     
     /**
      * Initialize troubleshooting log
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itInitializesTroubleshootingLog()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itDoesNotInitializeTroubleShootingLogNotAuthorized()
      */
     public function initializeTroubleShootingLog()
     {
@@ -1071,12 +1121,18 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     
     /**
      * Initialize site info log
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itInitializesSiteInfoLog() 
      */
     public function initializeSiteInfoLog()
     {
         $this->initializeLogsHelper('siteinformation');
     }
     
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itInitializesTroubleshootingLog()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itDoesNotInitializeTroubleShootingLogNotAuthorized()
+     * @param string $logtype
+     */
     protected function initializeLogsHelper($logtype = 'migration')
     {
         global $wp_filesystem;
@@ -1113,6 +1169,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * Get multisite_wp_filesystem_initialized
      * @compatible 5.6
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itDoesNotInitializeWhenNotUsingDirectMethod()
      */
     public function getMultisiteWpFilesystemInitialized()
     {
@@ -1123,6 +1180,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * Get zip mime types
      * @compatible 5.6
      * @return array
+     * @tested PrimeMoverFramework\Tests\TestPrimeMoverImportUtilities::itShowsCoreImportButton() 
      */
     public function getZipMimeTypes()
     {
@@ -1133,6 +1191,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * Get plugin URI
      * @return string
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsPluginUri()
      */
     public function getPluginUri()
     {
@@ -1143,6 +1202,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * Get plugin file
      * @return string
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsPluginFile()
      */
     public function getPluginFile()
     {
@@ -1839,6 +1899,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Get cli must use plugin path
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsCliPluginPath() 
      */
     public function getCliMustUsePluginPath()
     {
@@ -1849,6 +1910,9 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * Get migration tools URL
      * @param boolean $relative
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsMigrationToolsUrlInSingleSite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsMigrationToolsUrlInMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsRelativeMigrationToolsUrl()
      */
     public function getMigrationToolsUrl($relative = false)
     {
@@ -1862,5 +1926,120 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         }
         
         return $migration_tools;
+    }
+    
+    /**
+     * Get zip archive instance
+     * @return \ZipArchive
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsZipArchiveInstance()
+     */
+    public function getZipArchiveInstance()
+    {
+        return new ZipArchive();
+    }
+    
+    /**
+     * Get directory iterator instance
+     * @param string $dir
+     * @return \DirectoryIterator
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsDirectoryIteratorInstance()
+     */
+    public function getDirectoryIteratorInstance($dir = '')
+    {
+        return new DirectoryIterator($dir);
+    }
+    
+    /**
+     * Generate Cli re-processing tmp name
+     * @param array $ret
+     * @param string $process_id
+     * @param string $shell_progress_key
+     * @param boolean $forcecreate
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGeneratesCliReprocessingTmpName()
+     */
+    public function generateCliReprocessingTmpName($ret = [], $process_id = '', $shell_progress_key = '', $forcecreate = false)
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized() ) {
+            return '';
+        }
+        
+        $tmpname = ''; 
+        if (empty($ret['media_tmp_file'])) {
+            $forcecreate = true;
+        }       
+        
+        if ( ! empty( $ret['shell_progress_key'] ) ) {
+            $shell_progress_key = $ret['shell_progress_key'];
+        }
+        
+        if ( ! empty( $ret['process_id'] )) {
+            $process_id = $ret['process_id'];
+        }
+        
+        if ($shell_progress_key && $process_id) {
+            $string = $shell_progress_key . $process_id;
+            $tmpname = hash('sha256', $string);  
+        }
+        
+        if ( ! $tmpname ) {
+            return '';
+        }       
+        
+        $tmpdir = $this->getTmpDirFromTmpFile($forcecreate, $ret);   
+        if ( ! $tmpdir ) {
+            return '';
+        }
+        return $tmpdir . $tmpname;
+    }
+    
+    /**
+     * Get tmpdir from tmp file
+     * @param boolean $forcecreate
+     * @param array $ret
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsTmpDirFromTmpFile() 
+     */
+    protected function getTmpDirFromTmpFile($forcecreate = false, $ret = [])
+    {
+        global $wp_filesystem;
+        $media_tmp_file = '';
+        if ( ! empty($ret['media_tmp_file'])) {     
+            $media_tmp_file = $ret['media_tmp_file'];
+        } 
+        
+        if ($forcecreate) {            
+            $media_tmp_file = wp_tempnam();
+        }        
+        if ($media_tmp_file) {
+            $tmpdir = dirname($media_tmp_file);
+        }        
+        if ( ! wp_is_writable($tmpdir)) {
+            return '';
+        }        
+        $tmpdir = trailingslashit($tmpdir); 
+        if ($forcecreate) {            
+            $wp_filesystem->delete($media_tmp_file);
+        }
+        return $tmpdir;
+    }
+    
+    /**
+     * Get process id based on given action
+     * @param string $action
+     * @return void|string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsProcessIdBasedOnAction() 
+     */
+    public function getProcessIdBasedOnGivenAction($action = '')
+    {
+        if ( ! $action ) {
+            return;
+        }
+        if ('import' === $action) {
+            return $this->getImportId();
+        }
+        if ('export' === $action) {
+            return $this->getExportId();
+        }       
     }
 }

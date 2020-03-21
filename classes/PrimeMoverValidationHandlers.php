@@ -95,6 +95,7 @@ class PrimeMoverValidationHandlers
     /**
      * Initialize hooks
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverValidationHandlers::itAddsInitHooks() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverValidationHandlers::itChecksIfHooksAreOutdated()
      */
     public function initHooks()
     {

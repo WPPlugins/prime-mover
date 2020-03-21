@@ -66,6 +66,7 @@ class PrimeMoverOpenSSLUtilities
     /**
      * Init hooks
      * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverOpenSSLUtilities::itAddsInitHooks() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverOpenSSLUtilities::itChecksIfHooksAreOutdated() 
      */
     public function initHooks()
     {
@@ -332,7 +333,7 @@ class PrimeMoverOpenSSLUtilities
      * @param string $plaintext
      * @param string $key
      * @return string
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSettings::itSavesEncryptedSettings()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itSavesEncryptedSettings()
      */
     public function openSSLEncrypt($plaintext = '', $key = '')
     {

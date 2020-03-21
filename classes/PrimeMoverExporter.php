@@ -130,7 +130,8 @@ class PrimeMoverExporter implements PrimeMoverExport
     /**
      * Exporter hooks
      * @compatible 5.6
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itAddsExporterHooks() (1.0.4 updated)
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itAddsExporterHooks()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itChecksIfHooksAreOutdated()
      * @audited
      */
     public function exporterHooks()
@@ -151,6 +152,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Returns TRUE if we need to skip plugins/themes otherwise FALSE
      * @param array $ret
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itExportsPluginsAndThemes()
      */
     public function maybeSkipPluginsThemesExport($ret = [])
     {
@@ -173,6 +175,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @return void|
      * @compatible 5.6
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itExportsPluginsAndThemes()
      */
     public function optionallyExportPluginsThemes($ret = [], $blogid_to_export = 0, $start_time = 0)
     {       
@@ -190,14 +193,11 @@ class PrimeMoverExporter implements PrimeMoverExport
         
         $zippath = $ret['target_zip_path'];        
         $shell_progress_key = 'archiving_plugins_shell_started'; 
-        if ( ! isset($ret[$shell_progress_key])) {
-            
-        }
         $copymediabyshell = $this->getCliArchiver()->maybeArchiveMediaByShell();
         $error_log_path = $this->getSystemInitialization()->getTroubleShootingLogPath('migration');
         
         if ( ! isset($ret[$shell_progress_key])) {
-            $media_tmp_file = $this->createTmpShellFile();
+            $media_tmp_file = $this->createTmpShellFile();            
         } else {
             $media_tmp_file = $ret['media_tmp_file'];
         }
@@ -259,6 +259,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Get plugins to export
      * @param array $ret
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itGetsPluginsToExport() 
      */
     public function getPluginsToExport($ret = [])
     {
@@ -1193,7 +1194,7 @@ class PrimeMoverExporter implements PrimeMoverExport
         $ret['media_files_list'] = $media_files_list;        
         
         if (is_array($this->getCliArchiver()->maybeArchiveMediaByShell())) {
-            $tmpfname = wp_tempnam();
+            $tmpfname = wp_tempnam();            
             $ret['copymedia_shell_tmp_list'] = $tmpfname;
             foreach ($media_files_list as $file) {
                 file_put_contents($tmpfname, $file . PHP_EOL, FILE_APPEND | LOCK_EX);
@@ -1501,7 +1502,7 @@ class PrimeMoverExporter implements PrimeMoverExport
         $error_log_path = $this->getSystemInitialization()->getTroubleShootingLogPath('migration');
         
         if ( ! isset($ret[$shell_progress_key])) {
-            $media_tmp_file = $this->createTmpShellFile();
+            $media_tmp_file = $this->createTmpShellFile();            
         } else {
             $media_tmp_file = $ret['media_tmp_file'];
         }
@@ -1546,7 +1547,7 @@ class PrimeMoverExporter implements PrimeMoverExport
         $deletion_started = false;
         
         if ( ! isset($ret[$shell_progress_key])) {
-            $media_tmp_file = $this->createTmpShellFile();            
+            $media_tmp_file = $this->createTmpShellFile();             
         } else {
             $deletion_started = true;
             $media_tmp_file = $ret['media_tmp_file'];

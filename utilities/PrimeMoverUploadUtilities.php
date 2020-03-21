@@ -55,7 +55,8 @@ class PrimeMoverUploadUtilities
     /**
      * Init hooks
      * @compatible 5.6
-     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itAddsInitHooks()  (1.0.4 updated)
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itAddsInitHooks()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itChecksIfHooksAreOutdated()
      */
     public function initHooks() 
     {
@@ -114,6 +115,7 @@ class PrimeMoverUploadUtilities
     /**
      * Set restore image as done
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itSetsRestoreImageAsDone()
      */
     public function setRestoreImageAsDone( array $args ) 
     {
@@ -146,6 +148,7 @@ class PrimeMoverUploadUtilities
     /**
      * Set Retry limit
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itSetsRetryLimit()
      */
     public function setRetryLimit( array $args ) 
     {        
@@ -197,6 +200,7 @@ class PrimeMoverUploadUtilities
      * Get uploaded chunk
      * @return number
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itIdentifiesChunk()
      */
     public function getChunk()
     {
@@ -221,6 +225,7 @@ class PrimeMoverUploadUtilities
      * @param string $filename
      * @return string
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itIdentifiesChunk()
      */
     public function identifyChunk($filename = '')
     {
@@ -250,6 +255,7 @@ class PrimeMoverUploadUtilities
      * @param string $filename
      * @return string
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itIdentifiesChunk()
      */
     public function getChunkFilename($current_chunk = 0, $filename = '')
     {
@@ -263,6 +269,7 @@ class PrimeMoverUploadUtilities
      * @param string $method
      * @return array
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itVerifiesChunkUpload() 
      */
     public function verifyChunkUpload(array $upload_params, $method = '')
     {
@@ -367,6 +374,7 @@ class PrimeMoverUploadUtilities
      * Checks if package is now under assembly status
      * @param number $blog_id
      * @return mixed
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itChecksIfPackageIsNowUnderAssembly()
      */
     public function maybePackageIsUnderAssemblyNow($blog_id = 0)
     {
@@ -380,6 +388,7 @@ class PrimeMoverUploadUtilities
      * Checks if package is now assembled
      * @param number $blog_id
      * @return mixed
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itChecksMaybePackageIsAssembled() 
      */
     public function maybePackageIsNowAssembled($blog_id = 0)
     {
@@ -390,10 +399,11 @@ class PrimeMoverUploadUtilities
     }
     
     /**
-     * Get teh actual upload progress count
+     * Get the actual upload progress count
      * @param number $blog_id
      * @param number $chunk
      * @return number
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itGetsActualUploadProgress()
      */
     public function getActualUploadProgress($blog_id = 0, $chunk = 0)
     {
@@ -475,6 +485,7 @@ class PrimeMoverUploadUtilities
      * Set specific upload path for chunk
      * @param array $uploads
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itSetsSpecificUploadPathForChunk()
      */
     public function setSpecificUploadPathForChunk($uploads = [])
     {
@@ -490,6 +501,7 @@ class PrimeMoverUploadUtilities
         
         return $uploads;
     }
+    
     /**
      *
      * Retrieved uploads ajax input
@@ -522,6 +534,7 @@ class PrimeMoverUploadUtilities
      * @return boolean
      * @compatible 5.6
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemProcessors::itProcessUploadsWhenAllSet()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itChecksIfFixingMissingChunk()
      */
     public function isFixingMissingChunk(array $uploads_ajax_input)
     {
@@ -646,6 +659,7 @@ class PrimeMoverUploadUtilities
      * Checks if retrying merging zip
      * @param array $input
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itChecksRetryingUploadMerging()
      */
     public function isRetryingZipMerging($input = [])
     {
@@ -677,6 +691,7 @@ class PrimeMoverUploadUtilities
      * Uses finfo_open instead of relying on $_FILES['type']
      * @param string $filePath
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itChecksIfZipByMime() 
      */
     public function isZipByMime($filePath = '')
     {        
@@ -689,6 +704,7 @@ class PrimeMoverUploadUtilities
      * @param string $filePath
      * @return boolean
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itChecksIfReallyZip() 
      */
     public function isReallyZip($filePath = '')
     {

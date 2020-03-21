@@ -3,9 +3,9 @@ Contributors: codexonics, freemius
 Donate link: https://codexonics.com
 Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backup, database backup, migration
 Requires at least: 4.9.8
-Tested up to: 5.3.2
+Tested up to: 5.4
 Requires PHP: 5.6
-Stable tag: 1.0.7
+Stable tag: 1.0.8
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -25,7 +25,7 @@ The simplest all-around WP migration and backup plugin. This is used for single-
 *   Cross-platform compatible (Nginx / Apache / Microsoft IIS)
 *   Debug package 
 
-https://youtu.be/DwKz2mU156s
+https://youtu.be/xlYDcWopnTs
 
 **PRO Features**
 
@@ -68,7 +68,7 @@ https://youtu.be/DwKz2mU156s
 * No messing with complicated migration settings, the free version has no settings on it. Only choose a few options to export and migrate, that's it. 
 * You can save, download, delete and migrate packages using the management page.
 * No need to worry about PHP configuration and server settings. Compatible with most default PHP server settings even in limited shared hosting. 
-* Modern version PHP compatibility ( PHP 5.6 to 7.3).
+* Modern version PHP compatibility ( PHP 5.6 to 7.4).
 * Entirely coded in PHP-fig standards (its following standard PHP coding guidelines).
 * One of the [lowest code risk among migration plugins](https://coderisk.com/wp/plugin/prime-mover) - simply secure to use.
 * You don't need to worry about setting up users or changing user passwords after migration. It does not overwrite existing site users after migration.
@@ -88,6 +88,12 @@ For more common questions, please read the [plugin FAQ listed in the developer s
 Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
+
+= 1.0.8 =
+
+* Fixed: Improvements in exporting and importing sites that support PHP exec functions.
+* Tested compatibility with WordPress 5.4.
+* Updated Fremmius Library to latest version.
 
 = 1.0.7 =
 
