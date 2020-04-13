@@ -108,7 +108,7 @@ class PrimeMoverFileSystemDependencies
     public function warnIncorrectPermissions()
     {
         $problematic_paths = $this->getProblematicPaths();
-        if ( empty( $problematic_paths ) ) {
+        if ( empty($problematic_paths) || ! is_array($problematic_paths)) {
             return;
         }
         ?>
@@ -124,8 +124,31 @@ class PrimeMoverFileSystemDependencies
                 }
                 ?>
             </ul>
-         <p><?php esc_html_e('Please contact your web hosting provider or system administrator to make these paths writable.', 'prime-mover' ); ?></p>
+         <?php 
+         $file = basename($path);
+         $text = esc_html__('', 'prime-mover');
+         if ('wp-config.php' === $file && ! $this->maybeWindows() && 1 === count($problematic_paths)) {
+         ?>
+             <p><?php esc_html_e('If you have SSH shell access, try modifying wp-config.php permission by running this command: ', 'prime-mover' ); ?></p>
+             <p><code>sudo chmod 664 <?php echo esc_html($path);?></code></p>
+             <?php 
+             $text = esc_html__('If you do not know how to run this command or does not have privileges -', 'prime-mover');
+             ?>
+         <?php 
+         }
+         ?>
+         <p><?php echo sprintf(esc_html__('%s Please contact your web hosting provider or system administrator to make these paths writable.', 'prime-mover' ), $text); ?></p>
         </div>
     <?php
+    }
+    
+    /**
+     * Check if maybe Windows OS
+     * @return boolean
+     */
+    protected function maybeWindows()
+    {
+        return (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN');
+        
     }
 }

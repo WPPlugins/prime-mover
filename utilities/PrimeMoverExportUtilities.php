@@ -119,9 +119,8 @@ class PrimeMoverExportUtilities
         
         add_action('prime_mover_do_after_export_button', [ $this, 'exportDialog'], 10, 1);
         add_filter('prime_mover_get_export_option', [ $this, 'getExportOption'], 10, 2);
-        add_action('prime_mover_write_otherfiles', [ $this, 'writeBlogID'], 10, 4 );
-        
-        add_filter('prime_mover_filter_site_footprint', [ $this, 'removePrimeMoverToSystemFootprint' ], 25, 3);               
+        add_action('prime_mover_write_otherfiles', [ $this, 'writeBlogID'], 10, 4 );        
+                    
         add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setExportModeDialogTexts'], 110, 1 );
         
         add_filter('prime_mover_filter_export_db_data', [$this, 'randomizeDbPrefix'], 5, 1);
@@ -798,30 +797,7 @@ class PrimeMoverExportUtilities
         $args['prime_mover_export_mode_texts'] = $this->getExportModes();
         return $args;
     }
-    
-    /**
-     * Remove core plugin from footprint
-     * @param array $footprint
-     * @param number $blog_id
-     * @param array $ret
-     * @return array
-     */
-    public function removePrimeMoverToSystemFootprint(array $footprint, $blog_id = 0, $ret = []) 
-    {
-        $export_target_id = 0;
-        if ( ! empty($ret['prime_mover_export_targetid'] ) ) {
-            $export_target_id = (int)$ret['prime_mover_export_targetid'];
-        }
-        if (1 === $export_target_id) {
-            return $footprint;
-        }
-        $plugin_basename = plugin_basename(PRIME_MOVER_MAINPLUGIN_FILE);
-        if (isset($footprint['plugins'][$plugin_basename])) {
-            unset($footprint['plugins'][$plugin_basename]);
-        }
-        return $footprint;
-    }
- 
+     
     /**
      * Create a blog ID text file for user to easily know the blog ID associated with this package
      * @param string $folderpath

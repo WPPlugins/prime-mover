@@ -613,26 +613,22 @@ class PrimeMoverCLIShellArchiver
         
         $auth_key = $this->getSystemInitialization()->getAuthKey();
         $message_auth = hash_hmac('sha256', $data, $auth_key);
-        $parent_dir = trailingslashit(dirname($file_auth));
-        $tmp_dir = trailingslashit(get_temp_dir());
         
-        if ( ! hash_equals($message_auth, $exporter_auth) || $parent_dir !== $tmp_dir) {
-            $this->logHmacAuthenticationFailedEvent($message_auth, $exporter_auth, $parent_dir, $tmp_dir);            
+        if ( ! hash_equals($message_auth, $exporter_auth)) {
+            $this->logHmacAuthenticationFailedEvent($message_auth, $exporter_auth);            
             return false;
         }
         
         return true;
     } 
     
-    private function logHmacAuthenticationFailedEvent($message_auth, $exporter_auth, $parent_dir, $tmp_dir)
+    private function logHmacAuthenticationFailedEvent($message_auth, $exporter_auth)
     {
         do_action('prime_mover_log_processed_events', "HMAC authentication fails with following data:", 0, 'common', 'hmacAuthentication', $this);
         do_action('prime_mover_log_processed_events', "Computed HMAC :", 0, 'common', 'hmacAuthentication', $this);
         do_action('prime_mover_log_processed_events', $message_auth, 0, 'common', 'hmacAuthentication', $this);
         do_action('prime_mover_log_processed_events', "Given HMAC :", 0, 'common', 'hmacAuthentication', $this);
         do_action('prime_mover_log_processed_events', "$exporter_auth", 0, 'common', 'hmacAuthentication', $this);
-        do_action('prime_mover_log_processed_events', "Parent dir: $parent_dir", 0, 'common', 'hmacAuthentication', $this);
-        do_action('prime_mover_log_processed_events', "Tmp dir: $tmp_dir", 0, 'common', 'hmacAuthentication', $this);
     }
     
     /**
