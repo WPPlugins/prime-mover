@@ -76,8 +76,22 @@ class PrimeMoverOpenSSLUtilities
         add_filter('prime_mover_validate_imported_package', [$this, 'verifySignature'], 10, 2);
         add_action('prime_mover_encrypted_db_command_generated', [ $this, 'addKeySignature'], 10, 2);
         add_filter('prime_mover_filter_export_db_data', [$this, 'encryptData'], 10, 1);
+        
         add_filter('prime_mover_decrypt_data', [$this, 'decryptData'], 10, 1);
-        add_action('prime_mover_after_copying_media', [$this, 'addMediaKeySignature'], 10, 3);
+        add_action('prime_mover_after_copying_media', [$this, 'addMediaKeySignature'], 10, 3);        
+        
+        add_filter('prime_mover_filter_export_user_data', [$this, 'maybeEncryptUserData'], 10, 1);
+        add_filter('prime_mover_filter_export_usermeta_data', [$this, 'maybeEncryptUserData'], 10, 1);
+    }
+    
+    /**
+     * Maybe encrypt user data
+     * @param string $userdata
+     * @return string
+     */
+    public function maybeEncryptUserData($userdata = '')
+    {
+        return $this->encryptData($userdata);
     }
 
     /**

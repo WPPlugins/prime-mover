@@ -309,19 +309,14 @@ class PrimeMoverSystemFunctions
             ] ];
         }
         
+        $basic_parameters = [
+            $target_site_upload_url,
+            $target_site_upload_path,
+            $source_site_upload_url,
+            $source_site_upload_path
+        ];
         
-        $origin_scheme = '';
-        if ( ! empty( $ret['imported_package_footprint']['scheme'] ) ) {
-            $origin_scheme = $ret['imported_package_footprint']['scheme'];
-        }
-        $scheme_search = parse_url($source_site_upload_url, PHP_URL_SCHEME);
-        $compat_search = '';
-        if ( 'http' === $scheme_search && 'https://' === $origin_scheme) {
-            $compat_search = str_replace('http://', 'https://', $source_site_upload_url);
-            $upload_phrase['wpupload_url_compat']['search'] = $compat_search;
-            $upload_phrase['wpupload_url_compat']['replace'] = $target_site_upload_url;
-        }
-        $upload_phrase = apply_filters('prime_mover_filter_upload_phrase', $upload_phrase, $ret, $replaceables);
+        $upload_phrase = apply_filters('prime_mover_filter_upload_phrase', $upload_phrase, $ret, $replaceables, $basic_parameters);
         $replaceables = $upload_phrase + $replaceables;        
         return $replaceables;
     }
@@ -2231,7 +2226,7 @@ class PrimeMoverSystemFunctions
      * @return boolean
      */
     public function addToPrimeMoverZipPackage($zippath = '', $createzip = false, $entity = '', $temp_folder_path = '', 
-        $delete_on_success = false, $encrypt = false, $store_mode = false, $inside_tmp_dir = false)
+        $delete_on_success = false, $encrypt = false, $store_mode = false, $inside_tmp_dir = false, $close = true, $zip = null)
     {
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return false;
@@ -2239,12 +2234,28 @@ class PrimeMoverSystemFunctions
         if ( ! $zippath || ! $entity) {
             return false;
         }
-        $zip = $this->getZipArchiveInstance();
-        if ($createzip) {
-            $res = $zip->open($zippath, \ZipArchive::CREATE);
+        if ( ! $this->nonCachedFileExists($zippath ) && ! $createzip ) {
+            do_action('prime_mover_log_processed_events', "Zip path DOES NOT exist: $zippath", 0, 'common', 'addToPrimeMoverZipPackage', $this);
+            return false;
+        }
+        $res = false;
+        if ( ! $zip ) {
+            /**
+             * An opened zip instance is NOT passed, create and set
+             */
+            $zip = $this->getZipArchiveInstance();
+            if ($createzip) {
+                $res = $zip->open($zippath, ZipArchive::CREATE);
+            } else {
+                $res = $zip->open($zippath);
+            } 
+        }
+        $zip_instance = $zip instanceof ZipArchive;
+        if (true === $zip_instance) {
+            $res = true;
         } else {
-            $res = $zip->open($zippath);
-        }          
+            return false;
+        }
         
         $result = false;
         $entity = realpath($entity);
@@ -2311,7 +2322,11 @@ class PrimeMoverSystemFunctions
         }
         
         do_action('prime_mover_log_processed_events', "Closing ZIP archive after entity is added.", 0, 'common', 'addToPrimeMoverZipPackage', $this);
-        $result = $zip->close();        
+        if ( ! $close ) {
+            return $zip;
+        }
+        
+        $result = $zip->close(); 
         do_action('prime_mover_log_processed_events', "Zipped archive successfully closed.", 0, 'common', 'addToPrimeMoverZipPackage', $this);
         
         if ($result && $delete_on_success) {
@@ -2764,5 +2779,51 @@ class PrimeMoverSystemFunctions
         if ($retried) {
             return;
         }
+    }
+    
+    /**
+     * File put contents wrapper - append mode
+     * @param string $path
+     * @param string $data
+     */
+    public function filePutContentsAppend($path = '', $data = '')
+    {
+        if ( ! $path || ! $data ) {
+            return;
+        }
+        return file_put_contents($path, $data, FILE_APPEND);
+    }
+    
+    /**
+     * Remove prefix from a given string
+     * Credits: https://stackoverflow.com/questions/4517067/remove-a-string-from-the-beginning-of-a-string
+     * @param string $prefix
+     * @param string $str
+     * @return string
+     */
+    public function removePrefix($prefix = '', $str = '')
+    {
+        if ( ! $prefix ) {
+            return '';
+        }
+        if (substr($str, 0, strlen($prefix)) == $prefix) {
+            $str = substr($str, strlen($prefix));
+        }
+        
+        return $str;
+    }
+    
+    /**
+     * Checks if its a HEAD request
+     * @param array $input_server
+     * @return boolean
+     */
+    public function isHeadRequest($input_server = [])
+    {
+        if (! isset($input_server['REQUEST_METHOD'])) {
+            return false;
+        }
+        
+        return ('HEAD' === strtoupper($input_server['REQUEST_METHOD']));
     }
 }

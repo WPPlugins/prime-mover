@@ -115,8 +115,21 @@ class PrimeMoverValidationUtilities
         add_filter("prime_mover_get_validation_id_prime_mover_backups", [$this, 'returnValidationProtocolBackupsMenu'], 10);
         
         add_filter("prime_mover_get_validation_id_gearbox_screen_option", [$this, 'returnValidationGearBoxScreenOption']);
+        add_filter("prime_mover_get_validation_id_prime_mover_refresh_backups", [$this, 'returnValidationRefreshBackups']);
+        add_filter("prime_mover_get_validation_id_initialize_usertaxonomy_subsite", [$this, 'returnValidationUserTaxHeaders'], 10);
     }
 
+    /**
+     * Return validation refresh backups
+     * @return string[]
+     */
+    public function returnValidationRefreshBackups()
+    {
+        return [
+            'prime_mover_refresh_backups' => 'nonce'
+        ];
+    }
+    
     /**
      * Screen option basic validation
      * @return string[]|string[][]
@@ -216,6 +229,18 @@ class PrimeMoverValidationUtilities
             'HTTP_X_PRIME_MOVER_DOMAIN' => [$current_domain],
             'HTTP_X_PRIME_MOVER_AUTHORIZATION' => 'sha512',
             'HTTP_X_RESUME_BYTES_DOWNLOADING' => 'positive_int',
+            'REQUEST_METHOD' => 'prime_mover_valid_request_method'
+        ];
+    }
+    
+    /**
+     * Validation protocol for user taxonomy headers
+     * @return array
+     */
+    public function returnValidationUserTaxHeaders()
+    {
+        return [
+            'HTTP_X_PRIME_MOVER_USERTAXONOMY' => 'sha512',
             'REQUEST_METHOD' => 'prime_mover_valid_request_method'
         ];
     }
@@ -418,6 +443,7 @@ class PrimeMoverValidationUtilities
             'multisite_export_options' => $this->getExportUtilities()->getValidExportOptions(),
             'multisite_export_location' => ['export_directory', 'default'],
             'prime_mover_encrypt_db' => ['true', 'false'],
+            'prime_mover_userexport_setting' => ['true', 'false'],
             'prime_mover_dropbox_upload' => ['true', 'false'],
             'prime_mover_export_targetid' => 'positive_int',
             'prime_mover_next_export_method' => $this->getPrimeMover()->getSystemInitialization()->getPrimeMoverExportMethods(),

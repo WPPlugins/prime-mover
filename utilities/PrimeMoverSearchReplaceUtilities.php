@@ -68,8 +68,63 @@ class PrimeMoverSearchReplaceUtilities
         add_filter('prime_mover_skip_search_replace', [$this, 'skipSearchReplaceWhenSiteParametersSame'], 9999, 4);
         
         add_filter('prime_mover_filter_export_footprint', [$this, 'addAlternativeUploadInfoToSystemFootprint'], 1000, 1);
+        add_filter('prime_mover_filter_upload_phrase', [$this, 'maybeAdjustForMixedContent'], 1, 4);
     }
  
+    /**
+     * Adjust for mixed content URLs
+     * @param array $upload_phrase
+     * @param array $ret
+     * @param array $replaceables
+     * @param array $basic_parameters
+     * @return array
+     */
+    public function maybeAdjustForMixedContent($upload_phrase = [], $ret = [], $replaceables = [], $basic_parameters = [])
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return $upload_phrase;
+        }
+        if (empty($ret['imported_package_footprint']['upload_information_url'])) {
+            return $upload_phrase;
+        }
+        if (empty($basic_parameters)) {
+            return $upload_phrase;
+        }
+        
+        /** @var Type $target_site_upload_path Target site upload path*/
+        /** @var Type $source_site_upload_path Source site upload path*/
+        list($target_site_upload_url, $target_site_upload_path, $source_site_upload_url, $source_site_upload_path) = $basic_parameters;
+        
+        $origin_scheme = '';
+        if ( ! empty( $ret['imported_package_footprint']['scheme'] ) ) {
+            $origin_scheme = $ret['imported_package_footprint']['scheme'];
+        }
+        
+        $scheme_search = parse_url($source_site_upload_url, PHP_URL_SCHEME);       
+        $compat_search = '';
+        if ( 'http' === $scheme_search && 'https://' === $origin_scheme) {
+            $compat_search = str_replace('http://', 'https://', $source_site_upload_url);
+            $upload_phrase['wpupload_url_compat']['search'] = $compat_search;
+            $upload_phrase['wpupload_url_compat']['replace'] = $target_site_upload_url;
+        }
+        
+        $mixed_search = '';
+        if ('https://' === $origin_scheme) {
+            $mixed_search = str_replace('https://', 'http://', $source_site_upload_url);
+            $upload_phrase['wpupload_url_mixed_content']['search'] = $mixed_search;
+            $upload_phrase['wpupload_url_mixed_content']['replace'] = $target_site_upload_url;            
+        }
+        
+        $alternative_mixed_search = '';
+        if ($mixed_search && !empty($upload_phrase['alternative_wpupload_url'])) {
+            $alternative_mixed_search = str_replace('https://', 'http://', $upload_phrase['alternative_wpupload_url']['search']);
+            $upload_phrase['wpupload_url_alt_mixed_content']['search'] = $alternative_mixed_search;
+            $upload_phrase['wpupload_url_alt_mixed_content']['replace'] = $target_site_upload_url;  
+        }
+        
+        return $upload_phrase;
+    }
+    
     /**
      * Add alternative upload url info to footprint for multisites only
      * @param array $footprint

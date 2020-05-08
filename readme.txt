@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.4
 Requires PHP: 5.6
-Stable tag: 1.0.9
+Stable tag: 1.1.0
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -88,6 +88,17 @@ For more common questions, please read the [plugin FAQ listed in the developer s
 Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
+
+= 1.1.0 =
+
+* Feature: Added support for user migration.
+* Feature: Added refresh backups button in backups menu.
+* Usability: Added links to migration tools and homepage link on backup menu page.
+* Fixed: Mixed content issues with search and replace.
+* Fixed: Inaccurate subsite license detection.
+* Fixed: Broken login session during import.
+* Fixed: Un-normalized windows paths.
+* Fixed: MySQLdump timeout errors in non-shell mode.
 
 = 1.0.9 =
 

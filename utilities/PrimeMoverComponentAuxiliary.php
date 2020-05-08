@@ -350,6 +350,7 @@ class PrimeMoverComponentAuxiliary
         $files = array_keys($backups);
         foreach ($files as $file) {
             $package_meta = [];
+            $include_users = false;
             if (isset($backups[$file])) {
                 $package_meta = $backups[$file];
             }
@@ -367,6 +368,21 @@ class PrimeMoverComponentAuxiliary
             if ( ! $validated_download ) {
                 unset($backups[$file]);
                 continue;
+            }
+
+            if ( ! empty($validated_download['download_params']['include_users'])) {
+                $include_users = $validated_download['download_params']['include_users'];                
+            } else {
+                $include_users = $this->getUsersFunction()->isZipPackageIncludeUsers($package_meta['filepath']);
+            }
+            if (is_bool($include_users)) {
+                if ($include_users) {
+                    $backups[$file]['include_users'] = esc_html__('Yes', 'prime-mover');
+                } else {
+                    $backups[$file]['include_users'] = esc_html__('No', 'prime-mover');
+                }               
+            } else {
+                $backups[$file]['include_users'] = $include_users;
             }
             
             if ( ! empty($validated_download['download_params']['site_title'] ) ) {
@@ -439,6 +455,7 @@ class PrimeMoverComponentAuxiliary
         $ret['multisite_export_options'] = $package_description;
         $ret['prime_mover_encrypt_db'] = $this->analyzeEncryptionStatus($encrypted_package);
         $ret['site_title'] = $this->getImportUtilities()->getSiteTitleFromZipPackage($filepath);
+        $ret['include_users'] = $this->getUsersFunction()->isZipPackageIncludeUsers($filepath, 'txt');
         
         $this->getDownloadUtilities()->saveDownloadURLParameters($results, $hash, $blog_id, false, $ret);  
         if ($file) {
@@ -454,6 +471,15 @@ class PrimeMoverComponentAuxiliary
         return $this->generateDownloadURLForClipBoard($sanitized_name, $blog_id, true);        
     }
     
+    /**
+     * Get user functions
+     * @return \Codexonics\PrimeMoverFramework\users\PrimeMoverUserFunctions
+     */
+    public function getUsersFunction()
+    {
+        return $this->getExporter()->getUsersObject()->getUserUtilities()->getUserFunctions();
+    }
+        
     /**
      * Analyze encryption status
      * @param string $encrypted_package

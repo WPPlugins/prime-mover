@@ -25,6 +25,7 @@ if (! defined('ABSPATH')) {
 class PrimeMoverBackupUtilities
 {       
     private $prime_mover;
+    private $is_refreshing_backup;
     
     /**
      * Constructor
@@ -33,6 +34,25 @@ class PrimeMoverBackupUtilities
     public function __construct(PrimeMover $prime_mover)
     {
         $this->prime_mover = $prime_mover;
+        $this->is_refreshing_backup = false;
+    }
+    
+    /**
+     * Is refreshing backup
+     * @param boolean $is_refreshing_backup
+     */
+    public function setIsRefreshingBackup($is_refreshing_backup = false)
+    {
+        $this->is_refreshing_backup = $is_refreshing_backup;
+    }
+    
+    /**
+     * Checks refresh backup status
+     * @return boolean
+     */
+    public function isRefreshingBackup()
+    {
+        return $this->is_refreshing_backup;
     }
     
     /**
@@ -43,8 +63,29 @@ class PrimeMoverBackupUtilities
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupUtilities::itMaybeRefreshBackupsData() 
      */
     public function maybeRefreshBackupData($backups_hash_db = '', $current_backup_hash = '')
-    {        
+    {                
+        if ($this->isUserRequestingBackupRefresh()) {
+            return true;
+        }
         return ( ! $backups_hash_db || $current_backup_hash !== $backups_hash_db );      
+    }
+    
+    /**
+     * Is user requesting backup refresh
+     * @return boolean
+     */
+    protected function isUserRequestingBackupRefresh()
+    {
+        $get = $this->getSystemInitialization()->getUserInput('get', ['prime_mover_refresh_backups' => 'FILTER_SANITIZE_STRING'], 'prime_mover_refresh_backups',
+            '', 0, true, true);
+        $current_user_id = get_current_user_id();
+        if ( $this->getSystemAuthorization()->isUserAuthorized() && isset($get['prime_mover_refresh_backups']) && 
+            check_admin_referer('refresh_backups_' . $current_user_id, 'prime_mover_refresh_backups') && 
+            $this->getSystemFunctions()->isRefererBackupMenu()) {
+                $this->setIsRefreshingBackup(true);
+                return true;
+        }
+        return false;
     }
     
     /**
@@ -184,5 +225,29 @@ class PrimeMoverBackupUtilities
         }
         $string_to_hash = json_encode($backups) . $mode . $subsite_licensed;
         return sha1($string_to_hash);
+    }
+    
+    /**
+     * Checks if blog is usable provided by blog ID
+     * @param number $blog_id
+     * @return boolean
+     */
+    public function blogIsUsable($blog_id = 0)
+    {
+        if ( ! $blog_id ) {
+            return false;
+        }
+        
+        $blog_id = (int)$blog_id;
+       
+        if ( ! is_multisite() && 1 === $blog_id) {
+            return true;
+        }
+        
+        if (is_multisite() && $blog_id > 1 && get_blogaddress_by_id($blog_id)) {
+            return true;
+        }
+        
+        return false;
     }
 }

@@ -228,6 +228,15 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         return $item['restore_backup'];
     }
   
+    public function column_include_users($item)
+    {
+        if (isset($item['include_users'])) {
+            return $item['include_users'];
+        } else {
+            return '---';    
+        }        
+    }
+    
     public function column_migrate($item)
     {        
         return $this->getMigrateSiteBackup($item);
@@ -325,7 +334,8 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             'package_type' => esc_html__('Package type', 'prime-mover'),
             'package_mode' => esc_html__('Package mode', 'prime-mover'),
             'date_created' => esc_html__('Date created', 'prime-mover'),
-            'package_size' => esc_html__('Package size', 'prime-mover'),            
+            'package_size' => esc_html__('Package size', 'prime-mover'),  
+            'include_users' => esc_html__('Users exported', 'prime-mover'),
             'restore_backup' => esc_html__('Restore backup', 'prime-mover'),
             'migrate' => esc_html__('Migrate site', 'prime-mover'),
             'download' => esc_html__('Download backup', 'prime-mover')
@@ -350,7 +360,8 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             'package_type' => ['package_type',false],
             'package_mode' => ['package_mode',false],
             'date_created' => ['date_created',false],
-            'package_size' => ['package_size',false]            
+            'package_size' => ['package_size',false],  
+            'include_users' => ['include_users',false], 
         ];
         
         if ( ! is_multisite() ) {
@@ -451,16 +462,25 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      * @see WP_List_Table::extra_tablenav()
      */
     protected function extra_tablenav( $which ) 
+    {       
+        if ('bottom' === $which) {
+            return;    
+        }
+        $this->displayMultisiteBlogIdSelectors();
+        do_action('prime_mover_do_extra_tablenav');
+    }
+  
+    /**
+     * Display multisite blog ID selectors
+     */
+    protected function displayMultisiteBlogIdSelectors()
     {
         if ( ! is_multisite() ) {
             return;
         }
-        if ('bottom' === $which) {
-            return;    
-        }
         $blog_ids = $this->getSitesWithBackups();
         $queried_id = $this->getBlogId();
-    ?>
+        ?>
         <p class="prime-mover-backup-menu-site-selection"><label><span><?php esc_html_e("Select or Enter a blog ID", 'prime-mover');?></span></label>
         <?php if ( ! $this->isSafari()) { ?>
         <span class="myarrow">
@@ -479,9 +499,9 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             ?>
         </datalist>
         <button class="button js-prime-mover-clear-site prime-mover-clear-site" type="button"><?php esc_html_e('Clear value to select new site', 'prime-mover'); ?></button></p>
-    <?php        
+    <?php       
     }
-  
+    
     /**
      * Check if Safari
      * @return boolean
@@ -591,7 +611,9 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             $backup_array['target_blog_id'] = $target_blog_id;
             $backup_array['download_url'] = $this->getComponentUtilities()->generateDownloadURLForClipBoard($sanitized_name, $blog_id);
             $backup_array['sanitized_package_name'] = $sanitized_name;
-            
+            if (isset($backup_meta['include_users'])) {
+                $backup_array['include_users'] = $backup_meta['include_users'];
+            }            
             $formatted[] = $backup_array;
         }
         
@@ -792,7 +814,8 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
       
         $this->_column_headers = array($columns, $hidden, $sortable);
         $this->processBulkAction();
-        $data = $this->getBackupsData();   
+        $data = $this->getBackupsData();  
+        
         $sort_params = $this->getSortRequestParameters();
         if (!empty($sort_params['orderby']) && !empty($sort_params['order'])) {
             usort($data, [$this, 'usortReorder']);
@@ -808,5 +831,5 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             'per_page'    => $per_page,                     
             'total_pages' => ceil($total_items/$per_page)   
         ]);
-    }    
+    }
 }

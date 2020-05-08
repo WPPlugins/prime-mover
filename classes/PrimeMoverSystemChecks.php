@@ -156,7 +156,23 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         }
         if ( ! empty($ret['export_system_footprint']['upload_information_path'])) {
             $ret['export_system_footprint']['upload_information_path'] = wp_normalize_path($ret['export_system_footprint']['upload_information_path']);
+        }        
+        if ( ! empty($ret['canonical_uploads_information']['path'])) {
+            $ret['canonical_uploads_information']['path'] = wp_normalize_path($ret['canonical_uploads_information']['path']);
+        }        
+        if ( ! empty($ret['canonical_uploads_information']['basedir'])) {
+            $ret['canonical_uploads_information']['basedir'] = wp_normalize_path($ret['canonical_uploads_information']['basedir']);
+        }        
+        if ( ! empty($ret['user_import_tmp_log'])) {
+            $ret['user_import_tmp_log'] = wp_normalize_path($ret['user_import_tmp_log']);
+        }        
+        if ( ! empty($ret['imported_package_footprint']['upload_information_path'])) {
+            $ret['imported_package_footprint']['upload_information_path'] = wp_normalize_path($ret['imported_package_footprint']['upload_information_path']);
         }
+        if ( ! empty($ret['main_search_replace_replaceables']['wpupload_path']['search'])) {
+            $ret['main_search_replace_replaceables']['wpupload_path']['search'] = wp_normalize_path($ret['main_search_replace_replaceables']['wpupload_path']['search']);
+        }
+        
         return $ret;
     }
     

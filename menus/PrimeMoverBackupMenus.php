@@ -39,6 +39,14 @@ class PrimeMoverBackupMenus
     }
   
     /**
+     * Get backup utilities
+     */
+    public function getBackupUtilities()
+    {
+        $utilities = $this->getUtilities();
+        return $utilities['backup_utilities'];
+    }
+    /**
      * Get component aux
      */
     public function getComponentAuxiliary()
@@ -113,7 +121,31 @@ class PrimeMoverBackupMenus
         add_action('admin_enqueue_scripts', [$this, 'removeDistractionsOnBackupsPage'], 5, 1);
         
         add_filter('prime_mover_ajax_rendered_js_object', [$this, 'setMigrationTools'], 90, 1 );
-        add_filter('prime_mover_filter_subsites_with_backups', [$this, 'onlyShowsSitesThatExistsForBackups'], 10, 1);        
+        add_filter('prime_mover_filter_subsites_with_backups', [$this, 'onlyShowsSitesThatExistsForBackups'], 10, 1);   
+        add_action('prime_mover_do_extra_tablenav', [$this, 'addRefreshBackupButton']);
+    }
+
+    /**
+     * Add refresh backup button in backup menu table
+     */
+    public function addRefreshBackupButton()
+    {
+        $user_id = get_current_user_id();
+        $backup_menu_url = $this->getSystemFunctions()->getBackupMenuUrl();
+        $refresh_url = wp_nonce_url($backup_menu_url, 'refresh_backups_'.$user_id, 'prime_mover_refresh_backups');
+        $blog_id = $this->getBlogIdUnderQuery();
+        
+        if (is_multisite()) {
+            
+            $refresh_url = add_query_arg('prime-mover-select-blog-to-query', $blog_id, $refresh_url);
+        }
+        
+        if ( ! $this->getBackupUtilities()->blogIsUsable($blog_id)) {
+            return;
+        }
+    ?>
+        <a href="<?php echo esc_url($refresh_url); ?>" class="button prime-mover-refresh-backups"><?php esc_html_e('Refresh backups', 'prime-mover'); ?></a>
+    <?php     
     }
     
     /**
@@ -238,6 +270,12 @@ class PrimeMoverBackupMenus
         );        
         
         $this->getComponentAuxiliary()->enqueueClipBoardJs(true);
+        $backup_menu_url = $this->getSystemFunctions()->getBackupMenuUrl();
+        $blog_id = $this->getBlogIdUnderQuery();
+        
+        if (is_multisite()) {
+            $backup_menu_url = add_query_arg('prime-mover-select-blog-to-query', $blog_id, $backup_menu_url);
+        }        
         
         wp_localize_script(
             'prime_mover_backup_menu_js',
@@ -246,6 +284,7 @@ class PrimeMoverBackupMenus
                 'deleteBackupFileWarning' => esc_js(__('Are you sure you want to delete these backups?', 'prime-mover')),
                 'cancelbutton' => esc_js(__( 'Cancel', 'prime-mover' )),
                 'deletebutton' => esc_js(__( 'Yes', 'prime-mover' )),
+                'backup_menu_url' => esc_url($backup_menu_url)
             ])
         );
     }
@@ -253,15 +292,26 @@ class PrimeMoverBackupMenus
     /**
      * Get create export URL
      * @param number $blog_id
+     * @param boolean $dashboard_mode
      * @return string
      */
-    protected function getCreateExportUrl($blog_id = 0)
+    protected function getCreateExportUrl($blog_id = 0, $dashboard_mode = false)
     {
-        $migration_tools = $this->getSystemInitialization()->getMigrationToolsUrl();
-        $params = [
-            'blog_id' => $blog_id,
-            'action' => 'prime_mover_create_backup_action',
-        ];
+        $migration_tools = $this->getSystemInitialization()->getMigrationToolsUrl();        
+        
+        if ($dashboard_mode) {            
+            $params = ['action' => 'blogs'];        
+        } else {
+            
+            $params = [
+                'blog_id' => $blog_id,
+                'action' => 'prime_mover_create_backup_action',
+            ];
+        }
+        
+        if ($dashboard_mode && ! is_multisite() && isset($params['action'] ) ) {
+            unset($params['action']);
+        }
         
         if (is_multisite()) {
             $params['s'] = $blog_id;
@@ -280,13 +330,13 @@ class PrimeMoverBackupMenus
         if (is_multisite() && ! $blog_id ) {
  
             $url = '#';
-            $note = sprintf(esc_html__('You are not on a valid blog ID, you cannot create backups.', 'prime-mover'), $blog_id);
+            $note = sprintf(esc_html__('You are not on a valid blog ID, you cannot create backups. Please enter blog ID.', 'prime-mover'), $blog_id);
             $class = "page-title-action button disabled prime-mover-autoexport-disabled";
             
         } elseif (is_multisite() && ! get_blogaddress_by_id($blog_id)) {
             
             $url = '#';
-            $note = sprintf(esc_html__('Subsite with blog ID: %d does not exist, please create it first.', 'prime-mover'), $blog_id);
+            $note = sprintf(esc_html__('Subsite with blog ID: %d does not exist, please create the subsite first.', 'prime-mover'), $blog_id);
             $class = "page-title-action button disabled prime-mover-autoexport-disabled";
             
         } else {
@@ -318,7 +368,7 @@ class PrimeMoverBackupMenus
         $blogexport_path = $this->getSystemFunctions()->getExportPathOfThisSubsite($blog_id);
         $export_path_exist = false;
         
-        if ($blog_id && $blogexport_path && wp_mkdir_p($blogexport_path)) {
+        if ($blog_id && $this->getBackupUtilities()->blogIsUsable($blog_id) && $blogexport_path && wp_mkdir_p($blogexport_path)) {
             $export_path_exist = true;
         }
         $migration_tools = $this->getSystemInitialization()->getMigrationToolsUrl();
@@ -336,6 +386,14 @@ class PrimeMoverBackupMenus
       <div class="wrap prime-mover-backup-menu-wrap">
          <h1 class="wp-heading-inline"><?php esc_html_e('Prime Mover Backups', 'prime-mover')?></h1>
          <?php echo $this->getAddNewBackupMarkup($blog_id); ?>
+         <?php 
+         if ($this->getBackupUtilities()->blogIsUsable($blog_id)) {
+         ?>
+             <p class="edit-site-actions"><a href="<?php echo esc_url(get_site_url($blog_id)); ?>"><?php esc_html_e('Visit Site', 'prime-mover');?></a> | 
+             <a href="<?php echo $this->getCreateExportUrl($blog_id, true); ?>"><?php esc_html_e('Migration Tools', 'prime-mover'); ?></a></p>
+         <?php 
+         }
+         ?>         
         <div id="icon-users" class="icon32"><br/></div>        
         <div class="prime-mover-backupmenu-notes-div">
             <p>
@@ -419,6 +477,10 @@ In %s version, you can restore backup or migrate to another site (single site or
      */
     private function getCanonicalSiteInMultisite()
     {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return null;
+        }
+        
         $queried = $this->getSystemInitialization()->getUserInput('get',
             [
                 'prime-mover-select-blog-to-query' => FILTER_SANITIZE_NUMBER_INT

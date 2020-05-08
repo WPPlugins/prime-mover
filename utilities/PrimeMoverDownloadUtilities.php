@@ -253,6 +253,10 @@ class PrimeMoverDownloadUtilities
         $timestamp = filectime($zip_path);
         $option_value['creation_timestamp'] = $timestamp;
         
+        if (isset($ret['include_users'])) {
+            $option_value['include_users'] = $ret['include_users'];
+        }
+        
         update_option($option_name, $option_value);
     }
     
@@ -354,11 +358,7 @@ class PrimeMoverDownloadUtilities
      */
     protected function isHeadRequest($input_server = [])
     {
-        if (! isset($input_server['REQUEST_METHOD'])) {
-            return false;
-        }
-        
-        return ('HEAD' === strtoupper($input_server['REQUEST_METHOD']));       
+        return $this->getSystemFunctions()->isHeadRequest($input_server);     
     }
     
     /**

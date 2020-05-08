@@ -26,6 +26,9 @@ class PrimeMoverSystemAuthorization
     /** @var boolean is_authorized */
     private $is_authorized;
     
+    /** @var integer Prime Mover user ID */
+    private $prime_mover_user_id;
+    
     /**
      *
      * @param \WP_User $user
@@ -59,6 +62,9 @@ class PrimeMoverSystemAuthorization
             $authorized = true;
         }
         
+        if ($authorized) {
+            $this->prime_mover_user_id = $user->ID;
+        }
         return $authorized;
     }
     
@@ -92,5 +98,23 @@ class PrimeMoverSystemAuthorization
     final public function isUserAuthorized()
     {
         return $this->is_authorized;
+    }
+    
+    /**
+     * Checks if current user is Prime Mover user
+     * @param number $user_id
+     * @return boolean
+     */
+    final public function isPrimeMoverUser($user_id = 0)
+    {
+        if ( ! $this->isUserAuthorized() ) {
+            return false;
+        }
+        
+        if ( ! $user_id ) {
+            return false;
+        }
+        
+        return ($this->prime_mover_user_id === $user_id);        
     }
 }

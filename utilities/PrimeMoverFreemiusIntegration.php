@@ -341,7 +341,11 @@ class PrimeMoverFreemiusIntegration
      */
     private function isCustomer()
     {        
-        return $this->getFreemius()->is_paying_or_trial();        
+        if (plugin_basename(PRIME_MOVER_MAINPLUGIN_FILE) !== PRIME_MOVER_DEFAULT_PRO_BASENAME) {
+            return false;
+        }        
+        
+        return $this->getFreemius()->is_paying_or_trial();          
     }
     
     /**

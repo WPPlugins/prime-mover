@@ -1396,6 +1396,22 @@
 				return encryption;    		
 			},
 			/**
+			 * Set user export options if set
+			 */
+			prime_mover_set_userexport_option: function( blog_id ) {
+				var userexport = false;
+				if( ! $(".js-prime-mover-userexport_class").length){    			
+					return userexport;    			
+				}
+				
+				var userexport_mode_selector = 'input#js-prime-mover-userexport-' + blog_id;
+				if ($(userexport_mode_selector).is(':checked')) {
+					userexport = true;
+				}
+				
+				return userexport;    		
+			},
+			/**
 			 * Set dropbox export option if set
 			 */
 			prime_mover_set_dropbox_option: function( blog_id ) {
@@ -1464,6 +1480,9 @@
 				//Encryption support
 				var encryption_on = this.prime_mover_set_encryption_option(blog_id);
 
+				//User export
+				var user_export = this.prime_mover_set_userexport_option(blog_id);
+				
 				//Dropbox upload support
 				var dropbox_upload = this.prime_mover_set_dropbox_option(blog_id);
 
@@ -1480,6 +1499,7 @@
 						multisite_export_options: export_option,
 						multisite_export_location: export_location,
 						prime_mover_encrypt_db: encryption_on,
+						prime_mover_userexport_setting: user_export,
 						prime_mover_dropbox_upload: dropbox_upload,
 						prime_mover_export_targetid: targetexport_id
 				};		    	

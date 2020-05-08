@@ -240,11 +240,15 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         
         $this->prime_mover_export_methods = [
             'createTempfolderForThisSiteExport',
+            'maybeInitializeUserTaxonomy',
             'dumpDbForExport',
             'zipDbDump',
             'generateMediaFilesList',
             'copyMediaFiles',
             'generateExportFootprintConfig',
+            'generateUserMetaKeysToAdjust',
+            'exportUsers',
+            'maybeAddUsersExportFileToArchive',
             'optionallyExportPluginsThemes',
             'finalizingMediaArchive',
             'zippedFolder',
@@ -264,6 +268,11 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             'multisiteOptionallyImportPluginsThemes',
             'importDb',
             'renameDbPrefix',
+            'generateUserMetaKeysToAdjust',
+            'importUsers',
+            'generateUserEquivalence',
+            'updatePostAuthors',
+            'maybeUpdateUserTaxonomy',
             'countTableRows',
             'searchAndReplace',
             'activatePluginsIfNotActivated',
@@ -279,6 +288,33 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             'importing_plugins_started',
             'unzipping_main_directory_started'           
         ];
+    }
+    
+    /**
+     * Get process methods
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsProcessMethods()
+     * @param string $current_function
+     * @param string $mode
+     * @return array
+     */
+    public function getProcessMethods($current_function = '', $mode = 'export')
+    {
+        $export_methods = $this->getPrimeMoverExportMethods();
+        $import_methods = $this->getPrimeMoverImportMethods();
+        $process_methods = $export_methods;        
+        if ('import' === $mode) {
+            $process_methods = $import_methods;
+        }        
+        $position = array_search($current_function, $process_methods);
+        $previous_pos = $position - 1;
+        $next_pos = $position + 1;
+        if ($previous_pos < 0) {
+            return [$current_function, '', $process_methods[$next_pos]]; 
+        } elseif ( ! isset($process_methods[$next_pos]) ) {
+            return [$current_function, $process_methods[$previous_pos], ''];  
+        } else {
+            return [$current_function, $process_methods[$previous_pos], $process_methods[$next_pos]];  
+        }             
     }
     
     /**
@@ -1239,7 +1275,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $all_tables	= [];
         $specific_site_prefix	= str_replace('_', '\_', $wpdb->prefix);
         $all_tables = $wpdb->get_col("SHOW TABLES LIKE '{$specific_site_prefix}%'");
-        return $all_tables;
+        return apply_filters('prime_mover_tables_for_replacement', $all_tables);
     }
     
     /**
@@ -2041,5 +2077,22 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         if ('export' === $action) {
             return $this->getExportId();
         }       
+    }
+    
+    /**
+     * Get MySQL PHP dump batch size
+     * @return number
+     */
+    public function getMySqlDumpPHPBatchSize()
+    {
+        $batchsize = 1000;
+        $override = 0;
+        if (defined('PRIME_MOVER_PHPDUMP_BATCHSIZE') && PRIME_MOVER_PHPDUMP_BATCHSIZE) {
+            $override = (int)PRIME_MOVER_PHPDUMP_BATCHSIZE;
+        }
+        if ($override && $override > 0) {
+            return $override;
+        }        
+        return $batchsize;        
     }
 }

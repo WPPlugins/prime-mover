@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit88d6c04a77dbac64787a272bf3ff82ac
+class ComposerStaticInitb3c3f09feb35d0a181201fc4fd97bc9e
 {
     public static $files = array (
         'ac949ce40a981819ba132473518a9a31' => __DIR__ . '/..' . '/wp-cli/wp-config-transformer/src/WPConfigTransformer.php',
@@ -48,6 +48,7 @@ class ComposerStaticInit88d6c04a77dbac64787a272bf3ff82ac
         'Codexonics\\PrimeMoverFramework\\classes\\PrimeMoverSystemFunctions' => __DIR__ . '/../..' . '/classes/PrimeMoverSystemFunctions.php',
         'Codexonics\\PrimeMoverFramework\\classes\\PrimeMoverSystemInitialization' => __DIR__ . '/../..' . '/classes/PrimeMoverSystemInitialization.php',
         'Codexonics\\PrimeMoverFramework\\classes\\PrimeMoverSystemProcessors' => __DIR__ . '/../..' . '/classes/PrimeMoverSystemProcessors.php',
+        'Codexonics\\PrimeMoverFramework\\classes\\PrimeMoverUsers' => __DIR__ . '/../..' . '/classes/PrimeMoverUsers.php',
         'Codexonics\\PrimeMoverFramework\\classes\\PrimeMoverValidationHandlers' => __DIR__ . '/../..' . '/classes/PrimeMoverValidationHandlers.php',
         'Codexonics\\PrimeMoverFramework\\cli\\PrimeMoverCLIArchive' => __DIR__ . '/../..' . '/cli/PrimeMoverCLIArchive.php',
         'Codexonics\\PrimeMoverFramework\\cli\\PrimeMoverCLIShellArchiver' => __DIR__ . '/../..' . '/cli/PrimeMoverCLIShellArchiver.php',
@@ -76,6 +77,8 @@ class ComposerStaticInit88d6c04a77dbac64787a272bf3ff82ac
         'Codexonics\\PrimeMoverFramework\\streams\\PrimeMoverIterators' => __DIR__ . '/../..' . '/streams/PrimeMoverIterators.php',
         'Codexonics\\PrimeMoverFramework\\streams\\PrimeMoverResumableDownloadStream' => __DIR__ . '/../..' . '/streams/PrimeMoverResumableDownloadStream.php',
         'Codexonics\\PrimeMoverFramework\\streams\\PrimeMoverStreamFilters' => __DIR__ . '/../..' . '/streams/PrimeMoverStreamFilters.php',
+        'Codexonics\\PrimeMoverFramework\\users\\PrimeMoverUserFunctions' => __DIR__ . '/../..' . '/users/PrimeMoverUserFunctions.php',
+        'Codexonics\\PrimeMoverFramework\\users\\PrimeMoverUserQueries' => __DIR__ . '/../..' . '/users/PrimeMoverUserQueries.php',
         'Codexonics\\PrimeMoverFramework\\utilities\\DupxUpdateEngine' => __DIR__ . '/../..' . '/utilities/DupxUpdateEngine.php',
         'Codexonics\\PrimeMoverFramework\\utilities\\PrimeMoverBackupDirectorySize' => __DIR__ . '/../..' . '/engines/prime-mover-panel/utilities/PrimeMoverBackupDirectorySize.php',
         'Codexonics\\PrimeMoverFramework\\utilities\\PrimeMoverBackupUtilities' => __DIR__ . '/../..' . '/utilities/PrimeMoverBackupUtilities.php',
@@ -100,6 +103,7 @@ class ComposerStaticInit88d6c04a77dbac64787a272bf3ff82ac
         'Codexonics\\PrimeMoverFramework\\utilities\\PrimeMoverTroubleshootingMarkup' => __DIR__ . '/../..' . '/engines/prime-mover-panel/utilities/PrimeMoverTroubleshootingMarkup.php',
         'Codexonics\\PrimeMoverFramework\\utilities\\PrimeMoverUploadSettingMarkup' => __DIR__ . '/../..' . '/engines/prime-mover-panel/utilities/PrimeMoverUploadSettingMarkup.php',
         'Codexonics\\PrimeMoverFramework\\utilities\\PrimeMoverUploadUtilities' => __DIR__ . '/../..' . '/utilities/PrimeMoverUploadUtilities.php',
+        'Codexonics\\PrimeMoverFramework\\utilities\\PrimeMoverUserUtilities' => __DIR__ . '/../..' . '/utilities/PrimeMoverUserUtilities.php',
         'Codexonics\\PrimeMoverFramework\\utilities\\PrimeMoverValidationUtilities' => __DIR__ . '/../..' . '/utilities/PrimeMoverValidationUtilities.php',
         'PrimeMoverCoreSaltDependencies' => __DIR__ . '/../..' . '/dependency-checks/PrimeMoverCoreSaltDependencies.php',
         'PrimeMoverFileSystemDependencies' => __DIR__ . '/../..' . '/dependency-checks/PrimeMoverFileSystemDependencies.php',
@@ -113,9 +117,9 @@ class ComposerStaticInit88d6c04a77dbac64787a272bf3ff82ac
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit88d6c04a77dbac64787a272bf3ff82ac::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit88d6c04a77dbac64787a272bf3ff82ac::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit88d6c04a77dbac64787a272bf3ff82ac::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitb3c3f09feb35d0a181201fc4fd97bc9e::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitb3c3f09feb35d0a181201fc4fd97bc9e::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInitb3c3f09feb35d0a181201fc4fd97bc9e::$classMap;
 
         }, null, ClassLoader::class);
     }

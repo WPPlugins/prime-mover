@@ -46,6 +46,10 @@ use Codexonics\PrimeMoverFramework\cli\PrimeMoverCLIArchive;
 use Codexonics\PrimeMoverFramework\menus\PrimeMoverBackupMenus;
 use Codexonics\PrimeMoverFramework\menus\PrimeMoverGearBoxScreenOptions;
 use Codexonics\PrimeMoverFramework\utilities\PrimeMoverBackupUtilities;
+use Codexonics\PrimeMoverFramework\classes\PrimeMoverUsers;
+use Codexonics\PrimeMoverFramework\utilities\PrimeMoverUserUtilities;
+use Codexonics\PrimeMoverFramework\users\PrimeMoverUserFunctions;
+use Codexonics\PrimeMoverFramework\users\PrimeMoverUserQueries;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -159,10 +163,15 @@ class PrimeMoverFactory
         $error_handlers->initHooks();       
         $cli_archiver = new PrimeMoverCLIArchive($system_checks, $progress_handlers);        
         
+        $user_queries = new PrimeMoverUserQueries($cli_archiver);
+        $user_functions = new PrimeMoverUserFunctions($user_queries);
+        $user_utilities = new PrimeMoverUserUtilities($user_functions);
+        $users = new PrimeMoverUsers($user_utilities);
+        $users->initHooks();
         
-        $importer = new PrimeMoverImporter($cli_archiver);
+        $importer = new PrimeMoverImporter($cli_archiver, $users);
         $iterators = new PrimeMoverIterators($system_functions);         
-        $exporter = new PrimeMoverExporter($stream_entity, $iterators, $cli_archiver);       
+        $exporter = new PrimeMoverExporter($stream_entity, $iterators, $cli_archiver, $users);       
          
         $export_utilities = new PrimeMoverExportUtilities($exporter);
         $export_utilities->initHooks();        

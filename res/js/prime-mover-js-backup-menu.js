@@ -3,8 +3,29 @@
 		PrimeMoverBackups.initialize();
 		PrimeMoverBackups.deleteBackups();	
 		PrimeMoverBackups.copyURLToClipBoard();
+		PrimeMoverBackups.cleanUpUrlAfterBackupRefresh();
     });
     var PrimeMoverBackups = {
+    	cleanUpUrlAfterBackupRefresh: function() {
+    		$(window).load(function () {
+    			if (PrimeMoverBackups.maybeCleanUpUrl()) {
+    				console.log('i run');
+        		    window.history.replaceState({}, "Title", prime_mover_js_backups_renderer.backup_menu_url);   				
+    			}    			  
+    		});
+    	},
+    	/**
+    	 * Maybe clean up URL
+    	 */
+    	maybeCleanUpUrl: function() {
+    		var field = 'prime_mover_refresh_backups';
+    		var url = window.location.href;
+    		if(url.indexOf('?' + field + '=') != -1)
+    		    return true;
+    		else if(url.indexOf('&' + field + '=') != -1)
+    		    return true;
+    		return false  		
+    	},
     	/**
     	* Initialize
     	*/

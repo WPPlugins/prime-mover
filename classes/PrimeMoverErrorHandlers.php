@@ -104,7 +104,7 @@ class PrimeMoverErrorHandlers
         
         add_action('init', [$this, 'streamError'], 1);
         add_action('prime_mover_before_doing_export', [$this, 'primeMoverDeleteErrorLog'], 10, 2 );
-        add_action('prime_mover_log_processed_events', [$this, 'primeMoverLogEvents'], 10, 6);
+        add_action('prime_mover_log_processed_events', [$this, 'primeMoverLogEvents'], 10, 7);
         
         add_action('prime_mover_bootup', [$this,'maybeRefreshLogEventFile'], 0, 3);
         add_filter('prime_mover_filter_error_output', [$this, 'appendSiteIdentityOnErrorLog'], 10, 2);
@@ -281,8 +281,17 @@ class PrimeMoverErrorHandlers
             unlink($troubleshooting_path);
         }
     }
+
+    /**
+     * Checks if user wants to enable user log.
+     * @return boolean
+     */
+    protected function enableUserLogging()
+    {
+        return (defined('PRIME_MOVER_LOG_USER_IMPORT') && true === PRIME_MOVER_LOG_USER_IMPORT);
+    }
     
-     /**
+    /**
      * Log events as requested
      * @param mixed $log
      * @param number $blog_id
@@ -290,8 +299,9 @@ class PrimeMoverErrorHandlers
      * @param string $source
      * @param mixed $object
      * @param boolean $low_level_log
+     * @param boolean $pii_log
      */
-    public function primeMoverLogEvents($log, $blog_id = 0, $mode = '', $source = '', $object, $low_level_log = false)
+    public function primeMoverLogEvents($log, $blog_id = 0, $mode = '', $source = '', $object, $low_level_log = false, $pii_log = false)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -300,6 +310,9 @@ class PrimeMoverErrorHandlers
             return;
         }
         if ($low_level_log && ! $this->enableFileLogging() ) {
+            return;
+        }
+        if ($pii_log && ! $this->enableUserLogging() ) {
             return;
         }
         $troubleshooting_path = $this->getSystemInitialization()->getTroubleShootingLogPath('migration');        

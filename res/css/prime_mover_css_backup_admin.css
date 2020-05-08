@@ -67,3 +67,7 @@ input::-webkit-calendar-picker-indicator {
 	white-space: normal;
 	height: auto;
 }
+
+#prime_mover_backups-filter .prime-mover-clear-site, #prime_mover_backups-filter .prime-mover-refresh-backups {
+	margin-left: 5px;
+}
