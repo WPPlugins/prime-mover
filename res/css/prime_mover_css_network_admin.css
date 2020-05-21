@@ -89,6 +89,9 @@ a[class="prime-mover-external-link"]::after {
 .prime-mover-sites-page .card {
 	overflow: hidden;
 }
+a.prime-mover-disabled-links {
+    pointer-events: none;	
+}
 /**
 START: PURE CSS CIRCULAR PROGRESS BAR
 CREDITS: https://github.com/tiagobalmeida/purecss-circular-progress-bar

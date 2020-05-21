@@ -584,23 +584,9 @@ class PrimeMoverExporter implements PrimeMoverExport
             return $ret;
         }
         
-        $dump_in_progress = false;
-        if ( ! empty($ret['db_dump_in_progress']) ) {
-            $dump_in_progress = $ret['db_dump_in_progress'];
-        }
-        
-        $this->getSystemInitialization()->setSlowProcess();      
-        
-        if ( ! empty($ret['dump_percent_progress']) ) {
-            $this->getProgressHandlers()->updateTrackerProgress( sprintf( esc_html__('Dumping database %s done.', 'prime-mover'), $ret['dump_percent_progress']), 'export' ); 
-        } else {
-            $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Dumping database', 'prime-mover'), 'export' );      
-        }
-           
-        $use_mysqldump_php = true;
-        if ($this->getSystemChecks()->hasSystem()) {
-            $use_mysqldump_php = false;
-        }
+        $dump_in_progress = $this->maybeDumpInProgress($ret);        
+        $this->reportDbDumpProgress($ret);           
+        $use_mysqldump_php = $this->maybeUseMySQLDumpPhp($ret);  
         
         if ( ! $dump_in_progress ) {
             $ret = $this->handleRandomdBPrefix($ret, $blogid_to_export);
@@ -620,46 +606,159 @@ class PrimeMoverExporter implements PrimeMoverExport
             $this->getSystemInitialization()->setEncryptExportData(true);
             do_action('prime_mover_encrypted_db_command_generated', $ret, $blogid_to_export);
         }
-        $filter_export_data = false;
-        if ($encrypt || $randomize_db_prefix) {
-            $filter_export_data = true;
-        }
-        
+        $filter_export_data = $this->maybeFilterExportDbData($encrypt, $randomize_db_prefix);        
         if ( ! $dump_in_progress ) {
             do_action('prime_mover_before_db_dump_export', $blogid_to_export, $ret);
         }        
         
+        $dump_result = $this->getDbDumpResult($use_mysqldump_php, $blogid_to_export, $current_func, $clean_tables, $filter_export_data, $target_path, $ret, $start_time);       
+        if ( ! empty($dump_result['php_db_dump_index_to_resume']) || ! empty($dump_result['shell_db_dump_index_to_resume']) ) {
+            $ret = $dump_result;
+            $ret['db_dump_in_progress'] = true;            
+           
+            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, $current_func, $previous_func);            
+        }     
+        $dump_exist = false;
+        if ($this->getSystemFunctions()->nonCachedFileExists($target_path, true)) {
+            $dump_exist = true;
+        }
+        if ( ! $dump_exist && ! $use_mysqldump_php) {
+            $ret['force_dbdump_in_php'] = true;
+            if (isset($ret['db_dump_in_progress'])) {
+                unset($ret['db_dump_in_progress']);
+            }
+            do_action('prime_mover_log_processed_events', "Dump failed on first try, retrying on MySQLDump PHP method", $blogid_to_export, 'export', $current_func, $this);
+            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, $current_func, $previous_func); 
+        }
+        if (! $dump_exist && $use_mysqldump_php) {
+            $ret['error'] = esc_html__('Runtime error, no MySQL database file being dumped.', 'prime-mover');
+            return $ret;            
+        }        
+        do_action('prime_mover_after_db_dump_export', $blogid_to_export, $ret);
+        if ( ! empty($dump_result['error']) ) {
+            $ret['error'] = $dump_result['error'];
+            return $ret;
+        }        
+        $ret = $this->doAfterDbProcessingRet($ret, $clean_tables, $blogid_to_export, $current_func, $target_path);        
+        return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, $next_func, $current_func);
+    }
+    
+    /**
+     * Finalize returng array after db processing
+     * @param array $ret
+     * @param array $clean_tables
+     * @param number $blogid_to_export
+     * @param string $current_func
+     * @param string $target_path
+     * @return array|number
+     */
+    protected function doAfterDbProcessingRet($ret = [], $clean_tables = [], $blogid_to_export = 0, $current_func = '', $target_path = '')
+    {
+        $ret['exported_db_tables'] = apply_filters('prime_mover_filter_tables', $clean_tables, $ret, $blogid_to_export);
+        
+        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', $current_func, $this, true);
+        $this->getSystemInitialization()->testRequestTerminateTimeout();
+        
+        $ret['completed_target_dump_path'] = $target_path;
+        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, $current_func, 'export', $blogid_to_export);
+        
+        return $ret;
+    }
+    
+    /**
+     * Get db dump result
+     * @param boolean $use_mysqldump_php
+     * @param number $blogid_to_export
+     * @param string $current_func
+     * @param array $clean_tables
+     * @param boolean $filter_export_data
+     * @param string $target_path
+     * @param array $ret
+     * @param number $start_time
+     * @return string[]|number|NULL[]|boolean[]|boolean
+     */
+    protected function getDbDumpResult($use_mysqldump_php = true, $blogid_to_export = 0, $current_func = '', 
+        $clean_tables = [], $filter_export_data = false, $target_path = '', $ret = [], $start_time = 0)
+    {
         if ($use_mysqldump_php) {
             do_action('prime_mover_log_processed_events', 'Starting MySQLdump using PHP', $blogid_to_export, 'export', $current_func, $this);
             $this->getSystemFunctions()->temporarilyIncreaseMemoryLimits();
             $dump_result = $this->executeDumpUsingPHP($filter_export_data, $target_path, $clean_tables, $ret, $start_time);
         } else {
             do_action('prime_mover_log_processed_events', 'Starting MySQLdump using native shell command.', $blogid_to_export, 'export', $current_func, $this);
-            $this->getSystemFunctions()->temporarilyIncreaseMemoryLimits();            
-            $dump_result = $this->doMySqlDumpUsingShell($clean_tables, $filter_export_data, $target_path, $blogid_to_export, $ret, $start_time);            
-        }
- 
-        if ( ! empty($dump_result['php_db_dump_index_to_resume']) || ! empty($dump_result['shell_db_dump_index_to_resume']) ) {
-            $ret = $dump_result;
-            $ret['db_dump_in_progress'] = true;            
-           
-            return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, $current_func, $previous_func);            
+            $this->getSystemFunctions()->temporarilyIncreaseMemoryLimits();
+            $dump_result = $this->doMySqlDumpUsingShell($clean_tables, $filter_export_data, $target_path, $blogid_to_export, $ret, $start_time);
         }
         
-        do_action('prime_mover_after_db_dump_export', $blogid_to_export, $ret);
-        if ( ! empty($dump_result['error']) ) {
-            $ret['error'] = $dump_result['error'];
-            return $ret;
-        }        
-        $ret['exported_db_tables'] = apply_filters('prime_mover_filter_tables', $clean_tables, $ret, $blogid_to_export);          
+        return $dump_result;
+    }
+    
+    /**
+     * Maybe filter export db data
+     * @param boolean $encrypt
+     * @param boolean $randomize_db_prefix
+     * @return boolean
+     */
+    protected function maybeFilterExportDbData($encrypt = false, $randomize_db_prefix= false)
+    {
+        $filter_export_data = false;
+        if ($encrypt || $randomize_db_prefix) {
+            $filter_export_data = true;
+        }
         
-        do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', $current_func, $this, true);
-        $this->getSystemInitialization()->testRequestTerminateTimeout();
+        return $filter_export_data;
+    }
+    
+    /**
+     * Report db dump progress
+     * @param array $ret
+     */
+    protected function reportDbDumpProgress($ret = [])
+    {
+        if ( ! empty($ret['dump_percent_progress']) ) {
+            $this->getProgressHandlers()->updateTrackerProgress( sprintf( esc_html__('Dumping database %s done.', 'prime-mover'), $ret['dump_percent_progress']), 'export' );
+        } else {
+            $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Dumping database', 'prime-mover'), 'export' );
+        }
+    }
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itChecksWhetherToUseMySQLDumpPHP() 
+     * Maybe use MySQL Dump PHP if shell isn't supported
+     * @param array $ret
+     * @return boolean
+     */
+    protected function maybeUseMySQLDumpPhp($ret = [])
+    {
+        $use_mysqldump_php = true;
+        if ( ! empty($ret['force_dbdump_in_php'] ) ) {
+            return $use_mysqldump_php;
+        }
         
-        $ret['completed_target_dump_path'] = $target_path;  
-        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, $current_func, 'export', $blogid_to_export);
+        $shell_support = $this->getCliArchiver()->maybeArchiveMediaByShell();       
+        $mysqldump_path = $this->getSystemChecks()->getMySqlDumpPath();
+       
+        if ($mysqldump_path && is_array($shell_support)) {
+            $use_mysqldump_php = false;
+        }
         
-        return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, $next_func, $current_func);
+        return $use_mysqldump_php;
+    }
+    
+    /**
+     * Checks if dump is in progress
+     * @param array $ret
+     * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itChecksIfDumpIsInProgress()
+     */
+    protected function maybeDumpInProgress($ret = [])
+    {
+        $dump_in_progress = false;
+        if ( ! empty($ret['db_dump_in_progress']) ) {
+            $dump_in_progress = $ret['db_dump_in_progress'];
+        }
+        $this->getSystemInitialization()->setSlowProcess();
+        return $dump_in_progress;
     }
     
     /**
@@ -702,30 +801,35 @@ class PrimeMoverExporter implements PrimeMoverExport
                 unset($ret['shell_db_dump_create_tables']);
             }
             
-            while ($this->executeDumpUsingShellFunctions($filter_export_data, $target_path, $blogid_to_export, $table_shell_dumped, $offset, $ret, $limit,
+            while ($shell_dump_res = $this->executeDumpUsingShellFunctions($filter_export_data, $target_path, $blogid_to_export, $table_shell_dumped, $offset, $ret, $limit,
                 $original_tables_count, $tables_to_dumped_shell, $create_table)) {
-                
-                $offset = $limit + $offset;
-                $create_table = false;
-                $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, 'doMySqlDumpUsingShell');
-                if (microtime(true) - $db_dump_start > $retry_timeout) {
+                    if ( ! empty($shell_dump_res['error']) ) {
+                        $ret['error'] = $shell_dump_res['error'];
+                        break;
+                    }                    
+                    $offset = $limit + $offset;
+                    $create_table = false;
+                    $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, 'doMySqlDumpUsingShell');
+                    if (microtime(true) - $db_dump_start > $retry_timeout) {
                     
-                    do_action('prime_mover_log_processed_events', "$retry_timeout seconds time out hits while dumping database. Offset to resume: $offset, Table to resume: $table_shell_dumped", $blogid_to_export, 'export', __FUNCTION__, $this);
+                        do_action('prime_mover_log_processed_events', "$retry_timeout seconds time out hits while dumping database. Offset to resume: $offset, Table to resume: $table_shell_dumped", $blogid_to_export, 'export', __FUNCTION__, $this);
                     
-                    $count_ongoing_tables_for_dumping = count($tables_to_dumped_shell);
-                    $completed_dumped = $original_tables_count - $count_ongoing_tables_for_dumping;
-                    $percent = round(($completed_dumped / $original_tables_count) * 100, 0) . '%';
+                        $count_ongoing_tables_for_dumping = count($tables_to_dumped_shell);
+                        $completed_dumped = $original_tables_count - $count_ongoing_tables_for_dumping;
+                        $percent = round(($completed_dumped / $original_tables_count) * 100, 0) . '%';
                     
-                    $ret['dump_percent_progress'] = $percent;                    
-                    $ret['shell_db_dump_clean_tables'] = $tables_to_dumped_shell;
-                    $ret['shell_db_dump_index_to_resume'] = $offset;
-                    $ret['shell_db_dump_original_table_counts'] = $original_tables_count;
-                    $ret['shell_db_dump_create_tables'] = $create_table;
+                        $ret['dump_percent_progress'] = $percent;                    
+                        $ret['shell_db_dump_clean_tables'] = $tables_to_dumped_shell;
+                        $ret['shell_db_dump_index_to_resume'] = $offset;
+                        $ret['shell_db_dump_original_table_counts'] = $original_tables_count;
+                        $ret['shell_db_dump_create_tables'] = $create_table;
                     
-                    return $ret;
+                        return $ret;
                 }
             }
-                
+            if ( ! empty($ret['error']) ) {
+                return $ret;
+            }
             unset($tables_to_dumped_shell[$key]);
         }
         
@@ -757,7 +861,10 @@ class PrimeMoverExporter implements PrimeMoverExport
             $dump_ret['error'] = esc_html__('Undefined execute dump in shell parameters.', 'prime-mover');
             return $dump_ret;
         }
-        
+        if (is_array($command) && isset($command['error'])) {
+            $dump_ret['error'] = $command['error'];
+            return $dump_ret;
+        }
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             $dump_ret['error'] = esc_html__('Unauthorized dump.', 'prime-mover');
             return $dump_ret;
@@ -778,8 +885,7 @@ class PrimeMoverExporter implements PrimeMoverExport
             
             if (false === $line) {
                 break;
-            }
-            
+            }            
             if ($filter_export_data) {
                 $line = apply_filters('prime_mover_filter_export_db_data', $line);
                 $line = $line . PHP_EOL;
@@ -787,8 +893,7 @@ class PrimeMoverExporter implements PrimeMoverExport
             $bytes_written += file_put_contents($target_path, $line, FILE_APPEND);
         }
         
-        pclose($handle);
-               
+        pclose($handle);               
         return $bytes_written;
     }
 
@@ -876,12 +981,10 @@ class PrimeMoverExporter implements PrimeMoverExport
                 if ( ! empty($ret['php_db_dump_index_to_resume'] ) ) {
                     $i = $ret['php_db_dump_index_to_resume'];
                     unset($ret['php_db_dump_index_to_resume']);
-                }
-                
+                }                
                 while ($dumped_rows = $this->triggerMySQLDumpPHP($mysql_server, $table, $filter_export_data, $target_path, $i, $batch_size, $clean_tables, $table_count)) {
                     
-                    $i = $i + $batch_size;
-                    
+                    $i = $i + $batch_size;                    
                     $dumped_log[] = $dumped_rows;
                     $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, 'executeDumpUsingPHP');
                     if (microtime(true) - $db_dump_start > $retry_timeout) {
@@ -921,7 +1024,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param array $ret
      * @param number $blogid_to_export
      * @param array $clean_tables
-     * @return string
+     * @return mixed
      * @audited
      */
     private function generateMySQLDumpShellCommand($ret = [], $blogid_to_export = 0, $clean_tables = [], $limit = 100, $offset = 0, $create_table = true)
@@ -936,7 +1039,7 @@ class PrimeMoverExporter implements PrimeMoverExport
         $db_name = escapeshellarg(DB_NAME);
         
         if (empty($clean_tables)) {
-            $ret['error']		= esc_html__('Unable to dump database, please check that your database is not empty or these tables exists.', 'prime-mover');
+            $ret['error'] = esc_html__('Unable to dump database, please check that your database is not empty or these tables exists.', 'prime-mover');
             return $ret;
         }
         $tables	= implode(" ", $clean_tables);
@@ -953,15 +1056,13 @@ class PrimeMoverExporter implements PrimeMoverExport
         }
         
         $db_host = $this->getSystemFunctions()->parsedBHostForPDO();
-        if ( ! $db_host ) {
-            
-            $dump_command['error'] = esc_html__('Unable to parse DB_HOST for MySQL command execution.', 'prime-mover');
-            return $dump_command;
+        if ( ! $db_host ) {            
+            $ret['error'] = esc_html__('Unable to parse DB_HOST for MySQL command execution.', 'prime-mover');
+            return $ret;
         }
-        if (empty($db_host['host'])) {
-            
-            $dump_command['error'] = esc_html__('Error, no known DB host to connect.', 'prime-mover');
-            return $dump_command;
+        if (empty($db_host['host'])) {            
+            $ret['error'] = esc_html__('Error, no known DB host to connect.', 'prime-mover');
+            return $ret;
         }
         
         $db_hostname = $db_host['host'];
@@ -1014,7 +1115,7 @@ class PrimeMoverExporter implements PrimeMoverExport
             $db_name . ' ' .
             $tables;
             
-            return $dump_command;
+        return $dump_command;
     }
     
     /**

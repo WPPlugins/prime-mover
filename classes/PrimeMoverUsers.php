@@ -37,6 +37,7 @@ class PrimeMoverUsers
     
     /**
      * Initialize hooks
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverUsers::itAddsInitHooks()
      */
     public function initHooks()
     {
@@ -52,6 +53,7 @@ class PrimeMoverUsers
     }   
     
     /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverUsers::itExcludesUsersInSearchReplace()
      * Exclude users table in search replace
      * @param array $all_tables
      * @return array
@@ -79,6 +81,7 @@ class PrimeMoverUsers
     
     /**
      * Maybe save user taxonomy if its implemented
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverUsers::itMaybeSavesUserTaxonomy() 
      */
     public function maybeSaveUserTaxonomy()
     {
@@ -89,6 +92,7 @@ class PrimeMoverUsers
      * Write special user metas to json file
      * @param array $ret
      * Hooked to `prime_mover_after_user_export`
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverUsers::itWritesSpecialUserMetasToJson() 
      */
     public function writeSpecialUserMetasToJson($ret = [])
     {
@@ -192,6 +196,7 @@ class PrimeMoverUsers
      * @param number $blog_id
      * @param number $start_time
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverUsers::itUpdatesPostAuthors()
      */
     public function updatePostAuthors($ret = [], $blog_id = 0, $start_time = 0)
     {
@@ -460,6 +465,7 @@ class PrimeMoverUsers
      * Get site users
      * @param number $offset
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverUsers::itGetsSiteUsers() 
      */
     public function getSiteUsers($offset = 0, $blog_id = 0)
     {
@@ -517,6 +523,7 @@ class PrimeMoverUsers
      * @param number $blog_id
      * @param number $start_time
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverUsers::itImportSiteUsers()
      */
     public function importSiteUsers($ret = [], $blog_id = 0, $start_time = 0)
     {
@@ -535,6 +542,7 @@ class PrimeMoverUsers
      * Checks if user export is disabled in wp-config.php
      * Returns TRUE if disabled, otherwise FALSE
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverUsers::itChecksUserConfigDisabled() 
      */
     public function isExportUserDisabledInConfig()
     {        
@@ -545,6 +553,7 @@ class PrimeMoverUsers
      * Check if maybe we need to export users
      * @param array $ret
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverUsers::itMaybeExportUsers() 
      */
     public function maybeExportUsers($ret = [])
     {

@@ -69,8 +69,25 @@ class PrimeMoverUploadUtilities
         add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setUploadError'], 30, 1 );
         add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setUploadRefreshInterval'], 40, 1 );
         add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setMinutesText'], 50, 1 );
+        
+        add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setIfLocal'], 60, 1 );
     }
  
+    /**
+     * Set if local
+     * @param array $args
+     * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverUploadUtilities::itSetsIfLocal()
+     */
+    public function setIfLocal( array $args )
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return $args;
+        }
+        $args['is_local_server'] = $this->getSystemInitialization()->isLocalServer();       
+        return $args;
+    }
+    
     /**
      * 
      * @param array $args
@@ -92,8 +109,9 @@ class PrimeMoverUploadUtilities
      */
     public function setUploadRefreshInterval( array $args ) 
     {
+        $upload_refresh_interval = $this->getSystemInitialization()->getDefaultUploadRefreshInterval();
         $args['prime_mover_upload_refresh_interval'] = apply_filters('prime_mover_filter_upload_refresh_interval', 
-            PRIME_MOVER_UPLOAD_REFRESH_INTERVAL);
+            $upload_refresh_interval);
         return $args;
     }
     

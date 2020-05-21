@@ -329,9 +329,7 @@ class PrimeMoverFreemiusIntegration
     public function outputSupportMenu() {
         if ( $this->isCustomer()) {
             remove_submenu_page( 'migration-panel-settings', 'migration-panel-settings-wp-support-forum' );
-        } else {
-            remove_submenu_page( 'migration-panel-settings', 'migration-panel-settings-contact' );
-        }        
+        }       
     }
     
     /**
@@ -511,13 +509,12 @@ class PrimeMoverFreemiusIntegration
         $upgrade_url = admin_url( 'admin.php?page=migration-panel-settings-pricing');
         $migration_tools = admin_url( 'tools.php?page=migration-tools');
         
-        $contact_us = admin_url( 'admin.php?page=migration-panel-settings-contact');
+        $contact_us = $this->getSystemFunctions()->getSystemInitialization()->getContactUsPage();
         $target = esc_html__( 'Migration Tools', 'prime-mover' );
         
         if (is_multisite() && is_network_admin()) {
             $upgrade_url = network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
             $migration_tools = network_admin_url( 'sites.php');
-            $contact_us = network_admin_url( 'admin.php?page=migration-panel-settings-contact');
             $target = esc_html__( 'Network Sites', 'prime-mover' );
         }
         

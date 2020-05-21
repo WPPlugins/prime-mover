@@ -493,10 +493,22 @@ class PrimeMoverErrorHandlers
         }
         $error_log = $this->getSystemInitialization()->getErrorLogFile($blog_id);
         $error_log_file = $this->getShutDownUtilities()->getPrimeMoverErrorPath($blog_id, $error_log);
-        $report_instructions = '### Please submit bug report to https://codexonics.com/contact/ for tips and bug fixing ###';
+        $source = 'WordPress admin';
+        if (is_multisite()) {
+            $source = 'WordPress network admin';
+        }
+        $report_instructions = "### Please submit this bug report via $source -> Prime Mover -> Contact us and select bug report. ###";
         $report_instructions .= PHP_EOL;
-        $report_instructions .= '### This report is only accessible to developers and to you. Please do not share this log with anyone or post publicly. ###';
+        $report_instructions .= '### Zip this log and upload to somewhere accessible. ###';
         $report_instructions .= PHP_EOL;
+        $report_instructions .= '### After uploading, paste the URL to this log as relevant links in your bug report. ###';
+        $report_instructions .= PHP_EOL;
+        $report_instructions .= '### Developers will analyze your log and provide you with tips and hotfix. ###';
+        $report_instructions .= PHP_EOL;
+        $report_instructions .= '### This report is meant only to developers and to you. Please do not share this log with anyone or post publicly. ###';
+        $report_instructions .= PHP_EOL;
+        $report_instructions .= '### Alternatively, you can also use https://codexonics.com/contact/ to send the bug report log. ###';
+        $report_instructions .= PHP_EOL;        
         
         if ( ! $wp_filesystem->exists($error_log_file)) {
             $wp_filesystem->put_contents($error_log_file, $report_instructions, FS_CHMOD_FILE);

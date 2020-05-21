@@ -475,15 +475,7 @@ class PrimeMoverHookedMethods
                  <div class="prime_mover_exporter_block">  
                  <h2><?php esc_html_e( 'Export / Backup', 'prime-mover' ); ?></h2>             
                      <div class="notice-large highlight prime-mover-helper-export-text">
-                         <p>
-                         <?php esc_html_e( 'This export tool can be used to migrate WordPress to the following supported modes', 'prime-mover' );?> :
-                         </p> 
-                        <ul class="ul-square">
-                            <li><?php esc_html_e( 'Migrate single-site to another server single-site installation and vice versa', 'prime-mover' );?>.</li>
-                            <li><?php esc_html_e( 'Migrate single-site to a multisite subsite installation and vice versa', 'prime-mover' );?>.</li>
-                            <li><?php esc_html_e( 'Backup single site so it can be restored anytime', 'prime-mover' );?>.</li>
-                        </ul>
-                        <p><em><?php echo esc_html__( 'Please do not refresh or navigate away from this page while export is ongoing.', 
+                        <p><em><?php echo esc_html__( 'Export this site to any format. Please do not refresh or navigate away from this page while export is ongoing.', 
                              'prime-mover' ); 
                          ?></em></p>  
                      </div>                                      
@@ -496,14 +488,7 @@ class PrimeMoverHookedMethods
                  <div class="prime_mover_importer_block">    
                  <h2><?php esc_html_e( 'Import / Restore', 'prime-mover' ); ?></h2> 
                      <div class="notice-large highlight prime-mover-helper-export-text">
-                     <?php esc_html_e( 'This import tool can be used to restore an export package with the following restore modes ', 'prime-mover' ); 
-                     ?> :                  
-                         <ul class="ul-square">
-                            <li><?php esc_html_e( 'Restore single-site package from another site to this site and vice versa', 'prime-mover' );?>.</li>
-                            <li><?php esc_html_e( 'Restore single-site package from multisite subsite to this site and vice versa', 'prime-mover' );?>.</li>
-                            <li><?php esc_html_e( 'Restore a single-site backup created by this site and vice versa', 'prime-mover' );?>.</li>
-                        </ul>
-                        <p><em><?php echo esc_html__( 'Please do not refresh or navigate away from this page while import is ongoing.', 
+                        <p><em><?php echo esc_html__( 'Migrate a new site or backup. Please do not refresh or navigate away from this page while import is ongoing.', 
                              'prime-mover' ); 
                          ?></em></p>                                               
                      </div>                                                                        
@@ -511,7 +496,18 @@ class PrimeMoverHookedMethods
                          do_action('prime_mover_importer_block');
                       ?>
                 </div>       
-	       </div> 
+	       </div>
+          <div class="card">             
+                 <div class="prime_mover_contact_block">    
+                 <h2><?php esc_html_e( 'Contact Developers', 'prime-mover' ); ?></h2> 
+                     <div class="notice-large highlight prime-mover-helper-export-text">
+                        <p><em><?php echo esc_html__( 'Any suggestions for improvement? Found a bug?', 
+                             'prime-mover' ); 
+                         ?></em></p>                                               
+                     </div>                                                                        
+                     <a href="<?php echo esc_url($this->getSystemInitialization()->getContactUsPage()); ?>" class="button button-primary js-prime-mover-contact-dev"><?php esc_html_e('Contact us', 'prime-mover')?></a>
+                </div>       
+	       </div>	        
 	   </div>
    <?php      
     }

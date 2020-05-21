@@ -380,11 +380,14 @@ class PrimeMoverImportUtilities
         if ( ! $blog_id ) {
             return;   
         }
+        $upload_max_filesize = $this->getSystemCheckUtilities()->getSystemFunctions()->getUploadMaxFilesizeCorePhpValue();
+        $post_max_size = $this->getSystemCheckUtilities()->getSystemFunctions()->getPostMaxSizeCorePhpValue();
+        $server_upload_limits = "<code>upload_max_filesize = $upload_max_filesize</code> | <code>post_max_size = $post_max_size</code>";
         ?>
         <div style="display:none;" id="js-prime-mover-import-warning-confirm-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Heads Up!', 'prime-mover')?>"> 
           <p class="js-prime-mover-upload-option-selected prime-mover-upload-option-selected">
           <?php echo esc_html__('It will take around ', 'prime-mover') . ' ' . "<span id='js-prime-mover-computed-uploadtime'></span>" . ' ' . 
-          esc_html__('to upload this package based on your upload speed.', 'prime-mover'); ?></p>
+              sprintf(esc_html__('to upload this package based on your upload speed & server upload parameters (%s) .', 'prime-mover'), $server_upload_limits); ?></p>
           <?php if ( false === apply_filters('prime_mover_is_loggedin_customer', false)) { ?>
           <p class="js-prime-mover-upload-option-selected prime-mover-upload-option-selected">
               <a target="_blank" href="<?php echo esc_url($this->getImporter()->getSystemFunctions()->getUpgradeUrl()); ?>">

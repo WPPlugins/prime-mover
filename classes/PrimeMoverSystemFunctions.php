@@ -1595,12 +1595,15 @@ class PrimeMoverSystemFunctions
      * @return boolean
      * 
      */
-    public function nonCachedFileExists($given = '')
+    public function nonCachedFileExists($given = '', $clear_cache = false)
     {
         if ( ! $given ) {
             return false;
         }
         
+        if ($clear_cache) {
+            clearstatcache();
+        }
         return @file_exists($given);
     }
   
@@ -2064,7 +2067,17 @@ class PrimeMoverSystemFunctions
         if ( ! is_multisite() ) {
             $panel_identifier = 'toplevel_page_migration-panel-settings';
         }
-        return ( $panel_identifier === $current_screen->id );
+        if ( $panel_identifier === $current_screen->id ) {
+            return true;
+        }
+        if ($this->maybeLoadAssets($current_screen)) {
+            return true;
+        }
+        $account_page_id = 'prime-mover_page_migration-panel-settings-account';
+        if (is_multisite()) {
+            $account_page_id = 'prime-mover_page_migration-panel-settings-account-network';
+        }
+        return ($account_page_id === $current_screen->id);
     } 
     
     /**

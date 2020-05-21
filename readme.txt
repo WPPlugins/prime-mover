@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.4
 Requires PHP: 5.6
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -88,6 +88,17 @@ For more common questions, please read the [plugin FAQ listed in the developer s
 Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
+
+= 1.1.1 =
+
+* Fixed: No SQL file exported when there is no executable dump command found.
+* Fixed: Slow upload restoration mode on localhost.
+* Fixed: No MySQLdump error returned when on shell mode.
+* Fixed: Incorrect MySQLdump PHP detection.
+* Feature: Added contact us form in Prime Mover plugin administration pages.
+* Feature: Added documentation link on some settings page.
+* Usability: Simplified migration tools page and improve error text.
+* Usability: Move important server requisite checks on plugin activation stage.
 
 = 1.1.0 =
 

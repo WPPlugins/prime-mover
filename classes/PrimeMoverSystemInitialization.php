@@ -2082,6 +2082,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Get MySQL PHP dump batch size
      * @return number
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsMySQLDumpBatchSize()
      */
     public function getMySqlDumpPHPBatchSize()
     {
@@ -2094,5 +2095,63 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             return $override;
         }        
         return $batchsize;        
+    }
+    
+    /**
+     * Get default refresh upload interval
+     * Outputs default 20-seconds interval for remote servers
+     * And 5 seconds interval for local servers
+     * @return number|string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsDefaultUploadRefreshInterval()
+     */
+    public function getDefaultUploadRefreshInterval()
+    {
+        $default = PRIME_MOVER_UPLOAD_REFRESH_INTERVAL;
+        if ($this->isLocalServer()) {
+            $default = PRIME_MOVER_UPLOAD_REFRESH_INTERVAL_LOCAL;
+        }
+        return $default;
+    }
+    
+    /**
+     * Checks if local server
+     * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itChecksIfLocalServer()
+     */
+    public function isLocalServer()
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized() ) {
+            return false;
+        }
+        
+        $input_server = $this->getUserInput('server', ['SERVER_ADDR' => 'FILTER_SANITIZE_STRING'], 'islocalserver', '', 0, true, true);
+        if (empty($input_server['SERVER_ADDR'])) {
+            return false;
+        }
+               
+        $server_ip = $input_server['SERVER_ADDR'];
+        if ( ! filter_var($server_ip , FILTER_VALIDATE_IP)) {
+           return false;
+        } 
+       
+        if( strpos($server_ip, '127.0.') === 0 ) {
+            return true;
+        }
+       
+        return false;
+    }
+    
+    /**
+     * Get contact us page
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsContactUsPage() 
+     */
+    public function getContactUsPage()
+    {
+        $contact_us = admin_url( 'admin.php?page=migration-panel-settings-contact');        
+        if (is_multisite() && is_network_admin()) {
+            $contact_us = network_admin_url( 'admin.php?page=migration-panel-settings-contact');
+        }
+        return $contact_us;
     }
 }

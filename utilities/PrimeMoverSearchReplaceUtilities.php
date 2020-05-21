@@ -78,6 +78,7 @@ class PrimeMoverSearchReplaceUtilities
      * @param array $replaceables
      * @param array $basic_parameters
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSearchReplaceUtilities::itAdjustsForMixedContent()
      */
     public function maybeAdjustForMixedContent($upload_phrase = [], $ret = [], $replaceables = [], $basic_parameters = [])
     {

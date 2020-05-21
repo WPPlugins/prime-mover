@@ -106,6 +106,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      * We should normalize the path under Windows
      * @param array $ret
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemChecks::itNormalizesPathForWindows()
      */
     public function normalizePathForWindows($ret = [])
     {
@@ -243,10 +244,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsTrueWhenAllRequirementsMeet()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsFalseWhenFolderNotCreated() 
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsFalseWhenFileSystemNotInitialized()
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsFalseIfZipDisabled()
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsFalseWheNotComplyingPHPMinimumRequirement() 
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsFalseWhenItDoesNotHaveSystem()
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsFalseWhenItDoesNotHaveFileInfoExtension() 
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsFalseWhenItDoesNotHaveOpenSSLSupport()
      * {@inheritDoc}
      * @see \Codexonics\PrimeMoverFramework\interfaces\PrimeMoverSystemCheck::primeMoverEssentialRequisites()
@@ -264,23 +262,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
             /**
              * WP filesystem check
              */
-            (true === $this->getSystemInitialization()->getMultisiteWpFilesystemInitialized()) &&
-            /**
-             * Check if zip enabled
-             */
-            (true === $this->getSystemFunctions()->primeMoverCheckIfZipEnabled()) &&
-            /**
-             * Check if meeting minimum PHP version requirements
-             */
-            (true === $this->getSystemFunctions()->compliedMinimumRequirement()) &&
-            /**
-             * Check if mbstring enabled
-             */
-            (true === $this->primeMoverCheckIfMbstringEnabled()) &&
-            /**
-             * Check if fileinfo extension loaded
-             */
-            (true === $this->primeMoverCheckIfFileinfoExtensionEnabled())
+            (true === $this->getSystemInitialization()->getMultisiteWpFilesystemInitialized())
             ) {
             $all_requisites_meet = true;
         }

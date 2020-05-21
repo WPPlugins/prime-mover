@@ -670,7 +670,8 @@ class PrimeMoverProgressHandlers
             if (1 === $trackercount) {                
                 do_action('prime_mover_bootup', $process_id, $blog_id, $diffmode, $mode);
                 do_action('prime_mover_log_processed_events', "Tracker count: " . $trackercount . ' BOOT-UP EVENT -DIFF MODE: ' . $diffmode,  $blog_id, $mode, 'commonProgressProcessor', $this);
-                
+                $is_local = $this->getSystemInitialization()->isLocalServer();
+                do_action('prime_mover_log_processed_events', "Local server: " . $is_local ,  $blog_id, $mode, 'commonProgressProcessor', $this);
                 $response['bootup'] = true;
                 return wp_send_json( $response );                
             }

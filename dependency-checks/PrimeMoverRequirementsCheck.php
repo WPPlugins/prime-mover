@@ -127,12 +127,13 @@ class PrimeMoverRequirementsCheck
 
         $phpversion_check = $this->getPHPVersionDependencies()->phpPasses();
         $wpversion_check = $this->getCoreWPDependencies()->wpPasses();        
+        $phpextensions_check = $this->getPHPCoreFunctionDependencies()->extensionsRequisiteCheck();
         $phpfunction_check = $this->getPHPCoreFunctionDependencies()->functionRequisiteCheck();
         $filesystem_check = $this->getFileSystemPermissionChecks()->fileSystemPermissionsRequisiteCheck();
         $pluginfoldername_check = $this->getPluginFolderNameDependency()->slugPasses();
         $coresaltdependency_check = $this->getCoreSaltDependency()->saltPasses();
         
-        if ( $phpversion_check && $wpversion_check && $phpfunction_check && $filesystem_check && $pluginfoldername_check && $coresaltdependency_check) {
+        if ( $phpversion_check && $wpversion_check && $phpextensions_check && $phpfunction_check && $filesystem_check && $pluginfoldername_check && $coresaltdependency_check) {
             $passes = true;
         }
         

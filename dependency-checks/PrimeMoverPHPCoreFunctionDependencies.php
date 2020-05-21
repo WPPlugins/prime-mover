@@ -15,10 +15,22 @@ class PrimeMoverPHPCoreFunctionDependencies
         'hash_hmac', 'openssl_decrypt', 'base64_encode', 'stream_bucket_make_writeable', 'stream_bucket_append', 'stream_filter_register');
     
     /**
+     * Required core extensions
+     * @var array
+     */
+    private $required_extensions = array('zip', 'mbstring', 'fileinfo');
+    
+    /**
      * Missing functions
      * @var array
      */
     private $missing_functions = array();
+    
+    /**
+     * Missing extensions
+     * @var array
+     */
+    private $missing_extensions = array();
     
     /**
      * Gets required core functions
@@ -32,6 +44,15 @@ class PrimeMoverPHPCoreFunctionDependencies
     }
     
     /**
+     * Gets required core extensions
+     * @return array|string[]
+     */
+    public function getRequiredCoreExtensions()
+    {
+        return $this->required_extensions;
+    }
+    
+    /**
      * Gets missing functions
      * @return array
      * @compatible 5.6
@@ -41,6 +62,15 @@ class PrimeMoverPHPCoreFunctionDependencies
         return $this->missing_functions;
     }
 
+    /**
+     * get missing extensions
+     * @return array
+     */
+    public function getMissingExtensions()
+    {
+        return $this->missing_extensions;
+    }
+    
     /**
      * Checks if function exist
      * @param string $function
@@ -57,6 +87,20 @@ class PrimeMoverPHPCoreFunctionDependencies
     }
     
     /**
+     * Check if extension exist
+     * @param string $extension
+     * @return boolean
+     */
+    protected function doExtensionExist($extension = '')
+    {        
+        if (extension_loaded($extension)) {
+            return true;
+        } else {
+            return false;
+        }        
+    }
+    
+    /**
      * Sets missing functions
      * @compatible 5.6
      */
@@ -65,6 +109,18 @@ class PrimeMoverPHPCoreFunctionDependencies
         foreach ( $this->getRequiredCoreFunctions() as $function ) {
             if ( ! $this->isFunctionExist($function) ) {
                 $this->missing_functions[] = $function;
+            }
+        }
+    }
+    
+    /**
+     * Check missing extensions
+     */
+    private function checkMissingExtensions()
+    {
+        foreach ( $this->getRequiredCoreExtensions() as $extension ) {
+            if ( ! $this->doExtensionExist($extension) ) {
+                $this->missing_extensions[] = $extension;
             }
         }
     }
@@ -86,6 +142,26 @@ class PrimeMoverPHPCoreFunctionDependencies
         $missing_functions = $this->getMissingFunctions();
         if ( ! empty( $missing_functions ) ) {
             add_action($notice_hook, array( $this, 'missingCoreFunctions'));
+            return false;
+        } else {
+            return true;
+        }
+    }
+    
+    /**
+     * Check required extensions
+     * @return boolean
+     */
+    public function extensionsRequisiteCheck()
+    {
+        $notice_hook = 'admin_notices';
+        if (is_multisite()) {
+            $notice_hook = 'network_admin_notices';
+        }
+        $this->checkMissingExtensions();
+        $missing_extensions = $this->getMissingExtensions();
+        if ( ! empty($missing_extensions) ) {
+            add_action($notice_hook, array( $this, 'missingCoreExtensions'));
             return false;
         } else {
             return true;
@@ -116,6 +192,34 @@ class PrimeMoverPHPCoreFunctionDependencies
                 ?>
             </ul>
          <p><?php esc_html_e('Please contact your web hosting provider to enable these required PHP functions for you.', 'prime-mover' ); ?></p>
+        </div>
+    <?php
+    }
+    
+    /**
+     * Displays network admin notice for missing core extensions
+     * @compatible 5.6
+     */
+    public function missingCoreExtensions()
+    {
+        $missing_extensions = $this->getMissingExtensions();
+        if ( empty($missing_extensions) ) {
+            return;
+        }
+        ?>
+        <div class="error">        
+         <p><?php printf( esc_html__( 'The %s plugin cannot be activated if these following PHP core extensions are missing', 'prime-mover' ), 
+             '<strong>' . esc_html(PRIME_MOVER_PLUGIN_CODENAME) . '</strong>' )?>:</p>
+            <ul>
+                <?php 
+                foreach ( $this->missing_extensions as $extension ) {
+                ?>
+                    <li><strong><?php echo $extension;?></strong></li>
+                <?php    
+                }
+                ?>
+            </ul>
+         <p><?php esc_html_e('Please contact your web hosting provider to enable these required PHP extensions for you.', 'prime-mover' ); ?></p>
         </div>
     <?php
     }

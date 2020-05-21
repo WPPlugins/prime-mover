@@ -118,7 +118,7 @@ class PrimeMoverValidationUtilities
         add_filter("prime_mover_get_validation_id_prime_mover_refresh_backups", [$this, 'returnValidationRefreshBackups']);
         add_filter("prime_mover_get_validation_id_initialize_usertaxonomy_subsite", [$this, 'returnValidationUserTaxHeaders'], 10);
     }
-
+    
     /**
      * Return validation refresh backups
      * @return string[]

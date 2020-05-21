@@ -434,18 +434,29 @@
 			computeTimeToUpload: function(upload_speed, package_size) {    		
 				var chunk_size = this.calculateChunkSizeBasedOnUploadSpeed(upload_speed);
 				var minutes = (package_size / chunk_size) * (5/60);
-
+                
 				var margin = (0.02) * minutes;
 				minutes = minutes + margin;
-
 				var roundup = this.roundUp(minutes, 0);
-				roundup = roundup * 4;
+				
+				var refresh_factor = this.computeUploadRefreshFactor();
+				roundup = roundup * refresh_factor;				
+				
 				if (roundup < 2) {
 					return roundup + ' ' + prime_mover_js_ajax_renderer.prime_mover_minute_text;
 				} else {
 					return roundup + ' ' + prime_mover_js_ajax_renderer.prime_mover_minutes_text;
 				}
 
+			},
+			/**
+			 * Compute refresh upload factor
+			 */
+			computeUploadRefreshFactor: function() {				
+				var refresh_upload_time = prime_mover_js_ajax_renderer.prime_mover_upload_refresh_interval;
+				var refresh_factor = (1/5) * (refresh_upload_time) * (1/1000);
+				
+				return refresh_factor;
 			},
 			/**
 			 * Round up helper
@@ -459,6 +470,7 @@
 			 * Otherwise false
 			 */
 			measuredUploadSpeed : function(blog_id) {
+				PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Is local: ' + prime_mover_js_ajax_renderer.is_local_server, 'import', 'measuredUploadSpeed');
 				var uploadspeed_identifier = this.generateUniqueIdentifier('import', blog_id, '_uploadSpeedId_' );        	
 				var uploadspeed = false;
 				if (PrimeMoverCoreJsObject.isUniqueIdentifierSet(uploadspeed_identifier)) {
@@ -691,7 +703,14 @@
 						}            	
 					}               
 				}        
-
+                var contact_dev = 'a.js-prime-mover-contact-dev';
+				if ($(contact_dev).length) {
+					if (lock) {
+						$(contact_dev).addClass('prime-mover-disabled-links disabled');           		
+					} else {
+						$(contact_dev).removeClass('prime-mover-disabled-links disabled');         		
+					} 
+				}
 				if ($(upload_label).length ) {
 					if (lock) {
 						$(upload_label).addClass('disabled');     		
@@ -1530,7 +1549,7 @@
 			/**
 			 * Log Processing Error Analysis for debugging purposes
 			 * Enable this constant in wp-config.php
-			 * define('MULTISITE_MIGRATION_JS_ERROR_ANALYSIS', true);
+			 * define('PRIME_MOVER_JS_ERROR_ANALYSIS', true);
 			 * Clear browser cache then retry the upload
 			 * Log is viewable in browser console
 			 */
@@ -1959,7 +1978,6 @@
 				PrimeMoverCoreJsObject[uploadId] = {};
 
 				var uploadrefreshid = this.generateUniqueIdentifier('upload', blog_id);
-
 				PrimeMoverCoreJsObject[uploadrefreshid] = setTimeout(loop, prime_mover_js_ajax_renderer.prime_mover_upload_refresh_interval);
 				var slice_part = 1;
 				function loop() {
@@ -1979,7 +1997,7 @@
 					slice_part++;
 
 					if (end < size) {
-						start += sliceSize;      
+						start += sliceSize;   
 						PrimeMoverCoreJsObject[uploadrefreshid] = setTimeout(loop, prime_mover_js_ajax_renderer.prime_mover_upload_refresh_interval);
 					}
 				}
@@ -2115,7 +2133,6 @@
 							var missing_chunk_to_fix = missing_chunk;	                    	                    
 
 							PrimeMoverCoreJsObject.outputMissingChunkDebugLog( missing_chunk, filesize_under_process, filename_test, sliceSize, chunks, missing_chunk_start, missing_chunk_end );
-
 							PrimeMoverCoreJsObject[uploadrefreshid] = setTimeout(function() { PrimeMoverCoreJsObject.send( piece_missing_chunk, missing_chunk_start, missing_chunk_end, missing_chunk, 
 									chunks, blog_id, file, sliceSize, uploadrefreshid, missing_chunk_to_fix ); }, prime_mover_js_ajax_renderer.prime_mover_upload_refresh_interval);
 
@@ -2127,7 +2144,6 @@
 							var resume_parts_index = myObj_prime_mover_upload_status.resume_parts_index;
 							var resume_filepath = myObj_prime_mover_upload_status.resume_filepath;
 							var resume_chunks = myObj_prime_mover_upload_status.resume_chunks;
-							
 							PrimeMoverCoreJsObject[uploadrefreshid] = setTimeout(function() { PrimeMoverCoreJsObject.send( 0, 0, 0, 0, 
 									0, blog_id, file, sliceSize, uploadrefreshid, 0, resume_parts_index, resume_filepath, resume_chunks ); }, prime_mover_js_ajax_renderer.prime_mover_upload_refresh_interval);							
 
