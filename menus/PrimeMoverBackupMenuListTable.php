@@ -167,7 +167,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      * @see WP_List_Table::no_items()
      */
     public function no_items() {
-        _e( 'No backups found.' );
+        _e( 'No packages found.' );
     }
     
     /**
@@ -336,12 +336,18 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             'date_created' => esc_html__('Date created', 'prime-mover'),
             'package_size' => esc_html__('Package size', 'prime-mover'),  
             'include_users' => esc_html__('Users exported', 'prime-mover'),
-            'restore_backup' => esc_html__('Restore backup', 'prime-mover'),
+            'restore_backup' => esc_html__('Restore package', 'prime-mover'),
             'migrate' => esc_html__('Migrate site', 'prime-mover'),
-            'download' => esc_html__('Download backup', 'prime-mover')
+            'download' => esc_html__('Download package', 'prime-mover')
         ];
         if ( ! is_multisite() ) {
             unset($columns['blog_id'] );
+        }
+        if ( false === apply_filters('prime_mover_is_loggedin_customer', false)) {
+            /**
+             * FREE USER !
+             */    
+            unset($columns['migrate'] );
         }
         return $columns;
     }    
@@ -689,14 +695,16 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     {        
         $target_blog_id = (int) $target_blog_id;
         $blog_id = (int) $blog_id;
-        $link_text = esc_html__('Restore backup', 'prime-mover');
+        $link_text = esc_html__('Restore package', 'prime-mover');
         $url = "#";
         $class = "button disabled prime-mover-menu-button";
         
         if ( false === apply_filters('prime_mover_is_loggedin_customer', false)) {
             
-            $note = esc_html__('Upgrade to PRO to save time restoring backup.', 'prime-mover');              
-            $link_text = esc_html__('PRO version only', 'prime-mover');
+            $url = $this->getPrimeMover()->getSystemFunctions()->getCreateExportUrl($blog_id, true);
+            $class = "button";
+            $note = esc_html__('Use migration tools to upload an existing package. Upgrade to PRO to get all restoration options.', 'prime-mover');              
+            $link_text = esc_html__('Import package', 'prime-mover');
             
         } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id !== $blog_id ) {            
             
@@ -712,7 +720,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             
         } elseif ($this->maybeEnableRestoreLink($package_type)) {
             
-            $note = esc_html__('Click to restore this backup to this site.', 'prime-mover');  
+            $note = esc_html__('Click to restore this package to this site.', 'prime-mover');  
             $url = $this->getRestoreUrl($blog_id, $sanitized_name);
             $class = "button prime-mover-menu-button";            
             

@@ -878,26 +878,23 @@ class PrimeMoverSystemFunctions
      * @param number $blog_id
      * @return string
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfUsingChildTheme()
      */
     public function isUsingChildTheme($blog_id = 0)
     {
         $ret = 'no';
-        
-        //Switch to this blog
+       
         $this->switchToBlog($blog_id);
-        $template_path		= get_template_directory();
-        $stylesheet_path	= get_stylesheet_directory();
+        $template_path = get_template_directory();
+        $stylesheet_path = get_stylesheet_directory();
         if ($template_path !== $stylesheet_path) {
-            //Using child theme
-            $ret	= 'yes';
+            $ret = 'yes';
         }
-        
-        //restore current blog
         $this->restoreCurrentBlog();
         
-        //Return result
         return $ret;
     }
+    
     /**
      * Converts an array diff to a user friendly messages
      * @param array $diff
@@ -1199,6 +1196,7 @@ class PrimeMoverSystemFunctions
      * @param string $path
      * @return boolean
      * @compatible 5.6
+     * @codeCoverageIgnore
      */
     public function checkIfDirectoryIsEmpty($path = '')
     {
@@ -2720,6 +2718,7 @@ class PrimeMoverSystemFunctions
     
     /**
      * Maybe test slow copy
+     * @codeCoverageIgnore
      */
     protected function maybeTestSlowCopy()
     {
@@ -2756,6 +2755,7 @@ class PrimeMoverSystemFunctions
      * @param array $processor_array
      * @param array $pending_to_copy
      * @return void|\WP_Error
+     * @codeCoverageIgnore
      */
     public function recurseCopy($src = '', $dst = '', $processor_array = [], $pending_to_copy = [], $identifier = []) {
         $dir = opendir($src);
@@ -2798,6 +2798,7 @@ class PrimeMoverSystemFunctions
      * File put contents wrapper - append mode
      * @param string $path
      * @param string $data
+     * @codeCoverageIgnore
      */
     public function filePutContentsAppend($path = '', $data = '')
     {
@@ -2813,6 +2814,7 @@ class PrimeMoverSystemFunctions
      * @param string $prefix
      * @param string $str
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itRemovesDbPrefix()
      */
     public function removePrefix($prefix = '', $str = '')
     {
@@ -2830,6 +2832,7 @@ class PrimeMoverSystemFunctions
      * Checks if its a HEAD request
      * @param array $input_server
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfHeadRequest() 
      */
     public function isHeadRequest($input_server = [])
     {
@@ -2838,5 +2841,35 @@ class PrimeMoverSystemFunctions
         }
         
         return ('HEAD' === strtoupper($input_server['REQUEST_METHOD']));
+    }
+    
+    /**
+     * Get create export URL
+     * @param number $blog_id
+     * @param boolean $dashboard_mode
+     * @return string
+     */
+    public function getCreateExportUrl($blog_id = 0, $dashboard_mode = false)
+    {
+        $migration_tools = $this->getSystemInitialization()->getMigrationToolsUrl();
+        
+        if ($dashboard_mode) {
+            $params = ['action' => 'blogs'];
+        } else {
+            
+            $params = [
+                'blog_id' => $blog_id,
+                'action' => 'prime_mover_create_backup_action',
+            ];
+        }
+        
+        if ($dashboard_mode && ! is_multisite() && isset($params['action'] ) ) {
+            unset($params['action']);
+        }
+        
+        if (is_multisite()) {
+            $params['s'] = $blog_id;
+        }
+        return esc_url(add_query_arg($params, $migration_tools));
     }
 }

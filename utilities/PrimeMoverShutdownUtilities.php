@@ -149,8 +149,7 @@ class PrimeMoverShutdownUtilities
      * Get Processed blog ID
      * @return number
      * @compatibility 5.6
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDeletesPackageOnFatalError() 
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDoesNotDeletePackageUserCreatedPackage()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverShutdownUtilities::itGetsProcessedBlogId()
      */
     public function primeMoverGetProcessedID() 
     {

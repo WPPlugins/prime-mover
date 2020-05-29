@@ -292,7 +292,9 @@ class PrimeMoverValidationHandlers
         }
         
         $blog_id = $this->analyzeBlogId($sanitized, $blog_id);
-        $this->getMultisteMigration()->getSystemInitialization()->setImportBlogID($blog_id);
+        if ($blog_id) {
+            $this->getMultisteMigration()->getSystemInitialization()->setImportBlogID($blog_id);
+        }        
         $this->logBeforeValidation($blog_id, $mode, $sanitized, $validation_protocol);
         
         foreach ($sanitized as $input_parameter => $input_data) {
@@ -470,15 +472,29 @@ class PrimeMoverValidationHandlers
     }
     
     /**
+     * Get shutdown utilities
+     * @return \Codexonics\PrimeMoverFramework\utilities\PrimeMoverShutdownUtilities
+     */
+    public function getShutDownUtilities()
+    {
+        return $this->getMultisteMigration()->getImporter()->getCliArchiver()->getShutDownUtilities();
+    }
+    
+    /**
      * Analyze blog id depending in scenarios
      * @param array $sanitized
      * @param number $blog_id
      * @return number
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverValidationHandlers::itAnalyzesBlogID()
      */
     private function analyzeBlogId($sanitized = [], $blog_id = 0)
     {
         if ($blog_id) {
             return $blog_id;
+        }
+        $processed_blog_id = $this->getShutDownUtilities()->primeMoverGetProcessedID();
+        if ($processed_blog_id) {
+            return $processed_blog_id;
         }
         if ( ! empty($sanitized['multisite_blogid_to_export'])) {
             return (int)$sanitized['multisite_blogid_to_export'];

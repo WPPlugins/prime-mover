@@ -144,7 +144,7 @@ class PrimeMoverBackupMenus
             return;
         }
     ?>
-        <a href="<?php echo esc_url($refresh_url); ?>" class="button prime-mover-refresh-backups"><?php esc_html_e('Refresh backups', 'prime-mover'); ?></a>
+        <a href="<?php echo esc_url($refresh_url); ?>" class="button prime-mover-refresh-backups"><?php esc_html_e('Refresh packages', 'prime-mover'); ?></a>
     <?php     
     }
     
@@ -281,7 +281,7 @@ class PrimeMoverBackupMenus
             'prime_mover_backup_menu_js',
             'prime_mover_js_backups_renderer',
             apply_filters( 'prime_mover_js_backups_renderer', [
-                'deleteBackupFileWarning' => esc_js(__('Are you sure you want to delete these backups?', 'prime-mover')),
+                'deleteBackupFileWarning' => esc_js(__('Are you sure you want to delete these packages?', 'prime-mover')),
                 'cancelbutton' => esc_js(__( 'Cancel', 'prime-mover' )),
                 'deletebutton' => esc_js(__( 'Yes', 'prime-mover' )),
                 'backup_menu_url' => esc_url($backup_menu_url)
@@ -297,26 +297,7 @@ class PrimeMoverBackupMenus
      */
     protected function getCreateExportUrl($blog_id = 0, $dashboard_mode = false)
     {
-        $migration_tools = $this->getSystemInitialization()->getMigrationToolsUrl();        
-        
-        if ($dashboard_mode) {            
-            $params = ['action' => 'blogs'];        
-        } else {
-            
-            $params = [
-                'blog_id' => $blog_id,
-                'action' => 'prime_mover_create_backup_action',
-            ];
-        }
-        
-        if ($dashboard_mode && ! is_multisite() && isset($params['action'] ) ) {
-            unset($params['action']);
-        }
-        
-        if (is_multisite()) {
-            $params['s'] = $blog_id;
-        }
-        return esc_url(add_query_arg($params, $migration_tools));
+        return $this->getSystemFunctions()->getCreateExportUrl($blog_id, $dashboard_mode);
     }
     
     /**
@@ -347,7 +328,7 @@ class PrimeMoverBackupMenus
             
         }
         
-        return '<a title="' . $note . '" href="' . $url . '" class="' . $class . '">' . esc_html__('Add New Backup', 'prime-mover') . '</a>';
+        return '<a title="' . $note . '" href="' . $url . '" class="' . $class . '">' . esc_html__('Create new package', 'prime-mover') . '</a>';
     }
     
     /**
@@ -384,7 +365,7 @@ class PrimeMoverBackupMenus
         }
         ?>
       <div class="wrap prime-mover-backup-menu-wrap">
-         <h1 class="wp-heading-inline"><?php esc_html_e('Prime Mover Backups', 'prime-mover')?></h1>
+         <h1 class="wp-heading-inline"><?php esc_html_e('Prime Mover Packages', 'prime-mover')?></h1>
          <?php echo $this->getAddNewBackupMarkup($blog_id); ?>
          <?php 
          if ($this->getBackupUtilities()->blogIsUsable($blog_id)) {
@@ -397,28 +378,12 @@ class PrimeMoverBackupMenus
         <div id="icon-users" class="icon32"><br/></div>        
         <div class="prime-mover-backupmenu-notes-div">
             <p>
-                <?php printf(esc_html__('This page shows all the backups controlled by %s', 'prime-mover'), '<strong>' . PRIME_MOVER_PLUGIN_CODENAME . '</strong>');?>.
+                <?php printf(esc_html__('This page shows all the packages controlled by %s', 'prime-mover'), '<strong>' . PRIME_MOVER_PLUGIN_CODENAME . '</strong>');?>.
                 <?php if ($export_path_exist) { ?> 
-                <?php esc_html_e('This is the current site backup path:', 'prime-mover'); ?> 
+                <?php esc_html_e('This is the current site package path:', 'prime-mover'); ?> 
                 <tt><code><?php echo $blogexport_path; ?></code></tt>
                 <?php } ?>
             </p> 
-            
-            <p>
-                <?php printf(esc_html__('In %s , you can change this backup location to any preferred path such as outside the web root for better security. You can upload Prime Mover zip backups on this path and it will be automatically detected on this page.', 'prime-mover'), 
-                '<tt><a class="prime-mover-note-link" href="' . esc_url($pro_url) . '">' . PRIME_MOVER_PLUGIN_CODENAME . ' Pro' . '</a></tt>'); ?>
-                <?php printf(esc_html__('Free version allows you to %s, %s and %s backups in this page. 
-In %s version, you can restore backup or migrate to another site (single site or multisite) by downloading the backup first to your Desktop.', 'prime-mover'), 
-                '<em>' . esc_html__('create', 'prime-mover') . '</em>', '<em>' . esc_html__('download', 'prime-mover') . '</em>', '<em>' . esc_html__('delete', 'prime-mover') . '</em>', '<strong>' . esc_html__('FREE', 'prime-mover') . '</strong>'); ?>
-                 And then go to <tt class="prime-mover-tt"><a class="prime-mover-note-link" href="<?php echo esc_url($migration_tools);?>"><?php echo  $tools_text; ?></a></tt>.
-           </p>
-
-            <p>
-                <?php printf(esc_html__('%s version saves you time restoring backup directly using %s column.', 'prime-mover'), '<strong>PRO</strong>', '<em>' . esc_html__('Restore backup', 'prime-mover') . '</em>'); ?> 
-                <?php printf(esc_html__('Or you can migrate directly to another single-site / multisite using direct %s using %s column. You can also secure backups with encryption.'),
-                '<tt><a class="prime-mover-note-external-link" target="_blank" href="' . $remote_url_doc . '">' . esc_html__('server-to-server API communication', 'prime-mover') . '</a></tt>', 
-                '<em>' . esc_html__('Migrate site', 'prime-mover') . '</em>') ?>. 
-            </p>
         </div>
         
         <!-- Forms are NOT created automatically, so you need to wrap the table in one to use features like bulk actions -->
@@ -524,7 +489,7 @@ In %s version, you can restore backup or migrate to another site (single site or
             $required_cap = 'manage_options';
         }
         
-        add_submenu_page( 'migration-panel-settings', esc_html__('Backups', 'prime-mover'), esc_html__('Backups', 'prime-mover'),
+        add_submenu_page( 'migration-panel-settings', esc_html__('Packages', 'prime-mover'), esc_html__('Packages', 'prime-mover'),
             $required_cap, 'migration-panel-backup-menu', [$this, 'addBackupsMenuPageCallBack']);
     }   
 }

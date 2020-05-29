@@ -1349,7 +1349,9 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function setImportBlogID($blog_id = 0) 
     {
-        $this->import_blog_id = $blog_id;        
+        if ($blog_id) {
+            $this->import_blog_id = $blog_id; 
+        }               
     }
     
     /**

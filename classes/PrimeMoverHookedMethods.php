@@ -468,12 +468,14 @@ class PrimeMoverHookedMethods
      */
     public function singleSiteMigrationCallBack()
     {
+        $backups_menu_url = $this->getSystemFunctions()->getBackupMenuUrl();
     ?>
         <div class="wrap">
-           <h1><?php esc_html_e( 'Migration Tools', 'prime-mover' ); ?></h1>
+           <h1 class="wp-heading-inline"><?php esc_html_e( 'Migration Tools', 'prime-mover' ); ?></h1>
+           <a title="<?php esc_attr_e('Go to package manager', 'prime-mover');?>" href="<?php echo esc_url($backups_menu_url);?>" class="page-title-action"><?php esc_html_e('Go to Package Manager', 'prime-mover');?></a>
            <div class="card">              
                  <div class="prime_mover_exporter_block">  
-                 <h2><?php esc_html_e( 'Export / Backup', 'prime-mover' ); ?></h2>             
+                 <h2><?php esc_html_e( 'Export site', 'prime-mover' ); ?></h2>             
                      <div class="notice-large highlight prime-mover-helper-export-text">
                         <p><em><?php echo esc_html__( 'Export this site to any format. Please do not refresh or navigate away from this page while export is ongoing.', 
                              'prime-mover' ); 
@@ -486,9 +488,9 @@ class PrimeMoverHookedMethods
           </div>    
           <div class="card">             
                  <div class="prime_mover_importer_block">    
-                 <h2><?php esc_html_e( 'Import / Restore', 'prime-mover' ); ?></h2> 
+                 <h2><?php esc_html_e( 'Import package', 'prime-mover' ); ?></h2> 
                      <div class="notice-large highlight prime-mover-helper-export-text">
-                        <p><em><?php echo esc_html__( 'Migrate a new site or backup. Please do not refresh or navigate away from this page while import is ongoing.', 
+                        <p><em><?php echo esc_html__( 'Migrate a site package. Please do not refresh or navigate away from this page while import is ongoing.', 
                              'prime-mover' ); 
                          ?></em></p>                                               
                      </div>                                                                        

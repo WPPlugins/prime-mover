@@ -1061,11 +1061,11 @@
 					type: 'post',		 			            
 					data: data,
 					retryLimit : prime_mover_js_ajax_renderer.prime_mover_retry_limit,
-					success: function( response ) {	
+					success: function( response ) {
 						data.trackercount++; 
 						PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Generic success response received for progress ajax.', mode, 'progressAjax');
 						PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, response, mode, 'progressAjax');
-						if (PrimeMoverCoreJsObject.prime_mover_is_js_object(response)) {
+						if (PrimeMoverCoreJsObject.prime_mover_is_js_object(response)) {							
 							if ( 'import' === mode ) {
 								var status = response.import_status;
 							} else {
@@ -1094,9 +1094,32 @@
 							if (pulse) {
 								PrimeMoverCoreJsObject[refreshid] = setTimeout(function() { PrimeMoverCoreJsObject.progressAjax(data, mode, blog_id, progress_identifier, refreshid); }, progress_interval);	 	    	 		
 							}	            		
-						} else {
-							var pulse = true;
-							PrimeMoverCoreJsObject[refreshid] = setTimeout(function() { PrimeMoverCoreJsObject.progressAjax(data, mode, blog_id, progress_identifier, refreshid); }, progress_interval);	 	    	 			            		
+						} else {							
+							data.noresponsecount++;		
+							var msg = prime_mover_js_ajax_renderer.prime_mover_progress_error_message;							
+							if ('string' === typeof response) {
+								msg = msg.replace('{{PROGRESSSERVERERROR}}', response);
+								msg = msg.replace('{{BLOGID}}', blog_id);
+							}							
+							
+							clearprogressspans = true;							
+							if (data.noresponsecount <= this.retryLimit) {                                
+								var pulse = true;
+								PrimeMoverCoreJsObject[refreshid] = setTimeout(function() { PrimeMoverCoreJsObject.progressAjax(data, mode, blog_id, progress_identifier, refreshid); }, 7000);	 	                         
+
+							} else if (data.noresponsecount > this.retryLimit ) {
+
+								PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'The NO RESPONSE progress ajax request has reached a retry limit.', mode, 'progressAjax');
+								PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Limit try count: ' + data.noresponsecount, mode, 'progressAjax');
+								PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Retry limit: ' + this.retryLimit, mode, 'progressAjax');
+
+								PrimeMoverCoreJsObject.stop_interval_clear_progress_text( blog_id, true, mode, true );
+								var uploaderror_selector = PrimeMoverCoreJsObject.getGenericFailSelector(blog_id);
+								if ( false === PrimeMoverCoreJsObject.dialogIsOpen(uploaderror_selector, true) ) {               			              		
+									PrimeMoverCoreJsObject.user_notices( uploaderror_selector, blog_id, mode, clearprogressspans, msg );
+								}
+								PrimeMoverCoreJsObject.lockDownButtons(blog_id, false);
+							}						 	    	 			            		
 						}
 					},
 					error : function(xhr, textStatus, errorThrown ) {
@@ -1173,6 +1196,7 @@
 
 				data.trackercount = 1;
 				data.errorcount = 0;
+				data.noresponsecount = 0;
 				data.diffmode = diffmode;
 
 				PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Progress triggered, starting progress ajax...', mode, 'prime_mover_track_progress'); 
@@ -2526,17 +2550,16 @@
 							ajaxData.set( 'prime_mover_next_import_method', next_method);	
 							ajaxData.set( 'prime_mover_current_import_method', current_method);
 							ajaxData.set( 'unzipped_directory', unzipped_directory);
-							ajaxData.set( 'process_id', process_id);
-
+							ajaxData.set( 'process_id', process_id);							
 							setTimeout(function() { PrimeMoverCoreJsObject.import_handler(blog_id, filepath, retry_times, ajaxData); }, 1000);	 	    		
-						}	     
+						} 	     
 					},
 					error : function(xhr, textStatus, errorThrown ) {	
 						var mode = 'import';
 						var refreshid = PrimeMoverCoreJsObject.generateUniqueIdentifier( mode, blog_id );
 						if ( false === PrimeMoverCoreJsObject[refreshid] ) {
 							return;
-						}
+						}						
 						this.tryCount++;
 						var import_ajax_handler_object = this;	 
 						PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Error found on import_handler() ajax request, starting error handling and retrying..', mode, 'import_handler');	            	
@@ -2604,8 +2627,7 @@
 				msg = msg.replace('{{BLOGID}}', blog_id);
 				msg = msg.replace('{{IMPORTMETHODWITHERROR}}', current_method);				
 				msg = msg.replace('{{RETRYSECONDS}}', seconds_per_retry);
-				msg = msg.replace('{{FIXEDSECONDS}}', seconds_per_retry);
-				
+				msg = msg.replace('{{FIXEDSECONDS}}', seconds_per_retry);				
 				
 				var clearprogressspans = true;	    	     
 				if (total_time_spent_retrying > retryLimit) {			

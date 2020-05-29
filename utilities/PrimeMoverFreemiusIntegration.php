@@ -389,14 +389,14 @@ class PrimeMoverFreemiusIntegration
                </div>                                      
                      <p><a href="<?php echo esc_url($migration_tools);?>" class="button button-primary"><?php printf( esc_html__('Go to %s', 'prime-mover'), $target); ?></a></p>                  
                      
-         <h2><?php esc_html_e( 'Backups', 'prime-mover' ); ?></h2> 
+         <h2><?php esc_html_e( 'Packages', 'prime-mover' ); ?></h2> 
               <?php 
               $backups_menu_url = $this->getSystemFunctions()->getBackupMenuUrl();
               ?>                
               <div class="notice-large highlight">
-                    <p><?php esc_html_e('Manage your backups - download, export, restore, delete, etc.', 'prime-mover'); ?>.</p>
+                    <p><?php esc_html_e('Manage your packages - download, export, restore, delete, etc.', 'prime-mover'); ?>.</p>
                </div>                                      
-                     <p><a href="<?php echo esc_url($backups_menu_url);?>" class="button button-primary"><?php esc_html_e('Go to Backups', 'prime-mover'); ?></a></p>                                                     
+                     <p><a href="<?php echo esc_url($backups_menu_url);?>" class="button button-primary"><?php esc_html_e('Go to Packages', 'prime-mover'); ?></a></p>                                                     
           </div>   
           
           <?php if ( ! $pro ) : ?>
@@ -404,13 +404,13 @@ class PrimeMoverFreemiusIntegration
                 <h2><?php esc_html_e( 'Upgrade to Pro Version', 'prime-mover' ); ?></h2>             
                  <div class="notice-large highlight">
                          <?php if (is_multisite() ) : ?>  
-                              <p><?php esc_html_e( 'Migrate so much faster and secure your migration with database / media files encryption. Plus many more useful features you can get with Pro version. 
+                              <p><?php esc_html_e( 'Migrate faster and secure your migration with database / media files encryption. Plus many more useful features you can get with Pro version. 
                              Click the button below to compare FREE and PRO plans.', 'prime-mover' );?></p>        
                          <?php else : ?>                                                  
                               <?php 
                               $free_trial = admin_url('admin.php?page=migration-panel-settings-pricing&trial=true');
                               ?>
-                              <p><?php printf(esc_html__( 'Migrate so much faster and secure your migration with database / media files encryption. %s.', 'prime-mover' ), '<a href="' . $free_trial . '">' . esc_html__('Start your 14-days FREE trial now', 'prime-mover') . '</a>');?> 
+                              <p><?php printf(esc_html__( 'Migrate faster and secure your migration with database / media files encryption. %s.', 'prime-mover' ), '<a href="' . $free_trial . '">' . esc_html__('Start your 14-days FREE trial now', 'prime-mover') . '</a>');?> 
                               </p>                                                    
                          <?php endif; ?>
                  </div>                                      

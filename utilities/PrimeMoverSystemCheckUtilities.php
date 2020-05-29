@@ -886,4 +886,28 @@ class PrimeMoverSystemCheckUtilities
         
         return [$index, $bytes_offset];
     }
+    
+    /**
+     * Get max allowed packet
+     * @return boolean|number
+     */
+    public function getMaxAllowedPacket()
+    {
+        global $wpdb;
+        $result = $wpdb->get_row("SHOW VARIABLES LIKE 'max_allowed_packet'", ARRAY_N);
+        if ( ! is_array($result) ) {
+            return false;
+        }
+        if (empty($result[0]) || empty($result[1])) {
+            return false;
+        }
+        if ('max_allowed_packet' !== $result[0]) {
+            return false;
+        }
+        $max_allowed_packet = (int)$result[1];
+        if ( ! $max_allowed_packet ) {
+            return false;
+        }
+        return $max_allowed_packet;        
+    }
 }

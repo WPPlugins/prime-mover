@@ -231,6 +231,7 @@ class PrimeMoverBackupUtilities
      * Checks if blog is usable provided by blog ID
      * @param number $blog_id
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupUtilities::itChecksIfBlogIdIsUsable()
      */
     public function blogIsUsable($blog_id = 0)
     {

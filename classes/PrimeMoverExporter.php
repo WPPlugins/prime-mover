@@ -1201,7 +1201,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Encrypt dB on export if requested or applicable
      * @param string $db_encryption_key
      * @param array $ret
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itDumpsDbforExportWhenAllSet()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itMaybeEncryptDbIfRequested() 
      * @audited
      */
     private function maybeEncryptDbIfRequested($db_encryption_key = '', $ret = [])
@@ -1658,6 +1658,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Write other files on footprint config
      * @param array $ret
      * @param number $blogid_to_export
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itWritesOtherFiles()
      */
     public function writeOtherFiles($ret = [], $blogid_to_export = 0)
     {
@@ -1674,6 +1675,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Footprint archiving helper
      * @param array $ret
      * @param string $tmp_folderpath
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itGeneratesExportFootPrintHelper()
      */
     public function generateExportFootPrintHelper($ret = [], $source = '')
     {
@@ -1734,6 +1736,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @see PrimeMoverExport::zippedFolder()
      * @compatible 5.6
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itZipsFolder() 
      */
     public function zippedFolder($ret = [], $blogid_to_export = 0, $start_time = 0)
     {        
@@ -1950,6 +1953,7 @@ class PrimeMoverExporter implements PrimeMoverExport
     }   
     
     /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itSavesExportProgressData() 
      * Save and return export progress data
      * @audited
      * @param array $ret
@@ -2011,6 +2015,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @audited
      * @param array $ret
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itCleansUpProgressForFinalReturn()
      */
     protected function cleanUpProgressForFinalReturn($ret = [])
     {        

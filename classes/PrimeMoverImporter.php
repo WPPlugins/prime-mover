@@ -1143,8 +1143,7 @@ class PrimeMoverImporter implements PrimeMoverImport
             do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', $current_func, $this, true);
            
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $next_func, $current_func);
-        }
-        
+        }        
         
         $this->getSystemInitialization()->setSlowProcess();
         if ( ! empty($ret['error'] ) ) {
@@ -1231,18 +1230,19 @@ class PrimeMoverImporter implements PrimeMoverImport
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return false;
         }
-        
+        $max_allowed_packet_error = false;
         $target_path = $restore_commands['target_path'];
         $decrypt = $restore_commands['decrypt'];
+        
+        $max_allowed_packet = $this->getSystemChecks()->getSystemCheckUtilities()->getMaxAllowedPacket();        
+        do_action('prime_mover_log_processed_events', "Database restoration max allowed packet value is $max_allowed_packet" , $blogid_to_import, 'import', __FUNCTION__, $this);
         
         $handle = @fopen($target_path, 'r');
         if ( ! $handle) {
             $return['error'] = esc_html__('Unable to open database file.', 'prime-mover');
             return $return;
-        }
-        
-        if ( ! empty($ret['database_read_offset']) ) {
-            
+        }        
+        if ( ! empty($ret['database_read_offset']) ) {            
             fseek($handle, $ret['database_read_offset']);
         }        
         
@@ -1269,8 +1269,7 @@ class PrimeMoverImporter implements PrimeMoverImport
         $percent = 0;
         if ( ! empty($ret['percent_db_imported'] ) ) {
             $percent = $ret['percent_db_imported'];
-        }
-        
+        }        
         while(!feof($handle)){
             
             $line = fgets($handle);            
@@ -1284,7 +1283,7 @@ class PrimeMoverImporter implements PrimeMoverImport
             if ($decrypt) {
                 $line = apply_filters('prime_mover_decrypt_data', $line);
             }
-            
+            $string_byte = 0;
             $line = apply_filters('prime_mover_filter_sql_data', $line, $ret);
             if (substr($line, 0, 2) == '--' || $line == '') {
                 continue;
@@ -1293,7 +1292,12 @@ class PrimeMoverImporter implements PrimeMoverImport
             $templine .= $line;
             $executed = false;
             if (substr(trim($line), -1, 1) == ';') {
-                               
+                $string_byte = mb_strlen($templine, '8bit');
+                $string_byte = (int)$string_byte;
+                if ($max_allowed_packet && $string_byte > $max_allowed_packet) {
+                    $max_allowed_packet_error = true;
+                    break;
+                }
                 $wpdb->query($templine);                
                 $templine = '';
                 $executed = true;                
@@ -1313,8 +1317,12 @@ class PrimeMoverImporter implements PrimeMoverImport
             }
         }
         
-        $return['import_db_done'] = true;        
-        fclose($handle);
+        fclose($handle);        
+        if ($max_allowed_packet_error) {
+            $return['error'] = sprintf(esc_html__('Error: Your MySQL server max_allowed_packet size is insufficient. Please consider increasing this above %d bytes.'), $max_allowed_packet);
+        } else {
+            $return['import_db_done'] = true;
+        }     
         
         return $return;
     }

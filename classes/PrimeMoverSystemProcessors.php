@@ -583,6 +583,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         }
         if (true === $all_clear) {
             $this->getProgressHandlers()->initializeProgressTracker($blogid_to_import, 'import');
+            $this->getSystemInitialization()->setImportBlogID($blogid_to_import);
             if (! isset($ret['diff'])) {
                 $import_progress = $this->getProgressHandlers()->getTrackerProgressNonCached($blogid_to_import, 'import');
                 if (! $import_initiated && $import_progress && 'boot' !== $import_progress) {
@@ -624,7 +625,6 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             $stop_tracking = false;
 
             if (isset($results['error'])) {
-
                 do_action('prime_mover_log_processed_events', 'Import error found', $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
                 $stop_tracking = true;
                 $status = 'stoptracking';
@@ -800,7 +800,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
 
         if (true === $all_clear) {
             $export_options_array = [];
-
+            $this->getSystemInitialization()->setExportBlogID($blogid_to_export);
             $this->getProgressHandlers()->initializeProgressTracker($blogid_to_export, 'export');
             do_action('prime_mover_before_doing_export', $blogid_to_export, $export_initiated);
             if (! $export_initiated) {
@@ -894,7 +894,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         
         $out = '';
         $out .= esc_js(__('Export downloaded.', 'prime-mover'));
-        $out .= ' <a href="' . $backup_menu_site . '" class="prime-mover-export-directory-path" title="' . esc_attr($this->getSystemInitialization()->getMultisiteExportFolder()) . '">' . esc_html__('Backup Saved !', 'prime-mover') . '</a>';
+        $out .= ' <a href="' . $backup_menu_site . '" class="prime-mover-export-directory-path" title="' . esc_attr($this->getSystemInitialization()->getMultisiteExportFolder()) . '">' . esc_html__('Package Saved !', 'prime-mover') . '</a>';
         
         return $out;
     }
@@ -908,6 +908,8 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         if (empty($ret['error'])) {
             return;
         }
+        global $wpdb;
+        $wpdb->query("UNLOCK TABLES;");
         $validation_error = print_r($ret['error'], true);
         do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => $validation_error] );
         wp_die();

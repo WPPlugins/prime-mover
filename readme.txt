@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.4
 Requires PHP: 5.6
-Stable tag: 1.1.1
+Stable tag: 1.1.2
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -88,6 +88,13 @@ For more common questions, please read the [plugin FAQ listed in the developer s
 Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
+
+= 1.1.2 =
+
+* Fixed: Uncaught error max_allowed_packet on importing database.
+* Fixed: Restoring package in package management page is not clear.
+* Usability: Updated plugin texts for clarity.
+* Fixed: Uncaught error on null text response.
 
 = 1.1.1 =
 
