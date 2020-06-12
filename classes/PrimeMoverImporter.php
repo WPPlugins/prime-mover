@@ -1439,6 +1439,7 @@ class PrimeMoverImporter implements PrimeMoverImport
     
     /**
      * Kill blocking processes to Drop and Rename statements
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itKillsBlockingProcesses()
      */
     private function killBlockingProcesses()
     {       
@@ -1681,13 +1682,14 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @return mixed[]
      * @compatible 5.6
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itConvertsOldTableNamesToNew() 
      */
     private function convertOldTableNamesToNew($ret = [], $clean_tables = [])
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        $converted = array();
+        $converted = [];
         if (! empty($clean_tables)) {            
             foreach ($clean_tables as $original_table_name) {
                 $new_table_name = str_replace($ret['origin_db_prefix'], $ret['target_db_prefix'], $original_table_name);
@@ -1890,7 +1892,8 @@ class PrimeMoverImporter implements PrimeMoverImport
             return;
         }
         
-        $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);     
+        $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);  
+        $ret['completion_text'] = esc_html__('Your site has been restored successfully', 'prime-mover');
         list($current_func, $previous_func, $next_func) = $this->getSystemInitialization()->getProcessMethods(__FUNCTION__, 'import');
         
         if ( ! empty($ret['error'] ) ) {                        
@@ -1946,6 +1949,7 @@ class PrimeMoverImporter implements PrimeMoverImport
         $this->getSystemFunctions()->restoreCurrentBlog();        
         
         if ( ! empty($ret['srch_rplc_completed'] ) ) {  
+            $ret['completion_text'] = esc_html__('Your site has been migrated successfully', 'prime-mover');
             do_action('prime_mover_log_processed_events',"Search replace COMPLETED check #2, moving to next process.", $blogid_to_import, 'import', $current_func, $this);
             $ret = $this->getSystemFunctions()->doMemoryLogs($ret, $current_func, 'import', $blogid_to_import); 
            
@@ -1962,6 +1966,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param array $ret
      * @param number $blogid_to_import
      * @param array $replaceables
+     * @codeCoverageIgnore
      */
     private function logSearchReplaceParameters($ret = [], $blogid_to_import = 0, $replaceables = [])
     {        

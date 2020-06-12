@@ -1,9 +1,6 @@
 <?php
 namespace Codexonics\PrimeMoverFramework\menus;
 
-if ( !class_exists( 'WP_List_Table' ) ) {
-    require_once( '/home/emerson/sourcecode/wordpress_experiment/wp-admin/includes/class-wp-list-table.php' );
-}
 /*
  * This file is part of the Codexonics.PrimeMoverFramework package.
  *
@@ -244,7 +241,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     
     public function column_download($item)
     {
-        return '<a class="button prime-mover-menu-button" href="' . esc_url($item['download_url']) . '" title="' . 
+        return '<a class="button prime-mover-menu-button prime-mover-download-button-backup js-prime-mover-download-button-backup" href="' . esc_url($item['download_url']) . '" title="' . 
             esc_attr__('Download this package to your Desktop', 'prime-mover') . '">' . esc_html__('Download', 'prime-mover') . '</a>';        
     }
 
@@ -269,7 +266,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             $url = $item['download_url'];
             $note = sprintf(esc_attr__('Copy restore URL to clipboard to migrate this to another %s', 'prime-mover'), $item['package_type']);
             
-            $class = "button prime-mover-menu-button js-prime-mover-copy-clipboard-menu prime-mover-copy-clipboard-menu-button";
+            $class = "button prime-mover-menu-button js-prime-mover-clipboard-button-responsive js-prime-mover-copy-clipboard-menu prime-mover-copy-clipboard-menu-button";
             $link_text = esc_html__('Copy restore URL', 'prime-mover');
             $data_clipboard_id = esc_attr($item['sanitized_package_name']);
             $clipboard_span = '<span id="' . $data_clipboard_id . '" class="prime-mover-clipboard-key-confirmation-menu js-prime-mover-copy-clipboard-menu">' . esc_html__('Copied', 'prime-mover') . ' !' . '</span>';           
@@ -580,7 +577,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         $backups_array = $this->getBackupUtilities()->getValidatedBackupsArrayInDb($option_name);
         $backups_hash_db = $this->getBackupUtilities()->getBackupsHashInDb($backups_array, $blog_id);
         
-        if ( $this->getBackupUtilities()->maybeRefreshBackupData($backups_hash_db, $current_backup_hash) ) {
+        if ( $this->getBackupUtilities()->maybeRefreshBackupData($backups_hash_db, $current_backup_hash, true) ) {
             $refresh = true;
         }
         
@@ -612,7 +609,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             
             $package_type = $this->getPackageType($target_blog_id);
             $backup_array['package_type'] = $package_type;
-            $backup_array['restore_backup'] = $this->getRestoreUrlMarkup($blog_id, $sanitized_name, $package_type, $target_blog_id);
+            $backup_array['restore_backup'] = $this->getRestoreUrlMarkup($blog_id, $sanitized_name, $package_type, $target_blog_id, $backup_meta['filepath']);
             
             $backup_array['target_blog_id'] = $target_blog_id;
             $backup_array['download_url'] = $this->getComponentUtilities()->generateDownloadURLForClipBoard($sanitized_name, $blog_id);
@@ -689,47 +686,63 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      * @param string $sanitized_name
      * @param string $package_type
      * @param number $target_blog_id
+     * @param string $backup_filepath
      * @return string
      */
-    protected function getRestoreUrlMarkup($blog_id = 0, $sanitized_name = '', $package_type = '', $target_blog_id = 0)
+    protected function getRestoreUrlMarkup($blog_id = 0, $sanitized_name = '', $package_type = '', $target_blog_id = 0, $backup_filepath = '')
     {        
         $target_blog_id = (int) $target_blog_id;
         $blog_id = (int) $blog_id;
+        
         $link_text = esc_html__('Restore package', 'prime-mover');
         $url = "#";
-        $class = "button disabled prime-mover-menu-button";
+        $class = "button disabled js-prime-mover-restore-icon prime-mover-menu-button";
         
-        if ( false === apply_filters('prime_mover_is_loggedin_customer', false)) {
+        if (!is_multisite() && 'single-site' === $package_type && false === apply_filters('prime_mover_is_loggedin_customer', false)) {            
+            list($url, $class, $note, $link_text) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath);
             
-            $url = $this->getPrimeMover()->getSystemFunctions()->getCreateExportUrl($blog_id, true);
-            $class = "button";
-            $note = esc_html__('Use migration tools to upload an existing package. Upgrade to PRO to get all restoration options.', 'prime-mover');              
-            $link_text = esc_html__('Import package', 'prime-mover');
+        } elseif (!is_multisite() && 'multisite' === $package_type) {           
+            $note = sprintf(esc_html__('You cannot restore a %s package to a %s configuration.', 'prime-mover'), $package_type, $this->getCurrentSiteType());
+            
+        } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id === $blog_id && false === apply_filters('prime_mover_is_loggedin_customer', false)) {            
+            list($url, $class, $note, $link_text) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath);
             
         } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id !== $blog_id ) {            
-            
             $note = sprintf(esc_html__('You cannot restore a multisite package with blog ID of %d to a subsite with blog ID of %d', 'prime-mover'), $target_blog_id, $blog_id);                        
             
-        } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id === $blog_id && ! get_blogaddress_by_id($blog_id)) {        
-           
+        } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id === $blog_id && ! get_blogaddress_by_id($blog_id)) {           
             $note = sprintf(esc_html__('Subsite with blog ID: %d does not exist, please create the site first.', 'prime-mover'), $blog_id);                       
         
-        } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id === $blog_id && false === apply_filters('prime_mover_multisite_blog_is_licensed', false, $blog_id)) {            
+        } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id === $blog_id && false === apply_filters('prime_mover_multisite_blog_is_licensed', false, $blog_id)) {  
+            list($url, $class, $note, $link_text) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath);
             
-            $note = sprintf(esc_html__('Subsite with blog ID is not covered with the license. Please activate license on this site or upgrade your account.', 'prime-mover'), $blog_id);                       
-            
-        } elseif ($this->maybeEnableRestoreLink($package_type)) {
-            
+        } elseif ($this->maybeEnableRestoreLink($package_type)) {            
             $note = esc_html__('Click to restore this package to this site.', 'prime-mover');  
             $url = $this->getRestoreUrl($blog_id, $sanitized_name);
-            $class = "button prime-mover-menu-button";            
+            $class = "button prime-mover-menu-button js-prime-mover-restore-icon";            
             
-        } else { 
-            
+        } else {            
             $note = sprintf(esc_html__('You cannot restore a %s package to a %s configuration.', 'prime-mover'), $package_type, $this->getCurrentSiteType());                    
         }
         
         return '<a ' . 'title="' . esc_attr($note) . '" class="' . esc_attr($class) . '" href="' . $url . '">' . $link_text . '</a>';        
+    }
+    
+    /**
+     * Restore free backup parameters
+     * @param number $blog_id
+     * @param string $backup_filepath
+     * @return string[]
+     */
+    private function restoreFreeBackupParameters($blog_id = 0, $backup_filepath = '')
+    {
+        $url = $this->getPrimeMover()->getSystemFunctions()->getCreateExportUrl($blog_id, true, $backup_filepath);
+        $class = "button prime-mover-menu-button js-prime-mover-restore-icon js-prime-mover-restore-free-backups";
+        $note = esc_html__('Use migration tools to upload package from Desktop. Use this button to restore backup within this site.', 'prime-mover');
+        $link_text = esc_html__('Restore package', 'prime-mover'); 
+        
+        return [$url, $class, $note, $link_text];
+        
     }
     
     /**

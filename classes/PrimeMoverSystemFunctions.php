@@ -454,6 +454,7 @@ class PrimeMoverSystemFunctions
      * @param array $footprint_temp
      * @return bool
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itValidatesIfFootPrintHasScheme()
      */
     public function validateIfFootprintHasScheme($overall_valid = true, array $footprint_temp)
     {
@@ -1423,11 +1424,11 @@ class PrimeMoverSystemFunctions
     }
     
     /**
-     * Publicly overridable no auth check
      * Adopted from here:
      * https://stackoverflow.com/questions/1336581/is-there-an-easy-way-in-php-to-convert-from-strings-like-256m-180k-4g-to
      * @param string $byte_data
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsBytes()
      */
     public function getBytes($str = '')
     {
@@ -1453,7 +1454,6 @@ class PrimeMoverSystemFunctions
     }
     
     /**
-     * Publicly overridable no auth check
      * @param string $zip_path
      * @return string|string|mixed
      * @compatible 5.6
@@ -1480,6 +1480,7 @@ class PrimeMoverSystemFunctions
      * @param number $blog_id
      * @return string
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsDbPrefixOfSite()
      */
     public function getDbPrefixOfSite($blog_id = 0)
     {
@@ -1591,6 +1592,7 @@ class PrimeMoverSystemFunctions
      * Non-cached file exist call
      * @param string $given
      * @return boolean
+     * @codeCoverageIgnore
      * 
      */
     public function nonCachedFileExists($given = '', $clear_cache = false)
@@ -1609,6 +1611,7 @@ class PrimeMoverSystemFunctions
      * Sha256 File
      * @param string $results
      * @return string
+     * @codeCoverageIgnore
      * 
      */
     public function sha256File($results = '')
@@ -1624,6 +1627,7 @@ class PrimeMoverSystemFunctions
      * Hash string
      * @param string $string
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itHashString()
      */
     public function hashString($string = '')
     {
@@ -1664,28 +1668,14 @@ class PrimeMoverSystemFunctions
      * Get file size
      * @param string $path
      * @return int
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsFileSize() 
      */
     public function getFileSize($path = '')
     {
         
         return $this->fileSize64($path);
     }
-    
-    /**
-     * Get version from string
-     * @param string $str
-     * @return string|boolean
-     */
-    public function getVersionFromString($str = '')
-    {        
-        if (preg_match('/\d+(?:\.\d+)+/', $str, $matches)) {
-            if ( ! empty($matches[0]) ) {
-                return $matches[0];
-            }
-            return false;
-        }       
-    }
-    
+        
     /**
      * Single-site compatible switch to blog
      * @param number $blog_id
@@ -1838,6 +1828,7 @@ class PrimeMoverSystemFunctions
     
     /**
      * Add plugin manager
+     * @codeCoverageIgnore
      */
     public function addPluginManager()
     {
@@ -1849,6 +1840,7 @@ class PrimeMoverSystemFunctions
     
     /**
      * Remove plugin manager
+     * @codeCoverageIgnore
      */
     public function removePluginManager()
     {
@@ -2190,6 +2182,7 @@ class PrimeMoverSystemFunctions
      * Checks if zip package is encrypted
      * @param string $tmp_path
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfZipPackageHasEntityEncrypted() 
      */
     public function isZipPackageHasEntityEncrypted($tmp_path = '', $signature_file = '')
     {
@@ -2212,6 +2205,7 @@ class PrimeMoverSystemFunctions
      * @param boolean $store_mode
      * @param ZipArchive $ziparchive
      * @param string $local_name
+     * @codeCoverageIgnore
      */
     protected function maybeUseStoreMode($store_mode = false, ZipArchive $ziparchive, $local_name = '')
     {
@@ -2400,6 +2394,7 @@ class PrimeMoverSystemFunctions
      * @param string $file
      * @param string $directory
      * @return boolean
+     * @codeCoverageIgnore
      */
     public function fileIsInsideGivenDirectory($file = '', $directory = '')
     {
@@ -2563,6 +2558,7 @@ class PrimeMoverSystemFunctions
      * @param number $blog_id
      * @param string $method
      * @param string $mode
+     * @codeCoverageIgnore
      */
     public function logPeakMemoryUsage($blog_id = 0, $method = '', $mode = 'export', $memory_used = 0)
     {
@@ -2622,14 +2618,19 @@ class PrimeMoverSystemFunctions
     
     /**
      * Get backup menu URL
-     * @return string
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsBackupMenuUrlOnMultisite()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsBackupMenuUrlInSingleSite()
+     * @param number $blog_id
+     * @return string
      */
-    public function getBackupMenuUrl()
+    public function getBackupMenuUrl($blog_id = 0)
     {
-        if (is_multisite()) {
+        $blog_id = (int)($blog_id);
+        if (is_multisite() && ! $blog_id) {
             return network_admin_url( 'admin.php?page=migration-panel-backup-menu');
+            
+        } elseif (is_multisite() && $blog_id) {            
+            return add_query_arg(['prime-mover-select-blog-to-query' => $blog_id], network_admin_url( 'admin.php?page=migration-panel-backup-menu'));
             
         } else {
             return admin_url( 'admin.php?page=migration-panel-backup-menu');
@@ -2693,6 +2694,7 @@ class PrimeMoverSystemFunctions
      * Log cli re-processing array
      * @param array $ret
      * @param array $pending_to_process
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itLogsCliReprocessingArray() 
      */
     public function logCliReProcessingArray($ret = [], $pending_to_process = [])
     {
@@ -2734,6 +2736,7 @@ class PrimeMoverSystemFunctions
     /**
      * Log recursive copy restart
      * @param array $identifier
+     * @codeCoverageIgnore
      */
     protected function doLogRecurseCopyRestart($identifier = [])
     {
@@ -2847,9 +2850,11 @@ class PrimeMoverSystemFunctions
      * Get create export URL
      * @param number $blog_id
      * @param boolean $dashboard_mode
+     * @param string $backup_filepath
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsCreateExportUrl() 
      */
-    public function getCreateExportUrl($blog_id = 0, $dashboard_mode = false)
+    public function getCreateExportUrl($blog_id = 0, $dashboard_mode = false, $backup_filepath = '')
     {
         $migration_tools = $this->getSystemInitialization()->getMigrationToolsUrl();
         
@@ -2870,6 +2875,28 @@ class PrimeMoverSystemFunctions
         if (is_multisite()) {
             $params['s'] = $blog_id;
         }
+        if ($backup_filepath && $blog_id) {
+            $params['prime_mover_backup_path'] = urlencode(wp_normalize_path($backup_filepath));
+            $params['prime_mover_backup_blogid'] = $blog_id;
+        }
+        
         return esc_url(add_query_arg($params, $migration_tools));
+    }
+    
+    /**
+     * Checks if file resides in export dir given filepath
+     * @return boolean
+     */
+    public function isFileResideInExportDir($filepath = '')
+    {
+        $ret = false;
+        if ( ! $filepath ) {
+            return $ret;
+        }
+        $export_directory = $this->getSystemInitialization()->getMultisiteExportFolderPath();
+        if (false !== strpos($filepath, $export_directory)) {
+            $ret = true;
+        }
+        return $ret;
     }
 }

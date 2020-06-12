@@ -148,6 +148,33 @@ class PrimeMoverExportUtilities
         
         add_filter('prime_mover_export_plugins_by_shell', [ $this, 'primeMoverExportPluginsFunc' ], 10, 1);
         add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setExportMethodLists'], 110, 1 );
+        
+        /**
+         * @since 1.1.3
+         */
+        add_action('prime_mover_do_after_export_button', [ $this, 'exportDoneDialog'], 20, 1);
+    }
+  
+    /**
+     * Shows import done dialog
+     * @param int $blog_id
+     * @compatibility 5.6
+     */
+    public function exportDoneDialog($blog_id = 0)
+    {
+        if ( ! $blog_id ) {
+            return;
+        }
+        ?>
+        <div style="display:none;" id="js-prime-mover-export-done-dialog-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Awesome!', 'prime-mover')?>"> 
+            <h3 class="prime-mover-success-p-dialog"><?php esc_html_e('Your site has been exported successfully', 'prime-mover');?></h3>
+			<ul class="prime-mover-ul-dialog">
+                <li class="prime-mover-download-button-hero js-prime-move-download-button-hero-<?php echo esc_attr($blog_id); ?>"></li>
+                <li class="prime-move-go-to-package-manager js-prime-move-go-to-package-manager-<?php echo esc_attr($blog_id); ?>"><?php esc_html_e('Or download it later in', 'prime-mover');?> 
+                <a href="<?php echo esc_url($this->getExporter()->getSystemFunctions()->getBackupMenuUrl($blog_id)); ?>"><?php esc_html_e('Package Manager.', 'prime-mover');?></a></li>
+            </ul>	  	
+        </div>
+    <?php
     }
     
     /**
@@ -898,7 +925,23 @@ class PrimeMoverExportUtilities
 		            echo esc_html__('Export to single-site format', 'prime-mover');
 		            ?>
 		            </label>
-		            </p>							   		            
+		            </p>
+		            <?php 
+		            if (is_multisite()) {
+		            ?>
+		                <p>
+		                <label class="js-prime-mover-export-as-multisitebackup-label-<?php echo esc_attr($blog_id); ?>">
+		                <input autocomplete="off" id="js-prime-mover-export-as-multisitebackup-<?php echo esc_attr($blog_id); ?>" data-blog-id="<?php echo esc_attr($blog_id); ?>"
+		                class="js-prime-mover-export-type" type="radio" name="prime-mover-export-type-<?php echo esc_attr($blog_id); ?>" value="multisitebackup-export"> 
+		                <?php 
+		                echo esc_html__('Export as subsite backup', 'prime-mover');
+		                ?>
+		                </label>
+		                </p>
+		            <?php 
+		            }
+		            ?>							   		            
+		            
 		            <p>
 		            <label class="js-prime-mover-export-as-multisite-label-<?php echo esc_attr($blog_id); ?>">
 		            <input autocomplete="off" id="js-prime-mover-export-as-multisite-<?php echo esc_attr($blog_id); ?>" data-blog-id="<?php echo esc_attr($blog_id); ?>"
@@ -920,10 +963,8 @@ class PrimeMoverExportUtilities
     				    <?php echo esc_html__('How to get multisite target blog ID ?', 'prime-mover'); ?></a></p>
 				    </div>				    				
 				
-				<?php 
-				if (apply_filters('prime_mover_multisite_blog_is_licensed', false, $blog_id)) {
-				    do_action('prime_mover_dothings_export_dialog', $blog_id );
-				}				
+				<?php		
+				do_action('prime_mover_dothings_export_dialog', $blog_id );								
 				?>              	
         </div>
     <?php

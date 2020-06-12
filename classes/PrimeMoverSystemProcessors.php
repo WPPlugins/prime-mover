@@ -667,6 +667,10 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
                 $stop_tracking = true;
                 $status = 'stoptracking';
                 $response['status'] = true;
+                $response['completion_text'] = '';
+                if (isset($results['completion_text'])) {
+                    $response['completion_text'] = $results['completion_text'];
+                }                
                 $response['import_successful'] = '<img src="' . esc_url_raw(plugins_url('res/img/done.png', dirname(__FILE__))) . '" />';
             } else {
 
@@ -850,7 +854,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
                 $generated_filename = $results['generated_filename'];
                 
                 $response['status'] = true;
-                $response['download_link'] = esc_url_raw($download_url);
+                $response['download_link'] = '<a class="button button-primary button-hero" href="' . esc_url_raw($download_url) . '">' . esc_html__('Download package', 'prime-mover') . '</a>';   
                 
                 $response['generated_filename'] = esc_js($generated_filename);
                 $response['prime_mover_export_downloaded'] = $this->outputExportSuccessHTML($blogid_to_export);
@@ -889,11 +893,10 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         if ( ! $blog_id ) {
             return '';
         }
-        $backup_menu_url = $this->getSystemFunctions()->getBackupMenuUrl();
-        $backup_menu_site = esc_url(add_query_arg(['prime-mover-select-blog-to-query' => $blog_id], $backup_menu_url));
+        $backup_menu_site = esc_url($this->getSystemFunctions()->getBackupMenuUrl($blog_id));
         
         $out = '';
-        $out .= esc_js(__('Export downloaded.', 'prime-mover'));
+        $out .= esc_js(__('Export completed.', 'prime-mover'));
         $out .= ' <a href="' . $backup_menu_site . '" class="prime-mover-export-directory-path" title="' . esc_attr($this->getSystemInitialization()->getMultisiteExportFolder()) . '">' . esc_html__('Package Saved !', 'prime-mover') . '</a>';
         
         return $out;

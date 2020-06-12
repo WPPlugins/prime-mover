@@ -612,6 +612,9 @@ class PrimeMoverFreemiusIntegration
         if ( ! is_multisite() && $this->isCustomer()) {
             return true; 
         }
+        if ( ! $this->isCustomer()) {
+            return false;    
+        }
         $freemius = $this->getFreemius();
         if ( ! method_exists($freemius, 'get_install_by_blog_id') ) {
             return false;

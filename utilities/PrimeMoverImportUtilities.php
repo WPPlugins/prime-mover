@@ -98,14 +98,15 @@ class PrimeMoverImportUtilities
         add_filter('prime_mover_import_themes', [ $this, 'primeMoverImportThemesFunc' ], 10, 2);
         
         add_action('prime_mover_do_after_import_button', [ $this, 'importWarnMismatchSite'], 3, 1);
-        add_action('prime_mover_do_after_import_button', [ $this, 'importWrongFileType'], 4, 1);
+        add_action('prime_mover_do_after_import_button', [ $this, 'importWrongFileType'], 4, 1);        
         add_action('prime_mover_do_after_import_button', [ $this, 'importWarning'], 5, 1);
         add_action('prime_mover_do_after_import_button', [ $this, 'importDiffDialog'], 10, 1);
         
         add_action('prime_mover_do_after_import_button', [ $this, 'importCancelSuccess'], 15, 1);
         add_action('prime_mover_do_after_import_button', [ $this, 'importCancelFail'], 20, 1);
         add_action('prime_mover_do_after_import_button', [ $this, 'genericFailNotice'], 25, 1);
-        
+        add_action('prime_mover_do_after_import_button', [ $this, 'importDoneDialog'], 30, 1);
+
         add_filter('prime_mover_filter_config_after_diff_check', [ $this, 'verifyPluginsThemesIncluded'], 15, 1);
         add_filter('prime_mover_filter_config_after_diff_check', [ $this, 'filterDiff'], 10, 1);    
         
@@ -354,6 +355,30 @@ class PrimeMoverImportUtilities
     }
     
     /**
+     * Shows import done dialog
+     * @param int $blog_id
+     * @compatibility 5.6
+     */
+    public function importDoneDialog($blog_id = 0)
+    {
+        if ( ! $blog_id ) {
+            return;   
+        }
+        $this->getSystemCheckUtilities()->getSystemFunctions()->switchToBlog($blog_id);
+        $permalinks_page = admin_url('options-permalink.php');
+        $this->getSystemCheckUtilities()->getSystemFunctions()->restoreCurrentBlog($blog_id);
+        ?>
+        <div style="display:none;" id="js-prime-mover-import-done-dialog-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Hooray!', 'prime-mover')?>"> 
+            <h3 class="prime-mover-success-p-dialog"><?php esc_html_e('Your site has been restored successfully', 'prime-mover');?></h3>
+			<ul class="prime-mover-ul-dialog">
+                <li><a target="_blank" class="prime-mover-external-link" href="<?php echo esc_url($permalinks_page); ?>"><?php esc_html_e('Re-save permalinks', 'prime-mover'); ?></a> <?php esc_html_e('to make sure site front end URL works');?>.</li>
+                <li><?php esc_html_e('Optionally', 'prime-mover');?>, <a target="_blank" href="https://wordpress.org/support/view/plugin-reviews/prime-mover?rate=5#postform" class="prime-mover-external-link"><?php esc_html_e('review the Prime Mover plugin', 'prime-mover');?></a></li>
+            </ul>	  	
+        </div>
+    <?php
+    }
+    
+    /**
      * Shows wrong import filetype
      * @param int $blog_id
      * @compatibility 5.6
@@ -361,7 +386,7 @@ class PrimeMoverImportUtilities
     public function importWrongFileType($blog_id = 0)
     {
         if ( ! $blog_id ) {
-            return;   
+            return;
         }
         ?>
         <div style="display:none;" id="js-prime-mover-wrong-filetype-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Error!', 'prime-mover')?>"> 

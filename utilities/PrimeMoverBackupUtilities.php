@@ -57,14 +57,15 @@ class PrimeMoverBackupUtilities
     
     /**
      * Maybe Refresh backup data
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupUtilities::itMaybeRefreshBackupsData() 
      * @param string $backups_hash_db
      * @param string $current_backup_hash
+     * @param boolean $markup
      * @return boolean
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupUtilities::itMaybeRefreshBackupsData() 
      */
-    public function maybeRefreshBackupData($backups_hash_db = '', $current_backup_hash = '')
+    public function maybeRefreshBackupData($backups_hash_db = '', $current_backup_hash = '', $markup = false)
     {                
-        if ($this->isUserRequestingBackupRefresh()) {
+        if ($this->isUserRequestingBackupRefresh($markup)) {
             return true;
         }
         return ( ! $backups_hash_db || $current_backup_hash !== $backups_hash_db );      
@@ -72,9 +73,10 @@ class PrimeMoverBackupUtilities
     
     /**
      * Is user requesting backup refresh
-     * @return boolean
+     * @param boolean $markup
+     * @return boolean|mixed|NULL|array
      */
-    protected function isUserRequestingBackupRefresh()
+    protected function isUserRequestingBackupRefresh($markup = false)
     {
         $get = $this->getSystemInitialization()->getUserInput('get', ['prime_mover_refresh_backups' => 'FILTER_SANITIZE_STRING'], 'prime_mover_refresh_backups',
             '', 0, true, true);
@@ -85,7 +87,7 @@ class PrimeMoverBackupUtilities
                 $this->setIsRefreshingBackup(true);
                 return true;
         }
-        return false;
+        return apply_filters('prime_mover_force_backup_refresh', false, $markup);
     }
     
     /**
@@ -250,5 +252,26 @@ class PrimeMoverBackupUtilities
         }
         
         return false;
+    }
+    
+    /**
+     * Show delete section
+     * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupUtilities::itAppendsBlogIdOnBackupMenuUrlOnMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupUtilities::itRendersBackupSectionWhenItsEmpty()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupUtilities::itRendersBackupSection()
+     */
+    public function primeMoverManageBackupsSection($blog_id = 0)
+    {        
+        $note = '';
+        $backups_menu_url = $this->getSystemFunctions()->getBackupMenuUrl($blog_id);
+        
+        if (is_multisite()) {
+            $note = '(' . sprintf(esc_html__('blog ID : %d', 'prime-mover'), $blog_id) . ')';
+        }
+        ?>
+        <h3><?php echo sprintf( esc_html__('Manage packages %s', 'prime-mover'), $note );?></h3>	    
+	    <p class="prime-mover-managebackups-<?php echo esc_attr($blog_id); ?>"><a href="<?php echo esc_url($backups_menu_url);?>" class="button button-secondary"><?php esc_html_e('Go to Package Manager', 'prime-mover'); ?></a></p> 	
+    <?php    
     }
 }

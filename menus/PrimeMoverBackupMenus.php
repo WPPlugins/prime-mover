@@ -122,9 +122,73 @@ class PrimeMoverBackupMenus
         
         add_filter('prime_mover_ajax_rendered_js_object', [$this, 'setMigrationTools'], 90, 1 );
         add_filter('prime_mover_filter_subsites_with_backups', [$this, 'onlyShowsSitesThatExistsForBackups'], 10, 1);   
-        add_action('prime_mover_do_extra_tablenav', [$this, 'addRefreshBackupButton']);
+        add_action('prime_mover_do_extra_tablenav', [$this, 'addRefreshBackupButton']);   
+        
+        add_filter('prime_mover_delete_zip_after_unzip', [$this, 'dontDeleteIfRestoringFromBackup'], 10, 3 );
+        add_filter('prime_mover_force_backup_refresh', [$this, 'maybeForceBackupRefreshOnChangeVersion'], 10, 2); 
+        add_action( 'prime_mover_dothings_export_dialog', [$this, 'primeMoverManageBackupsSection'], 20, 1 );    
+        
     }
-
+    
+    /**
+     * Show package manager to users in export dialog
+     * Easy access to package manager specially in multisites
+     * @param number $blog_id
+     */
+    public function primeMoverManageBackupsSection($blog_id = 0)
+    {
+        $this->getBackupUtilities()->primeMoverManageBackupsSection($blog_id);
+    }
+    
+    /**
+     * Maybe force backup refresh on change version
+     * @param boolean $refresh
+     * @param boolean $markup
+     * @return string|boolean
+     */
+    public function maybeForceBackupRefreshOnChangeVersion($refresh = false, $markup = false)
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return $refresh;
+        }
+        if ( ! $markup ) {
+            return $refresh;
+        }
+       
+        $latest_backup_markup = PRIME_MOVER_BACKUP_MARKUP_VERSION;
+        $option = $this->getSystemInitialization()->getPrimeMoverBackupMarkupVersion();
+        $backup_markup_db_version = $this->getSystemFunctions()->getSiteOption($option, false, true, true);
+        
+        if ( ! $backup_markup_db_version ) {
+            $this->getSystemFunctions()->updateSiteOption($option, $latest_backup_markup, true); 
+            return true;
+        }
+        
+        if ($backup_markup_db_version !== $latest_backup_markup) {
+            $this->getSystemFunctions()->updateSiteOption($option, $latest_backup_markup, true); 
+            return true;
+        }
+       
+        return $refresh;
+    }
+    
+    /**
+     * Dont delete backup if restoring from backup
+     * @param boolean $delete
+     * @param string $filepath
+     * @return string
+     */
+    public function dontDeleteIfRestoringFromBackup( $delete = true, $filepath = '', $export_array = array() )
+    {
+        if ( ! $filepath || ! $delete ) {
+            return $delete;
+        }
+        if ($this->getSystemFunctions()->isFileResideInExportDir($filepath)) {
+            $delete = false;
+        }
+        return $delete;
+    }
+    
     /**
      * Add refresh backup button in backup menu table
      */
@@ -144,7 +208,7 @@ class PrimeMoverBackupMenus
             return;
         }
     ?>
-        <a href="<?php echo esc_url($refresh_url); ?>" class="button prime-mover-refresh-backups"><?php esc_html_e('Refresh packages', 'prime-mover'); ?></a>
+        <a title="<?php esc_attr_e('Use this refresh button to scan newly added packages in your current site package path.', 'prime-mover')?>" href="<?php echo esc_url($refresh_url); ?>" class="button prime-mover-refresh-backups"><?php esc_html_e('Refresh packages', 'prime-mover'); ?></a>
     <?php     
     }
     
@@ -284,6 +348,10 @@ class PrimeMoverBackupMenus
                 'deleteBackupFileWarning' => esc_js(__('Are you sure you want to delete these packages?', 'prime-mover')),
                 'cancelbutton' => esc_js(__( 'Cancel', 'prime-mover' )),
                 'deletebutton' => esc_js(__( 'Yes', 'prime-mover' )),
+                'freerestorebutton' => esc_js(__( 'Yes', 'prime-mover' )),
+                'download_text' => esc_js(__( 'Download', 'prime-mover' )),
+                'restore_package_text' => esc_js(__( 'Restore package', 'prime-mover' )),
+                'copy_restore_url' => esc_js(__('Copy restore URL', 'prime-mover')),
                 'backup_menu_url' => esc_url($backup_menu_url)
             ])
         );
@@ -352,17 +420,6 @@ class PrimeMoverBackupMenus
         if ($blog_id && $this->getBackupUtilities()->blogIsUsable($blog_id) && $blogexport_path && wp_mkdir_p($blogexport_path)) {
             $export_path_exist = true;
         }
-        $migration_tools = $this->getSystemInitialization()->getMigrationToolsUrl();
-        if ( false === apply_filters('prime_mover_is_loggedin_customer', false)) {
-            $pro_url = $this->getSystemFunctions()->getUpgradeUrl();
-        } else {
-            $pro_url = $this->getFreemiusIntegration()->getSettingsPageUrl();
-        }  
-        $remote_url_doc = 'https://codexonics.com/prime_mover/prime-mover/how-to-export-and-restore-using-pro-version/';
-        $tools_text = esc_html__('Tools -&gt; Migration Tools -&gt; Import', 'prime-mover');
-        if (is_multisite()) {
-            $tools_text = esc_html__('Sites -&gt; All Sites -&gt; Import site column', 'prime-mover');            
-        }
         ?>
       <div class="wrap prime-mover-backup-menu-wrap">
          <h1 class="wp-heading-inline"><?php esc_html_e('Prime Mover Packages', 'prime-mover')?></h1>
@@ -370,7 +427,7 @@ class PrimeMoverBackupMenus
          <?php 
          if ($this->getBackupUtilities()->blogIsUsable($blog_id)) {
          ?>
-             <p class="edit-site-actions"><a href="<?php echo esc_url(get_site_url($blog_id)); ?>"><?php esc_html_e('Visit Site', 'prime-mover');?></a> | 
+             <p class="edit-site-actions prime-mover-edit-site-actions"><a href="<?php echo esc_url(get_site_url($blog_id)); ?>"><?php esc_html_e('Visit Site', 'prime-mover');?></a> | 
              <a href="<?php echo $this->getCreateExportUrl($blog_id, true); ?>"><?php esc_html_e('Migration Tools', 'prime-mover'); ?></a></p>
          <?php 
          }
@@ -381,7 +438,8 @@ class PrimeMoverBackupMenus
                 <?php printf(esc_html__('This page shows all the packages controlled by %s', 'prime-mover'), '<strong>' . PRIME_MOVER_PLUGIN_CODENAME . '</strong>');?>.
                 <?php if ($export_path_exist) { ?> 
                 <?php esc_html_e('This is the current site package path:', 'prime-mover'); ?> 
-                <tt><code><?php echo $blogexport_path; ?></code></tt>
+                <tt>
+                <code title="<?php esc_attr_e('You can manually add or upload Prime Mover package zip in this path via SFTP.', 'prime-mover');?>"><?php echo $blogexport_path; ?></code></tt>
                 <?php } ?>
             </p> 
         </div>
@@ -389,6 +447,7 @@ class PrimeMoverBackupMenus
         <!-- Forms are NOT created automatically, so you need to wrap the table in one to use features like bulk actions -->
         <form id="prime_mover_backups-filter" method="get">
             <?php $this->getUserConfirmationDialog(); ?>
+            <?php $this->getUserConfirmationFreeRestoreDialog(); ?>
             <!-- For plugins, we also need to ensure that the form posts back to our current page -->
             <input type="hidden" name="page" value="<?php esc_attr_e($_REQUEST['page']) ?>" />
             <input type="hidden" name="prime-mover-blog-id-menu" value="<?php esc_attr_e($this->getBlogIdUnderQuery())?>" />
@@ -400,13 +459,30 @@ class PrimeMoverBackupMenus
     }
     
     /**
-     * Get user confirmation dialog
+     * Get user confirmation dialog when deleting backups
      */
     protected function getUserConfirmationDialog()
     {
     ?>
        <div style="display:none;" id="js-prime-mover-confirm-backups-delete" title="<?php esc_attr_e('Warning!', 'prime-mover')?>"> 
-			<p><span></span></p>  	  	
+			<h3><span></span></h3>  	  	
+        </div>
+    <?php      
+    }
+    
+    /**
+     * Get user confirmation dialog when restoring free backups
+     */
+    protected function getUserConfirmationFreeRestoreDialog()
+    {
+        $text = esc_html__('This will replace your website files and content.', 'prime-mover');
+        if (is_multisite()) {
+            $text = esc_html__('This will replace your subsite files and content.', 'prime-mover');
+        }
+        ?>
+       <div style="display:none;" id="js-prime-mover-confirm-backups-free-restore" title="<?php esc_attr_e('Warning!', 'prime-mover')?>"> 
+			<h3><?php esc_html_e('Are you sure you want restore this package?', 'prime-mover');?></h3>  
+			<p><span><?php echo $text; ?></span></p>	  	
         </div>
     <?php      
     }

@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.4
 Requires PHP: 5.6
-Stable tag: 1.1.2
+Stable tag: 1.1.3
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -16,12 +16,12 @@ The simplest all-around WP migration and backup plugin. This is used for single-
 
 **Features**
 
-*   Single restoration option (upload support only)
 *   Migrate single-site to single site
 *   Migrate single-site to existing multisite sub-site
 *   Migrate multisite sub-site to multisite existing sub-site
 *   Migrate multisite sub-site to single-site
 *   Migrate within WordPress admin
+*   Restore backup packages within site (available in both single-site and multisite subsite)
 *   Cross-platform compatible (Nginx / Apache / Microsoft IIS)
 *   Debug package 
 
@@ -88,6 +88,19 @@ For more common questions, please read the [plugin FAQ listed in the developer s
 Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
+
+= 1.1.3 =
+
+* Fixed: Incorrect diff percent progress update.
+* Fixed: Missing note to re-save permalinks after successful import.
+* Fixed: Mobile-responsive issues on backup menu page.
+* Fixed: Usability issues on restoring backup on the same site.
+* Fixed: Subsite license incorrected detected when license expired.
+* Feature: Added import and export success dialog to clearly marked completion.
+* Feature: Allow package restoration within site.
+* Feature: Added export as subsite backup option in multisite.
+* Usability: Remove auto-force download in free version.
+* Usability: Updated plugin styling for consistent branding.
 
 = 1.1.2 =
 

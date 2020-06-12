@@ -1,15 +1,45 @@
 (function ($) {
 	$(function(){
+		var $window = $(window);
 		PrimeMoverBackups.initialize();
 		PrimeMoverBackups.deleteBackups();	
 		PrimeMoverBackups.copyURLToClipBoard();
 		PrimeMoverBackups.cleanUpUrlAfterBackupRefresh();
+		PrimeMoverBackups.warnFreeBackupRestoration();	
+		PrimeMoverBackups.checkWidth($window);
+		PrimeMoverBackups.narrowScreens($window);
+		
     });
     var PrimeMoverBackups = {
+    	/**
+    	 * Mobile responsive checks on backup menu screen.
+    	 */
+        narrowScreens: function($window) {
+        	$window.resize(function() {
+        		PrimeMoverBackups.checkWidth($window);
+        	});
+        },
+        /**
+         * Backup menu icons responsive check
+         */
+        checkWidth: function($window) {
+		        var windowsize = $window.width();		        
+		        if (windowsize > 768 && windowsize < 1280 ) {		        		        	
+		        	$('.js-prime-mover-download-button-backup').html('<span class="dashicons dashicons-download"></span>');
+		        	$('.js-prime-mover-restore-icon').html('<span class="dashicons dashicons-backup"></span>');
+		        	$('.js-prime-mover-clipboard-button-responsive').html('<span class="dashicons dashicons-migrate"></span>');
+		        } else {	        	
+		        	$('.js-prime-mover-download-button-backup').html(prime_mover_js_backups_renderer.download_text);
+		        	$('.js-prime-mover-restore-icon').html(prime_mover_js_backups_renderer.restore_package_text);
+		        	$('.js-prime-mover-clipboard-button-responsive').html(prime_mover_js_backups_renderer.copy_restore_url);
+		        }
+		},
+		/**
+		 * Clean up URL after backup refresh
+		 */
     	cleanUpUrlAfterBackupRefresh: function() {
     		$(window).load(function () {
-    			if (PrimeMoverBackups.maybeCleanUpUrl()) {
-    				console.log('i run');
+    			if (PrimeMoverBackups.maybeCleanUpUrl()) {    				
         		    window.history.replaceState({}, "Title", prime_mover_js_backups_renderer.backup_menu_url);   				
     			}    			  
     		});
@@ -38,7 +68,7 @@
         		   $(this).closest("form").submit();
             });
         },
-    	/**
+        /**
     	 * Delete backups handler
     	 */
     	deleteBackups: function() {
@@ -62,6 +92,53 @@
             	PrimeMoverBackups.showDeleteDialog(dialog_selector);            	
     		});    		
     	},
+        /**
+         * Warn free backup restoration
+         */
+        warnFreeBackupRestoration: function() {
+        	var warnFreeBackupRestoreselector = '.js-prime-mover-restore-free-backups';    		
+    		$('body').on('click',warnFreeBackupRestoreselector, function(e){     			 
+                e.preventDefault();                
+    			var dialog_selector = "#js-prime-mover-confirm-backups-free-restore";
+    			   			
+    			var target_uri = $(this).attr('href');    			       	
+            	PrimeMoverBackups.showFreeBackupRestoreDialog(dialog_selector, target_uri);            	
+    		});           	
+        },    	
+    	/**
+    	 * Show restore warning on free plan
+    	 */
+    	showFreeBackupRestoreDialog: function(dialog_selector, target_uri) {
+    		var warnFreeBackupRestoreselector = '.js-prime-mover-restore-free-backups';  
+    		$(dialog_selector).dialog({
+	            resizable: false,
+	            height: "auto",	            
+	            minWidth: 320,
+	            dialogClass: 'prime-mover-user-dialog',
+	            maxWidth: 600,
+	            modal: true,
+	            fluid: true,
+				buttons: [
+				    {
+				      text: prime_mover_js_backups_renderer.freerestorebutton,	
+				      "class" : "button-primary",
+				      click: function() {				    	  					    	  
+				    	  window.location = target_uri;				    	  
+					  }
+				    },
+				    {
+					 text: prime_mover_js_backups_renderer.cancelbutton,					 
+					 click: function() {							 
+						 $( this ).dialog( "close" );						 
+					 }
+					},				    
+				 ],
+				 open: function( event, ui ) {							
+						$('.prime-mover-user-dialog button').blur();	    	 
+			     },
+	          });
+            PrimeMoverBackups.handle_responsive_dialog();   		
+    	},
     	/**
     	 * Delete dialog handler
     	 */
@@ -70,12 +147,14 @@
 	            resizable: false,
 	            height: "auto",	            
 	            minWidth: 320,
+	            dialogClass: 'prime-mover-user-dialog',
 	            maxWidth: 600,
 	            modal: true,
 	            fluid: true,
 				buttons: [
 				    {
-				      text: prime_mover_js_backups_renderer.deletebutton,				      
+				      text: prime_mover_js_backups_renderer.deletebutton,
+				      "class": "button button-primary",
 				      click: function() {				    	  	
 				    	  $('#prime_mover_backups-filter').submit();
 					  }
@@ -87,6 +166,9 @@
 					 }
 					},				    
 				 ],
+				 open: function( event, ui ) {							
+					 $('.prime-mover-user-dialog button').blur();	    	 
+			     },
 	          });
             PrimeMoverBackups.handle_responsive_dialog();
     	},

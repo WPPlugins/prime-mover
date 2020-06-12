@@ -443,8 +443,7 @@ class PrimeMoverValidationHandlers
     {
         if ( ! $filepath || ! $blog_id ) {
             return false;
-        }
-        
+        }        
         if ( ! file_exists($filepath) || ! is_file($filepath) ) {
             do_action('prime_mover_log_processed_events', 'Package zip does not seem to exist', $blog_id, 'common', 'isMigrationPackage', $this);
             return false;

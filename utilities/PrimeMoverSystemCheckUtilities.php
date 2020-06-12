@@ -88,6 +88,22 @@ class PrimeMoverSystemCheckUtilities
         
         add_action('prime_mover_after_actual_import', [$this, 'maybeDeactivateSomePlugins'], 10, 2);
         add_filter('prime_mover_retry_timeout_seconds', [$this, 'cliRestartFallBackTimeout'], 10, 2);
+        add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setEnvironment'], 70, 1 );
+    }
+
+    /**
+     * Set Prime Mover environment
+     * @param array $args
+     * @return array
+     */
+    public function setEnvironment(array $args)
+    {
+        $env = 'single-site';
+        if (is_multisite()) {
+            $env = 'multisite';
+        }
+        $args['prime_mover_environment'] = $env;
+        return $args;
     }
     
     /**

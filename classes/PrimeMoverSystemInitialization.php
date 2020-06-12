@@ -166,6 +166,9 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /** @var array */
     private $cli_progress_keys;
     
+    /** @var string */
+    private $prime_mover_backup_markup_version;
+    
     /**
      * Constructor
      * @param PrimeMoverSystemAuthorization $system_authorization
@@ -224,6 +227,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->prime_mover_validated_backups_option = 'prime_mover_validated_backups_option';
         $this->prime_mover_backups_menu = 'prime_mover_backups_menu';
         $this->prime_mover_gearbox_backups = 'prime_mover_gearbox_backups';
+        $this->prime_mover_backup_markup_version = 'prime_mover_backup_markup_version';
         
         $this->prime_mover_ajax_actions = [
             'prime_mover_process_export' => 'primeMoverExportProcessor',
@@ -315,6 +319,15 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         } else {
             return [$current_function, $process_methods[$previous_pos], $process_methods[$next_pos]];  
         }             
+    }
+    
+    /**
+     * Get prime mover backup version option name
+     * @return string
+     */
+    public function getPrimeMoverBackupMarkupVersion()
+    {
+        return $this->prime_mover_backup_markup_version;
     }
     
     /**

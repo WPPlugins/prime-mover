@@ -71,3 +71,18 @@ input::-webkit-calendar-picker-indicator {
 #prime_mover_backups-filter .prime-mover-clear-site, #prime_mover_backups-filter .prime-mover-refresh-backups {
 	margin-left: 5px;
 }
+
+.prime-mover-user-dialog .ui-dialog-titlebar {
+	background: #29ABE1;
+	color: rgba(255,255,255,0.87);
+}
+.prime-mover-user-dialog .ui-dialog-titlebar-close {
+	color: rgba(255,255,255,0.87);
+}
+.prime-mover-user-dialog h3 {
+	color: #29ABE1;
+	line-height: 1.5
+}
+.prime-mover-backup-menu-wrap .prime-mover-edit-site-actions {
+	margin-top: 10px;
+}
