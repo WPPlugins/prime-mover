@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit97b0ec71fab057ab390552680b1ee7d0
+class ComposerStaticInit73514bb2827951968db1eac1f89fd0cc
 {
     public static $files = array (
         'ac949ce40a981819ba132473518a9a31' => __DIR__ . '/..' . '/wp-cli/wp-config-transformer/src/WPConfigTransformer.php',
@@ -117,9 +117,9 @@ class ComposerStaticInit97b0ec71fab057ab390552680b1ee7d0
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit97b0ec71fab057ab390552680b1ee7d0::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit97b0ec71fab057ab390552680b1ee7d0::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit97b0ec71fab057ab390552680b1ee7d0::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit73514bb2827951968db1eac1f89fd0cc::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit73514bb2827951968db1eac1f89fd0cc::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit73514bb2827951968db1eac1f89fd0cc::$classMap;
 
         }, null, ClassLoader::class);
     }

@@ -173,7 +173,9 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         if ( ! empty($ret['main_search_replace_replaceables']['wpupload_path']['search'])) {
             $ret['main_search_replace_replaceables']['wpupload_path']['search'] = wp_normalize_path($ret['main_search_replace_replaceables']['wpupload_path']['search']);
         }
-        
+        if ( ! empty($ret['copymedia_shell_tmp_list']) ) {
+            $ret['copymedia_shell_tmp_list'] = wp_normalize_path($ret['copymedia_shell_tmp_list']);
+        }
         return $ret;
     }
     
@@ -375,42 +377,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         $footprint = apply_filters('prime_mover_filter_site_footprint', $footprint, $blogid_to_export, $ret);
         return $footprint;
     } 
-    
-    /**
-     * Check for files having Windows MAX_PATH limit
-     * @param RecursiveIteratorIterator $files
-     * @return array|number[]
-     */
-    protected function validWindowsPaths(RecursiveIteratorIterator $files)
-    {
-        $non_conforming = [];
-        if ( ! $this->isWindows() ) {
-            return $non_conforming;
-        }
-        foreach ($files as $file => $fileinfo) {
-            $file = realpath($file);
-            $file = wp_normalize_path($file);  
-            if (in_array(basename($file), ['.svn', '.', '..'])) {
-                continue;
-            }
-            if (false !== strpos($file, '/.svn')) {
-                continue;
-            }
-            if (false !== strpos($file, '/.git')) {
-                continue;
-            }
-            if ( is_dir($file) ) {
-                continue;
-            }
-            $length = mb_strlen($file);
-            if ($length > 255 ) {
-                $non_conforming[] = $length;
-            }
-        }
         
-        return $non_conforming;
-    }
-    
     /**
      * Normalize path
      * @param string $file
@@ -470,41 +437,46 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      * @param ZipArchive $zip
      * @param number $start_time
      * @param number $total_sizes
-     * @param array $non_conforming
      * @param number $count
      * @param boolean $large_file
      * @param number $filesize
      * @param number $batch_bytes (previous value)
+     * @param number $position
+     * @param array $ret
      * @return array
      */
-    protected function closeArchiveAndReturn($file = '', $blog_id = 0, $processed = [], ZipArchive $zip, $start_time = 0, $total_sizes = 0, $non_conforming = [], 
-        $count = 0, $large_file = false, $filesize = 0, $batch_bytes = 0)
+    protected function closeArchiveAndReturn($file = '', $blog_id = 0, $processed = [], ZipArchive $zip, $start_time = 0, $total_sizes = 0, $count = 0, $large_file = false, $filesize = 0, $batch_bytes = 0, $position = 0, $ret = [])
     {
         if ( ! $file || ! $blog_id) {
             return;
         }
         if ($large_file) {
-            do_action('prime_mover_log_processed_events', "Large file detected: $file with filesize $filesize. Returning the results immediately and retry request.", $blog_id, 'export', 'closeArchiveAndReturn', $this);
+            do_action('prime_mover_log_processed_events', "Large file detected: $file with filesize $filesize. Returning the results immediately and retry request.", $blog_id, 'export', __FUNCTION__, $this);
         }        
         
-        do_action('prime_mover_log_processed_events', "About to close archive with $count new files and $total_sizes bytes.", $blog_id, 'export', 'closeArchiveAndReturn', $this);
+        do_action('prime_mover_log_processed_events', "About to close archive with $count new files and $total_sizes bytes.", $blog_id, 'export', __FUNCTION__, $this);
         $close = $zip->close();        
         $processing_time = microtime(true) - $start_time;
-        do_action('prime_mover_log_processed_events', "Archive successfully closed with $count new files and $total_sizes bytes.", $blog_id, 'export', 'closeArchiveAndReturn', $this);
+        do_action('prime_mover_log_processed_events', "Archive successfully closed with $count new files and $total_sizes bytes.", $blog_id, 'export', __FUNCTION__, $this);
         
         if (true === $close && $this->isLargeFile($filesize) && 1 === $count) {
-            do_action('prime_mover_log_processed_events', "Large file $file has been added to archive and successfully closed.", $blog_id, 'export', 'closeArchiveAndReturn', $this);
+            do_action('prime_mover_log_processed_events', "Large file $file has been added to archive and successfully closed.", $blog_id, 'export', __FUNCTION__, $this);
         } else {
             $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, 'closeArchiveAndReturn');
-            do_action('prime_mover_log_processed_events', "Computing batch bytes based on $retry_timeout seconds timeout.", $blog_id, 'export', 'closeArchiveAndReturn', $this);
-            
+            do_action('prime_mover_log_processed_events', "Computing batch bytes based on $retry_timeout seconds timeout.", $blog_id, 'export', __FUNCTION__, $this);            
             $batch_bytes = floor(($total_sizes / $processing_time) * $retry_timeout);
         }
         
-        do_action('prime_mover_log_processed_events', "Time out reached, able to process $count items.", $blog_id, 'export', 'primeMoverZipDirectory', $this);
-        do_action('prime_mover_log_processed_events', "Processing time computed is $processing_time, batch bytes data is $batch_bytes and total sizes archived is $total_sizes.", $blog_id, 'export', 'closeArchiveAndReturn', $this);
+        do_action('prime_mover_log_processed_events', "Time out reached, able to process $count items.", $blog_id, 'export', __FUNCTION__, $this);
+        do_action('prime_mover_log_processed_events', "Processing time computed is $processing_time, batch bytes data is $batch_bytes and total sizes archived is $total_sizes.", $blog_id, 'export', __FUNCTION__, $this);
+        if ($batch_bytes < 5242880) {
+            $batch_bytes = 5242880;
+        }
+        $ret['batch_bytes'] = $batch_bytes;
+        $ret['file_reading_position'] = $position;
+        $ret['processed_file_count'] = $count;
         
-        return ['close' => $close, 'non_conforming' => $non_conforming, 'returned_array' => $processed, 'batch_bytes' => $batch_bytes];        
+        return ['close' => $close, 'returned_array' => $processed, 'ret' => $ret];        
     }
     
     /**
@@ -533,7 +505,8 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
     protected function getBatchBytes($ret = [])
     {
         if ( ! empty($ret['batch_bytes']) ) {
-            return $ret['batch_bytes'];
+            $batch_bytes = (int)$ret['batch_bytes'];
+            return $batch_bytes;
         }
         return 0;
     }
@@ -550,20 +523,23 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      * @param boolean $encrypt
      * @param ZipArchive $zip
      * @param number $blog_id
+     * @param boolean $shell_mode
      * @return array
      */
-    protected function addEmptyDirectoryToArchive($source = '', $ret = [], $exporting_mode = '', $file = '', $returned_array = [], $count = 0, $key = '', $encrypt = false, ZipArchive $zip, $blog_id = 0)
+    protected function addEmptyDirectoryToArchive($source = '', $ret = [], $exporting_mode = '', $file = '', $returned_array = [], $count = 0, $key = '', $encrypt = false, ZipArchive $zip, $blog_id = 0, $shell_mode = false)
     {
         $add_result = false;
-        $directory = apply_filters('prime_mover_filter_basezip_folder', basename($source), $ret, $exporting_mode, $source) . '/' . str_replace($source . '/', '', $file . '/');
-        do_action('prime_mover_log_processed_events', "Before adding directory: $directory to archive.", $blog_id, 'export', 'addEmptyDirectoryToArchive', $this, true);
+        $directory = apply_filters('prime_mover_filter_basezip_folder', basename($source), $ret, $exporting_mode, $source, $shell_mode) . '/' . str_replace($source . '/', '', $file . '/');        
+        $directory = trailingslashit($directory);
+        
+        do_action('prime_mover_log_processed_events', "Before adding directory: $directory to archive.", $blog_id, 'export', __FUNCTION__, $this, true);
         if ($zip->addEmptyDir($directory)) {
-            do_action('prime_mover_log_processed_events', "Successfully added directory: $directory to archive.", $blog_id, 'export', 'addEmptyDirectoryToArchive', $this, true);
+            do_action('prime_mover_log_processed_events', "Successfully added directory: $directory to archive.", $blog_id, 'export', __FUNCTION__, $this, true);
             list($returned_array, $count) = $this->unsetAndCount($returned_array, $key, $count);
             $this->doEncrypt($zip, $directory, $encrypt);
             $add_result = true;
         } else {
-            do_action('prime_mover_log_processed_events', "Error adding $file to archive, exporting mode: $exporting_mode", $blog_id, 'export', 'primeMoverZipDirectory', $this);
+            do_action('prime_mover_log_processed_events', "Error adding $file to archive, exporting mode: $exporting_mode", $blog_id, 'export', __FUNCTION__, $this);
             list($returned_array, $count) = $this->unsetAndCount($returned_array, $key, $count);
         }
         return [$returned_array, $count, $add_result];
@@ -578,9 +554,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      */
     protected function unsetAndCount($returned_array = [], $key = '', $count = 0)
     {
-        unset($returned_array[$key]);
-        $count++;
-        
+        $count++;        
         return [$returned_array, $count];
     }
     
@@ -596,9 +570,33 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         if ( ! $entity ) {
             return;
         }
-        if ($this->isLargeFile($filesize) && method_exists($zip, 'setCompressionName')) {
+        if (method_exists($zip, 'setCompressionName')) {            
             $zip->setCompressionName($entity, ZipArchive::CM_STORE );
         } 
+    }
+    
+    /**
+     * Add file to archive (Windows compatible - long file names)
+     * @param string $filename
+     * @param string $localname
+     * @param number $filesize
+     * @param ZipArchive $zip
+     * @return boolean
+     */
+    protected function addFileOnWindows($filename = '', $localname = '', $filesize = 0, ZipArchive $zip)
+    {
+        if (!$this->isWindows()) {
+            return false;  
+        }
+        $string_length = strlen($filename);
+        if ($string_length < 250) {
+            return false;
+        }
+        if ($this->isLargeFile($filesize)) {
+            return false;
+        }
+        $content = file_get_contents($filename);
+        return $zip->addFromString($localname, $content);        
     }
     
     /**
@@ -620,7 +618,13 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
     {
         $add_result = false;
         do_action('prime_mover_log_processed_events', "Adding $file to archive", $blog_id, 'export', 'addFileToArchive', $this, true);
-        if ($zip->addFile($file, $files)) {
+        if ($this->addFileOnWindows($file, $files, $filesize, $zip)) {
+            do_action('prime_mover_log_processed_events', "Successfully added special file exemption on Windows $file to archive", $blog_id, 'export', 'addFileToArchive', $this, true);
+            $total_sizes += $filesize;
+            list($returned_array, $count) = $this->unsetAndCount($returned_array, $key, $count);
+            $this->doEncrypt($zip, $files, $encrypt, $filesize, $blog_id);
+            $add_result = true;
+        } elseif ($zip->addFile($file, $files)) {            
             do_action('prime_mover_log_processed_events', "Successfully added $file to archive", $blog_id, 'export', 'addFileToArchive', $this, true);
             $total_sizes += $filesize;
             list($returned_array, $count) = $this->unsetAndCount($returned_array, $key, $count);            
@@ -652,14 +656,22 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      * @param number $total_sizes
      * @param array $returned_processed
      * @param number $batch_archive
+     * @param string $exporting_mode
+     * @param number $start_time
      * @return boolean
      */
-    protected function maybeFinallyCloseArchive($filesize = 0, $count = 0, $batch_bytes = 0, $total_sizes = 0, $returned_processed = [], $batch_archive = 0)
+    protected function maybeFinallyCloseArchive($filesize = 0, $count = 0, $batch_bytes = 0, $total_sizes = 0, $returned_processed = [], $batch_archive = 0, $exporting_mode = 'exporting_media', $start_time = 0)
     {
+        $batch_threshold_bytes = PRIME_MOVER_THRESHOLD_BYTES_MEDIA;
+        if ('exporting_plugins' === $exporting_mode) {
+            $batch_threshold_bytes = PRIME_MOVER_THRESHOLD_BYTES_PLUGIN;
+        }
+        $elapsed = microtime(true) - $start_time;
         return (
+            $elapsed > apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, 'closeArchiveAndReturn') ||
             ($this->isLargeFile($filesize) && 1 === $count && $returned_processed) || 
             ($batch_bytes > 0 && $total_sizes > $batch_bytes && $returned_processed) || 
-            (0 === $batch_bytes && $total_sizes > 52428800 && $returned_processed)
+            (0 === $batch_bytes && $total_sizes > $batch_threshold_bytes && $returned_processed)
             );
     }
     
@@ -673,20 +685,22 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
     public function primeMoverZipDirectory($source = '', $destination = '', $encrypt = false, $files = [], $resume_mode = false,
         $returned_processed = false, $batch_archive = 0, $ret = [], $exclusion_rules = [], $exporting_mode = '', $start_time = 0, $blog_id = 0, $shell_mode = false)
     {
-        if ( ! $this->isRequisitesMeetForZipping($source, $destination)) {
-            do_action('prime_mover_log_processed_events', "Requisites for zipping not meet.", $blog_id, 'export', 'primeMoverZipDirectory', $this);
-            return ['close' => false, 'non_conforming' => []];
+        if ( ! $this->isRequisitesMeetForZipping($source, $destination)) {            
+            $ret['error'] = esc_html__('Requisites not meet for zipping', 'prime-mover');
+            return ['close' => false, 'ret' => $ret];
         }
         
-        $blog_id = $ret['original_blogid'];
-        do_action('prime_mover_log_processed_events', "Zip directory request received", $blog_id, 'export', 'primeMoverZipDirectory', $this);
-        $non_conforming = [];        
+        do_action('prime_mover_log_processed_events', "Zip directory request received", $blog_id, 'export', __FUNCTION__, $this);
+        $blog_id = $ret['original_blogid'];               
         
         $total_sizes = 0;
         $batch_bytes = $this->getBatchBytes($ret);
-        $source = $this->normalizePath($source);
-        $destination = wp_normalize_path($destination);
+        if ($batch_bytes) {
+            unset($ret['batch_bytes']);
+        }
         
+        $source = $this->normalizePath($source);
+        $destination = wp_normalize_path($destination);        
         $zip = $this->getSystemInitialization()->getZipArchiveInstance();
         $res = false;
         
@@ -696,9 +710,9 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
             $res = $zip->open($destination, ZipArchive::CREATE);
         }
         
-        if (true !== $res) {
-            do_action('prime_mover_log_processed_events', "ERROR: Unable to open zip archive: $destination", $blog_id, 'export', 'primeMoverZipDirectory', $this);
-            return ['close' => false, 'non_conforming' => []];
+        if (true !== $res) {            
+            $ret['error'] = sprintf(esc_html__("ERROR: Unable to open zip archive: %d", 'prime-mover'), $destination);
+            return ['close' => false, 'ret' => $ret];
         }
         
         if ( ! $start_time ) {
@@ -710,77 +724,112 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         }
         
         if (true === is_dir($source)) {
-            $dir_to_create = apply_filters('prime_mover_filter_basezip_folder', basename($source), $ret, $exporting_mode, $source);
-            do_action('prime_mover_log_processed_events', "Before adding directory: $dir_to_create to archive.", $blog_id, 'export', 'primeMoverZipDirectory', $this, true);
+            $dir_to_create = apply_filters('prime_mover_filter_basezip_folder', basename($source), $ret, $exporting_mode, $source, $shell_mode);
+            do_action('prime_mover_log_processed_events', "Before adding directory: $dir_to_create to archive.", $blog_id, 'export', __FUNCTION__, $this, true);
             $zip->addEmptyDir($dir_to_create);
             if ($encrypt) {
-                $zip->setEncryptionName(apply_filters('prime_mover_filter_basezip_folder', basename($source), $ret, $exporting_mode, $source), ZipArchive::EM_AES_256);
+                $zip->setEncryptionName(apply_filters('prime_mover_filter_basezip_folder', basename($source), $ret, $exporting_mode, $source, $shell_mode), ZipArchive::EM_AES_256);
             }
             $count = 0;
+            if (isset($ret['processed_file_count'])) {
+                $count = (int)$ret['processed_file_count'];
+            }
             foreach ($this->getFileGenerator($ret, $exporting_mode, $files, $source, $shell_mode) as $key => $file) { 
+                $this->maybeTestZipDelay();
                 $file = trim(wp_normalize_path($file));
                 $add_result = false;
                 $filesize = 0;
                 if ($this->isGitSvnRepo($file) || apply_filters('prime_mover_media_resource_is_excluded', false, $file, $exclusion_rules, $source, $exporting_mode)) {
                     list($files, $count) = $this->unsetAndCount($files, $key, $count);
-                    do_action('prime_mover_log_processed_events', "File $file is excluded from the archive.", $blog_id, 'export', 'primeMoverZipDirectory', $this, true);
+                    do_action('prime_mover_log_processed_events', "File $file is excluded from the archive.", $blog_id, 'export', __FUNCTION__, $this, true);
                     continue;
                 }
                 if (true === is_dir($file)) {
-                    list($files, $count, $add_result) = $this->addEmptyDirectoryToArchive($source, $ret, $exporting_mode, $file, $files, $count, $key, $encrypt, $zip, $blog_id);
+                    list($files, $count, $add_result) = $this->addEmptyDirectoryToArchive($source, $ret, $exporting_mode, $file, $files, $count, $key, $encrypt, $zip, $blog_id, $shell_mode);
                 } elseif (true === is_file($file)) {
-                    $files_basename = apply_filters('prime_mover_filter_basezip_folder', basename($source), $ret, $exporting_mode, $source) . '/' . str_replace($source . '/', '', $file);
+                    $files_basename = apply_filters('prime_mover_filter_basezip_folder', basename($source), $ret, $exporting_mode, $source, $shell_mode) . '/' . str_replace($source . '/', '', $file);
                     $filesize = $this->getSystemFunctions()->fileSize64($file);
                     if ($this->isLargeFile($filesize) && $returned_processed && $count > 0) {
-                        return $this->closeArchiveAndReturn($file, $blog_id, $files, $zip, $start_time, $total_sizes, $non_conforming, $count, true, $filesize);
+                        return $this->closeArchiveAndReturn($file, $blog_id, $files, $zip, $start_time, $total_sizes, $count, true, $filesize, $batch_bytes, $key, $ret);
                     }
                     list($files, $count, $add_result, $total_sizes) = $this->addFileToArchive($zip, $file, $files_basename, $filesize, $total_sizes, $files, $key, $count, $encrypt, $exporting_mode, $blog_id);
                 }
                 if ( ! $add_result ) {
-                    do_action('prime_mover_log_processed_events', "ERROR: zip add result false $file, unsetting and moving to next file", $blog_id, 'export', 'primeMoverZipDirectory', $this, true);
+                    do_action('prime_mover_log_processed_events', "ERROR: zip add result false $file, unsetting and moving to next file", $blog_id, 'export', __FUNCTION__, $this, true);
                     list($files, $count) = $this->unsetAndCount($files, $key, $count);
                     continue;
                 }
-                if ($this->maybeFinallyCloseArchive($filesize, $count, $batch_bytes, $total_sizes, $returned_processed, $batch_archive)) {
-                    return $this->closeArchiveAndReturn($file, $blog_id, $files, $zip, $start_time, $total_sizes, $non_conforming, $count, false, $filesize, $batch_bytes);
+                if ($this->maybeFinallyCloseArchive($filesize, $count, $batch_bytes, $total_sizes, $returned_processed, $batch_archive, $exporting_mode, $start_time)) {
+                    return $this->closeArchiveAndReturn($file, $blog_id, $files, $zip, $start_time, $total_sizes, $count, false, $filesize, $batch_bytes, $key, $ret);
                 }
             }
         } elseif (true === is_file($source)) {
-            $files_basename = apply_filters('prime_mover_filter_basezip_folder', basename($source), $ret, $exporting_mode, $source);
+            $files_basename = apply_filters('prime_mover_filter_basezip_folder', basename($source), $ret, $exporting_mode, $source, $shell_mode);
             do_action('prime_mover_log_processed_events', "Before adding source: $source to archive.", $blog_id, 'export', 'addFileToArchive', $this, true);
             $result = $zip->addFile($source, $files_basename);
+            $this->maybeOptimizePerformanceForLargeFileInArchive(0, $zip, $files_basename, 0);            
+            
             if ( ! $result ) {
-                do_action('prime_mover_log_processed_events', "Error adding $file to archive, exporting mode: $exporting_mode", $blog_id, 'export', 'primeMoverZipDirectory', $this);
+                do_action('prime_mover_log_processed_events', "Error adding $file to archive, exporting mode: $exporting_mode", $blog_id, 'export', __FUNCTION__, $this);
             }
             $this->doEncrypt($zip, $source, $encrypt);
         }
-        do_action('prime_mover_log_processed_events', "CLOSING THE MAIN ARCHIVE...", $blog_id, 'export', 'primeMoverZipDirectory', $this, true);
+        do_action('prime_mover_log_processed_events', "CLOSING THE MAIN ARCHIVE...", $blog_id, 'export', __FUNCTION__, $this);
         $close = $zip->close();
         
-        $this->clearMediaList($ret, $shell_mode);       
+        $ret = $this->clearMediaList($ret);       
         if ( ! $close ) {
-            do_action('prime_mover_log_processed_events', "Error closing $destination archive, exporting mode: $exporting_mode", $blog_id, 'export', 'primeMoverZipDirectory', $this);
+            do_action('prime_mover_log_processed_events', "Error closing $destination archive, exporting mode: $exporting_mode", $blog_id, 'export', __FUNCTION__, $this);
         }
         
-        do_action('prime_mover_log_processed_events', "SUCCESSFULLY CLOSED THE MAIN ARCHIVE...", $blog_id, 'export', 'primeMoverZipDirectory', $this, true);
+        do_action('prime_mover_log_processed_events', "SUCCESSFULLY CLOSED THE MAIN ARCHIVE...", $blog_id, 'export', __FUNCTION__, $this);
+        
         if ($returned_processed) {
-            return ['close' => $close, 'non_conforming' => $non_conforming, 'returned_array' => $files];
+            return ['close' => $close, 'returned_array' => $files, 'ret' => $ret];
         } else {
-            return ['close' => $close, 'non_conforming' => $non_conforming, 'returned_array' => []];
+            return ['close' => $close, 'returned_array' => [], 'ret' => $ret];
         }        
     }
     
     /**
-     * Clear media list
-     * @param array $ret
-     * @param boolean $shell_mode
+     * Maybe test zip delay
      */
-    protected function clearMediaList($ret = [], $shell_mode = false)
+    protected function maybeTestZipDelay()
     {
-        if ($shell_mode && isset($ret['copymedia_shell_tmp_list'])) {
+        if (defined('PRIME_MOVER_TEST_ZIP_ARCHIVING_DELAY') && true === PRIME_MOVER_TEST_ZIP_ARCHIVING_DELAY) {
+            $this->getSystemInitialization()->setProcessingDelay(100000, true);
+        }        
+    }
+    
+    /**
+     * Clear media list array
+     * @param array $ret
+     * @return $ret
+     */
+    protected function clearMediaList($ret = [])
+    {
+        if (isset($ret['copymedia_shell_tmp_list'])) {
             global $wp_filesystem;
             $wp_filesystem->put_contents($ret['copymedia_shell_tmp_list'], '');
-        }        
+            $this->getSystemFunctions()->primeMoverDoDelete($ret['copymedia_shell_tmp_list']);
+            unset($ret['copymedia_shell_tmp_list']);
+        }
+        if (isset($ret['batch_bytes'])) {
+            unset($ret['batch_bytes']);            
+        }
+        if (isset($ret['file_reading_position'])) {
+            unset($ret['file_reading_position']);
+        }
+        if (isset($ret['processed_file_count'])) {
+            unset($ret['processed_file_count']);
+        }
+        if (isset($ret['total_media_files'])) {
+            unset($ret['total_media_files']);
+        }
+        if (isset($ret['processed_file_count'])) {
+            unset($ret['processed_file_count']);
+        }  
+        return $ret;        
     }
     
     /**
@@ -794,29 +843,45 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      */
     protected function getFileGenerator($ret = [], $exporting_mode = '', $files = [], $source = '', $shell_mode = false)
     {               
-        if ( ! empty($ret['copymedia_shell_tmp_list']) && file_exists($ret['copymedia_shell_tmp_list']) && 'exporting_media' === $exporting_mode && $shell_mode ) {            
-            
-            $handle = fopen($ret['copymedia_shell_tmp_list'], "r");
+        if ( ! empty($ret['copymedia_shell_tmp_list']) && file_exists($ret['copymedia_shell_tmp_list'])) {            
+            $handle = fopen($ret['copymedia_shell_tmp_list'], "rb");
+            $file_position = 0;
+            if (isset($ret['file_reading_position'])) {
+                $file_position = (int)$ret['file_reading_position'];
+                unset($ret['file_reading_position']);
+            }
+            if ($file_position) {
+                fseek($handle, $file_position);
+            }
             while(!feof($handle)) {
-                yield trim(fgets($handle));
-            }                
-            fclose($handle);                
-                        
-        } elseif (empty($files)) {            
+                $line = trim(fgets($handle));
+                if (!$line) {
+                    continue;
+                }
+                $pos = ftell($handle);
+                yield $pos => $line;
+            }
+            fclose($handle);
             
+        } elseif (!empty($ret['master_tmp_shell_files']) && !empty($ret['master_tmp_shell_dirs'])) {            
+            $handler = fopen($ret['master_tmp_shell_dirs'], "rb");
+            while(!feof($handler)) {
+                $line = trim(fgets($handler));
+                if (!$line) {
+                    continue;
+                }
+                yield $line;
+            }
+            fclose($handler);            
+                     
+        } elseif (empty($files)) {  
             $this->getSystemFunctions()->temporarilyIncreaseMemoryLimits();
             $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($source), RecursiveIteratorIterator::SELF_FIRST);
             
             foreach ($files as $file) {
                 yield $file->getPathname();
-            }
-                       
-        } elseif (false === $shell_mode) {
-            
-            foreach ($files as $k => $file) {
-                yield $k => $file;
-            }
-        }
+            }                       
+        } 
     }
        
     /**

@@ -333,6 +333,11 @@ class PrimeMoverUsers
         return $this->getUserUtilities()->getSystemFunctions();
     }
     
+    public function getCliArchiver()
+    {
+        return $this->getUserUtilities()->getUserFunctions()->getCliArchiver();
+    }
+    
     /**
      * Get system initialization
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization
@@ -373,15 +378,21 @@ class PrimeMoverUsers
         
         $tmp_folderpath = $ret['temp_folder_path'];        
         $copymediabyshell = $this->getUserUtilities()->getUserFunctions()->getCliArchiver()->maybeArchiveMediaByShell();  
-       
-        if (is_array($copymediabyshell) || ! isset($ret['temp_folder_path']) || ! isset($ret['target_zip_path'])) {
+        $source = $this->getUserUtilities()->returnPathToUserExportFile($tmp_folderpath);
+        $user_export_filepath = $this->getUserUtilities()->returnPathToUserMetaExportFile($tmp_folderpath);
+        $shell = false;
+        if (is_array($copymediabyshell)) {
+            $shell = true;
+            $resource = $this->getCliArchiver()->openMasterTmpFileResource($ret, 'file', 'ab');
+            $this->getCliArchiver()->writeMasterTmpLog($source, $resource);
+            $this->getCliArchiver()->writeMasterTmpLog($user_export_filepath, $resource);
+            $this->getCliArchiver()->closeMasterTmpLog($resource);
+        }
+        if ($shell || ! isset($ret['temp_folder_path']) || ! isset($ret['target_zip_path'])) {            
             return;
         }
         
-        $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Archiving user export files..', 'prime-mover'), 'export' );
-        $source = $this->getUserUtilities()->returnPathToUserExportFile($tmp_folderpath);
-        $user_export_filepath = $this->getUserUtilities()->returnPathToUserMetaExportFile($tmp_folderpath);
-        
+        $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Archiving user export files..', 'prime-mover'), 'export' );       
         if (! $this->getSystemFunctions()->nonCachedFileExists($source) || ! $this->getSystemFunctions()->nonCachedFileExists($user_export_filepath)) {
             return;
         }

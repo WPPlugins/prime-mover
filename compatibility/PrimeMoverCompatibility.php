@@ -91,7 +91,26 @@ class PrimeMoverCompatibility
         add_filter('prime_mover_validate_site_footprint_data', [$this, 'primeMoverGenerateFootprintConfiguration'], 99999, 2);
         
         add_filter( 'prime_mover_filter_sql_data', [$this, 'rootsPersonaFixedColumnn'], 10, 2);
+        add_filter( 'prime_mover_filter_sql_data', [$this, 'legacyMySQLCollateAdjustment'], 15, 2);
     } 
+    
+    /**
+     * Adjust collate on legacy MySQL versions.
+     * @param string $line
+     * @param array $ret
+     * @return mixed
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCompatibility::itAdjustLegacyMySql() 
+     */
+    public function legacyMySQLCollateAdjustment($line, $ret = [])
+    {
+        if (empty($ret['mysql_version'])) {
+            return $line;
+        }
+        if (version_compare($ret['mysql_version'], '5.6.0', '<')) {
+            return str_replace('utf8mb4_unicode_520_ci', 'utf8mb4_unicode_ci', $line);
+        } 
+        return $line;
+    }
     
     /**
      * Fixed RootsPersona plugin incorrect column after import

@@ -429,15 +429,23 @@ class PrimeMoverSystemCheckUtilities
     
     /**
      * Maybe test slow copy
+     * @param string $source_id
+     * @param number $blog_id
      */
-    protected function maybeTestSlowCopy()
+    protected function maybeTestSlowCopy($source_id ='', $blog_id = 0)
     {
-        $delay = 0;
+        $delay = [];
+        $sleep = 0;
         if (defined('PRIME_MOVER_TEST_SLOW_COPY') && PRIME_MOVER_TEST_SLOW_COPY) {
-            $delay = (int)PRIME_MOVER_TEST_SLOW_COPY;
+            $delay = unserialize (PRIME_MOVER_TEST_SLOW_COPY);
         }
-        if ($delay) {
-            $this->getSystemInitialization()->setProcessingDelay($delay, true);
+        if (empty($delay)) {
+            return;
+        }
+        if (!empty($delay[$source_id])) {
+            $sleep = (int)$delay[$source_id];
+            do_action('prime_mover_log_processed_events', "IMPLEMENTING SLOW COPY on $source_id PROCESS WITH $sleep MICROSECONDS", $blog_id, 'import', 'processFile', $this);
+            $this->getSystemInitialization()->setProcessingDelay($sleep, true);
         }
     }
     
@@ -455,9 +463,12 @@ class PrimeMoverSystemCheckUtilities
      * @param number $blog_id
      * @param number $processed
      * @param boolean $delete_source
+     * @param string $source_id
+     * @param array $resource
      * @return \WP_Error|number|boolean|\WP_Error|number|boolean
      */
-    public function copyDir( $from = '', $to = '', $skip_list = [], $excluded_filetypes = [], $copy_by_parts = false, $move = false, $start = 0, $blog_id = 0, $processed = 0, $delete_source = true) 
+    public function copyDir($from = '', $to = '', $skip_list = [], $excluded_filetypes = [], $copy_by_parts = false, $move = false, $start = 0, 
+        $blog_id = 0, $processed = 0, $delete_source = true, $source_id = 'default', $resource = []) 
     {
         global $wp_filesystem;        
         $dirlist = $wp_filesystem->dirlist($from);       
@@ -469,9 +480,16 @@ class PrimeMoverSystemCheckUtilities
         if ('\\' === DIRECTORY_SEPARATOR) {
             $escape = '\\\\';
         }
-      
+        $file_resource = null;
+        $dir_resource = null;
+        if (!empty($resource)) {
+            list($file_resource, $dir_resource) = $resource;
+        }
+        if (is_resource($dir_resource)) {
+            fwrite($dir_resource, $to . PHP_EOL);
+        }
         foreach ( (array) $dirlist as $filename => $fileinfo ) {
-            $this->maybeTestSlowCopy();
+            $this->maybeTestSlowCopy($source_id, $blog_id);
             $filename = (string)$filename;
             if ( in_array( $filename, $skip_list, true ) ) {
                 do_action('prime_mover_log_processed_events', "$filename is in skip list, skipping copy.", $blog_id, 'import', 'copyDir', $this, true);
@@ -494,11 +512,13 @@ class PrimeMoverSystemCheckUtilities
                         return new WP_Error( 'copy_failed_copy_dir', __( 'Could not copy file.' ), $to . $filename );
                     }
                 } else {
-                          
+                    if (is_resource($file_resource)) {
+                        fwrite($file_resource, $to . $filename . PHP_EOL);
+                    }
                     $processed++;
                     $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, 'copyDir');
                     if ($copy_by_parts && ((microtime(true) - $start) > $retry_timeout)) {                                               
-                        do_action('prime_mover_log_processed_events', "$retry_timeout seconds time out reached, retrying for another copying requests. In this batch, $processed has been copied.", $blog_id, 'import', 'copyDir', $this);
+                        do_action('prime_mover_log_processed_events', "$retry_timeout seconds time out reached while doing $source_id process, retrying for another copying requests. In this batch, $processed has been copied.", $blog_id, 'import', 'copyDir', $this);
                         $processed = (int)$processed;
                         return $processed;
                     }
@@ -527,7 +547,7 @@ class PrimeMoverSystemCheckUtilities
                         $sub_skip_list[] = preg_replace( '!^' . preg_quote( $filename, '!' ) . $escape . '!i', '', $skip_item );
                     }
                 }                
-                $result = $this->copyDir( $from . $filename, $to . $filename, $sub_skip_list, $excluded_filetypes, $copy_by_parts, $move, $start, $blog_id, $processed, $delete_source);                  
+                $result = $this->copyDir( $from . $filename, $to . $filename, $sub_skip_list, $excluded_filetypes, $copy_by_parts, $move, $start, $blog_id, $processed, $delete_source, $source_id, $resource);                  
                 if ( is_wp_error( $result ) || is_integer($result) && $result > 0) {                    
                     do_action('prime_mover_log_processed_events', 'ERROR: copyDir FROM ' . $from . $filename . ' TO ' . $to . $filename, $blog_id, 'import', 'copyDir', $this, true);
                     return $result;

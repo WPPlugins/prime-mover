@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.4
 Requires PHP: 5.6
-Stable tag: 1.1.3
+Stable tag: 1.1.4
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -88,6 +88,18 @@ For more common questions, please read the [plugin FAQ listed in the developer s
 Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
+
+= 1.1.4 =
+
+* Fixed: Saved backups deleted in Windows.
+* Fixed: Database restore error due to differing MySQL versions.
+* Fixed: Fatal error caused by incomplete theme restore.
+* Fixed: Performance issues in exporting plugins and themes.
+* Fixed: Performance issues when exporting media files.
+* Fixed: Error in zip archiving due to Windows long file names limitation.
+* Fixed: Performance issues in zip archiving closing due to compression enabled.
+* Fixed: Increase retry timeout times constant to 75 to minimize 503 errors.
+* Fixed: Poor zip archiving performance.
 
 = 1.1.3 =
 

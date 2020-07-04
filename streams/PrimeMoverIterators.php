@@ -84,4 +84,104 @@ class PrimeMoverIterators extends SplHeap
             return 1;
         }
     }
+    
+    /**
+     * Generate files list given a directory
+     * Then write to a temporary file, directories first then files.
+     * @param string $dir
+     * @param array $ret
+     * @return array
+     */
+    public function generateFilesListGivenDir($dir = '', $ret = [])
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            $ret['error'] = sprintf(esc_html__('Unauthorized to generate files list in directory: %s. Please check credentials.', 'prime-mover'), $dir);
+            return $ret;
+        }
+        $mode = 'wb';
+        if (empty($ret['copymedia_shell_tmp_list'])) {
+            $tmpfname = wp_tempnam();
+        } else {
+            $tmpfname = $ret['copymedia_shell_tmp_list'];
+            $mode = 'ab';
+        }
+        
+        $this->getSystemFunctions()->temporarilyIncreaseMemoryLimits();       
+        $dir_spl = new SplFixedArray(50);
+        $files_spl = new SplFixedArray(50);
+        
+        /** @var Type $index_dir directory index*/
+        /** @var Type $index_file file index*/
+        list($dir_spl, $files_spl, $index_dir, $index_file) = $this->listFolderFiles($dir, $dir_spl, $files_spl, 0, 0);
+        
+        if (empty($ret['total_media_files'])) {
+            $files_count = 0;
+        } else {
+            $files_count = $ret['total_media_files'];
+        }
+        $handle = fopen($tmpfname, $mode);
+        if (false === $handle) {
+            $ret['error'] = sprintf(esc_html__('Unable to generate files list in directory: %s. Please check permissions.', 'prime-mover'), $dir);
+        }
+        foreach ($dir_spl as $entity) {
+            if (!$entity) {
+                continue;
+            }
+            $res = fwrite($handle, $entity . PHP_EOL);
+            if ($res) {
+                $files_count++;
+            }
+        }
+        foreach ($files_spl as $entity) {
+            if (!$entity) {
+                continue;
+            }
+            $res = fwrite($handle, $entity . PHP_EOL);
+            if ($res) {
+                $files_count++;
+            }
+        }
+        fclose($handle);
+        
+        $ret['copymedia_shell_tmp_list'] = $tmpfname;
+        $ret['total_media_files'] = $files_count;
+      
+        return $ret;
+    }
+        
+    /**
+     * List folder files using recursive scandir and SPLFixedArrays for best performance.
+     * @param string $dir
+     * @param SplFixedArray $dir_spl
+     * @param SplFixedArray $files_spl
+     * @param number $index_dir
+     * @param number $index_file
+     * @return SplFixedArray[]|number[]|number[]|SplFixedArray[]|SplFixedArray[][]|number[][]|SplFixedArray[][][]|number[][][]
+     */
+    protected function listFolderFiles($dir = '', SplFixedArray $dir_spl, SplFixedArray $files_spl, $index_dir = 0, $index_file = 0){
+        $ffs = scandir($dir);
+        
+        unset($ffs[array_search('.', $ffs, true)]);
+        unset($ffs[array_search('..', $ffs, true)]);
+        
+        if (count($ffs) < 1) {
+            return [$dir_spl, $files_spl, $index_dir, $index_file];
+        }
+        foreach($ffs as $ff){
+            $filepath = realpath($dir . DIRECTORY_SEPARATOR . $ff);
+            if(is_dir($filepath)) {
+                
+                $index_dir++;
+                $normalized_dir = wp_normalize_path($filepath);
+                $dir_spl = $this->getSystemFunctions()->addNewElement($dir_spl, $index_dir, $normalized_dir);
+                list($dir_spl, $files_spl, $index_dir, $index_file) = $this->listFolderFiles($filepath, $dir_spl, $files_spl, $index_dir, $index_file);
+                
+            } else {
+                $index_file++;                
+                $normalized_file = wp_normalize_path($filepath);
+                $files_spl = $this->getSystemFunctions()->addNewElement($files_spl, $index_file, $normalized_file);
+            }
+        }
+        return [$dir_spl, $files_spl, $index_dir, $index_file];
+    }
 }

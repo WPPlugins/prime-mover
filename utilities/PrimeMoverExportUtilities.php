@@ -139,12 +139,11 @@ class PrimeMoverExportUtilities
         add_filter('prime_mover_filter_basezip_folder', [$this, 'filterMediaFolderForMultisite'], 10, 3);
         add_filter('prime_mover_media_resource_is_excluded', [$this, 'maybeExcludeThisMediaResource'], 10, 5);
         
-        add_filter('prime_mover_plugins_to_export', [$this, 'getPluginsToExport'], 10, 1);
-        add_filter('prime_mover_export_plugins', [ $this, 'primeMoverExportPluginsFuncByParts' ], 10, 4);
-        add_filter('prime_mover_filter_basezip_folder', [$this, 'prependPluginsFolderInsideZipArchive'], 10, 4);
+        add_filter('prime_mover_plugins_to_export', [$this, 'getPluginsToExport'], 10, 1);        
+        add_filter('prime_mover_filter_basezip_folder', [$this, 'prependPluginsFolderInsideZipArchive'], 10, 5);
         
         add_filter('prime_mover_export_themes', [ $this, 'primeMoverExportThemesFunc' ], 10, 3);        
-        add_filter('prime_mover_filter_basezip_folder', [$this, 'prependThemesFolderInsideZipArchive'], 10, 4);
+        add_filter('prime_mover_filter_basezip_folder', [$this, 'prependThemesFolderInsideZipArchive'], 10, 5);
         
         add_filter('prime_mover_export_plugins_by_shell', [ $this, 'primeMoverExportPluginsFunc' ], 10, 1);
         add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setExportMethodLists'], 110, 1 );
@@ -188,16 +187,45 @@ class PrimeMoverExportUtilities
         
         return $args;
     }
- 
+
+    /**
+     * Prepend plugins folder with correct paths inside zip
+     * @param string $original_basename
+     * @param array $ret
+     * @param string $exporting_mode
+     * @param string $source
+     * @param boolean $shell_mode
+     * @return string
+     */
+    public function prependPluginsFolderInsideZipArchive($original_basename = '', $ret = [], $exporting_mode = '', $source = '', $shell_mode = false)
+    {
+        if ('exporting_plugins' !== $exporting_mode) {
+            return $original_basename;
+        }
+        if ( ! $source || ! $original_basename || empty($ret['temp_folder_path'])) {
+            return $original_basename;
+        }
+        
+        $plugin_foldername = $this->getPluginFoldername();
+        $temp_folder_name = basename($ret['temp_folder_path']);
+        if ($shell_mode) {
+            return $temp_folder_name . '/' . $plugin_foldername . '/' . $original_basename;
+        } else {
+            return $temp_folder_name . '/' . $plugin_foldername;
+        }
+        
+    }
+    
     /**
      * Prepend themes folder inside zip archive
      * @param string $original_basename
      * @param array $ret
      * @param string $exporting_mode
      * @param string $source
+     * @param boolean $shell_mode
      * @return string
      */
-    public function prependThemesFolderInsideZipArchive($original_basename = '', $ret = [], $exporting_mode = '', $source = '')
+    public function prependThemesFolderInsideZipArchive($original_basename = '', $ret = [], $exporting_mode = '', $source = '', $shell_mode = false)
     {
         if ('exporting_theme' !== $exporting_mode) {
             return $original_basename;
@@ -209,7 +237,12 @@ class PrimeMoverExportUtilities
         $theme_foldername = $this->getThemeFoldername();
         $temp_folder_name = basename($ret['temp_folder_path']);
         
-        return $temp_folder_name . '/' . $theme_foldername . '/' . $original_basename;        
+        if ($shell_mode) {
+            return $temp_folder_name . '/' . $theme_foldername . '/' . $original_basename;  
+        } else {
+            return $temp_folder_name . '/' . $theme_foldername;
+        }
+              
     }
     
     /**
@@ -244,16 +277,29 @@ class PrimeMoverExportUtilities
             return;
         } 
         
+        $resource = $this->getExporter()->getCliArchiver()->openMasterTmpFileResource($export_data, '', 'ab');
+        
+        /**
+         * @var resource $dir_resource
+         * @var resource $file_resource
+         */
+        $file_resource = null;
+        $dir_resource = null;
+        if (is_array($resource) && !empty($resource)) {
+            list($file_resource, $dir_resource) = $resource;
+        }        
+        if (is_resource($dir_resource) && $make_directory_result) {            
+            $this->getExporter()->getCliArchiver()->writeMasterTmpLog($themes_target_copy_path, $dir_resource);
+        }
+        
         if (true === $shell_mode) {
-            $stylesheet_copy = $this->handleThemeCopyShell($stylesheet, $themes_target_copy_path);
-        } else {
-            $stylesheet_copy = $this->handleThemeCopy($stylesheet, $export_data, $zippath);
-        }       
+            $stylesheet_copy = $this->handleThemeCopyShell($stylesheet, $themes_target_copy_path, $export_data, $resource);
+        }
         
         if ( ! $stylesheet_copy ) {
             return;
         }
-
+        
         $using_child_theme = 'no';
         if (isset($export_data['export_system_footprint']['using_child_theme'])) {
             $using_child_theme = $export_data['export_system_footprint']['using_child_theme'];
@@ -262,50 +308,22 @@ class PrimeMoverExportUtilities
             $template = $export_data['export_system_footprint']['template'];
             
             if (true === $shell_mode) {
-                $this->handleThemeCopyShell($template, $themes_target_copy_path);
-            } else {
-                $this->handleThemeCopy($template, $export_data, $zippath);
-            }            
-        }
-        
+                $this->handleThemeCopyShell($template, $themes_target_copy_path, $export_data, $resource);
+            }          
+        }        
+        $this->getExporter()->getCliArchiver()->closeMasterTmpLog($resource);
         return true;
     }
-    
-    /**
-     * Handle theme copying
-     * @param array $stylesheet
-     * @param array $export_data
-     * @param string $zippath
-     * @return boolean
-     */
-    private function handleThemeCopy(array $stylesheet, $export_data = [], $zippath = '')
-    {
-        $ret = false;
-        $stylesheet_name = key($stylesheet);
-        
-        $path_to_copy = $this->getThemeFullPath($stylesheet_name);
-        if (! $path_to_copy) {
-            return $ret;
-        }
-        
-        $zipped_result = $this->getExporter()->getSystemChecks()->primeMoverZipDirectory($path_to_copy, $zippath , false,
-            [], false, false, 0, $export_data, [], 'exporting_theme');
-        
-        if (isset($zipped_result['close']) && true === $zipped_result['close']) {
-            return true;
-        }
-        
-        return false;
-    }
- 
+     
     /**
      * Handle theme copying
      * @param array $stylesheet
      * @param string $themes_target_copy_path
-     * @return boolean|mixed|boolean|\WP_Error
-     * @compatible 5.6
+     * @param array $export_data
+     * @param array $resource
+     * @return boolean|WP_Error|number|boolean
      */
-    private function handleThemeCopyShell(array $stylesheet, $themes_target_copy_path = '')
+    private function handleThemeCopyShell(array $stylesheet, $themes_target_copy_path = '', $export_data = [], $resource = [])
     {
         global $wp_filesystem;
         $ret = false;
@@ -321,31 +339,7 @@ class PrimeMoverExportUtilities
             return $ret;
         }
         
-        $ret = $this->getSystemCheckUtilities()->copyDir($path_to_copy, $theme_target_copy_path, [], [], false, false, 0, 0, 0, false);
-        return $ret;
-    }
-    
-    /**
-     * Prepend plugins folder with correct paths inside zip
-     * @param string $original_basename
-     * @param array $ret
-     * @param string $exporting_mode
-     * @param string $source
-     * @return string
-     */
-    public function prependPluginsFolderInsideZipArchive($original_basename = '', $ret = [], $exporting_mode = '', $source = '')
-    {
-        if ('exporting_plugins' !== $exporting_mode) {
-            return $original_basename;
-        }
-        if ( ! $source || ! $original_basename || empty($ret['temp_folder_path'])) {
-            return $original_basename;
-        }
-        
-        $plugin_foldername = $this->getPluginFoldername();
-        $temp_folder_name = basename($ret['temp_folder_path']);
-        
-        return $temp_folder_name . '/' . $plugin_foldername . '/' . $original_basename;        
+        return $this->getSystemCheckUtilities()->copyDir($path_to_copy, $theme_target_copy_path, [], [], false, false, 0, 0, 0, false, 'default', $resource);        
     }
     
     /**
@@ -409,9 +403,10 @@ class PrimeMoverExportUtilities
     /**
      * Get plugins for export in CLI
      * @param array $export_data
-     * @return string[]|array[]
+     * @param array $resources
+     * @return string[]|mixed[]|array[]
      */
-    public function getPluginsForExport($export_data = [])
+    public function getPluginsForExport($export_data = [], $resources = [])
     {
         global $wp_filesystem;
         $blog_id = $this->getBlogIdFromExporterArray($export_data);
@@ -424,17 +419,31 @@ class PrimeMoverExportUtilities
         }
         
         $tmp_folderpath = $export_data['temp_folder_path'];
-        $plugin_foldername = $this->getPluginFoldername();
-        
+        $plugin_foldername = $this->getPluginFoldername();        
         $plugins_target_copy_path = $tmp_folderpath . $plugin_foldername . DIRECTORY_SEPARATOR;
         
         global $wp_filesystem;
+        $directory_created = false;
         if ( ! $this->getExporter()->getSystemFunctions()->nonCachedFileExists($plugins_target_copy_path)) {
             $make_directory_result = $wp_filesystem->mkdir($plugins_target_copy_path);
             if (false === $make_directory_result) {
                 $this->handleErrorCopyingPlugins('', esc_html__('Cannot create target plugins directory.', 'prime-mover'));
-            }
+            } else {
+                $directory_created = true;
+            }            
+        }
+        
+        /** @var mixed $file_resource */
+        $file_resource = null;
+        $dir_resource = null;
+        if (is_array($resources) && !empty($resources)) {          
+            list($file_resource, $dir_resource) = $resources;
+        }
+            
+        if ($directory_created && is_resource($dir_resource)) {
+            fwrite($dir_resource, $plugins_target_copy_path . PHP_EOL);
         }        
+        
         $plugins = apply_filters('prime_mover_exclude_plugins_in_export', $plugins);
         $plugins_list = [];
         if ( ! is_array($plugins) ) {
@@ -473,11 +482,14 @@ class PrimeMoverExportUtilities
     public function primeMoverExportPluginsFunc($export_data = [])
     {
         global $wp_filesystem;
-        list($plugins_list, $plugins_target_copy_path, $cli_tmpname) = $this->getPluginsForExport($export_data);  
+        $resource = $this->getExporter()->getCliArchiver()->openMasterTmpFileResource($export_data, '', 'ab');
+        list($plugins_list, $plugins_target_copy_path, $cli_tmpname) = $this->getPluginsForExport($export_data, $resource);  
         $blog_id = 0;
+        
         if (isset($export_data['original_blogid'])) {
             $blog_id = $export_data['original_blogid'];
-        }        
+        }  
+        
         foreach ($plugins_list as $k => $plugin) {
             $path_to_copy = $this->getPluginFullPath($plugin);
             if (! $path_to_copy) {
@@ -497,8 +509,9 @@ class PrimeMoverExportUtilities
             $copy_directory_result = '';
             if ($ds) {
                 $copy_directory_result = $this->getExporter()->getSystemFunctions()->recurseCopy($path_to_copy, $plugin_target_copy_path, $export_data, $plugins_list,
-                    ['source' => __METHOD__, 'mode' => 'export', 'blog_id' => $blog_id]);                 
+                    ['source' => __METHOD__, 'mode' => 'export', 'blog_id' => $blog_id], $resource);                 
             } else {
+                $this->getExporter()->getCliArchiver()->writeMasterTmpLog($plugin_target_copy_path, $resource);
                 $copy_directory_result = $wp_filesystem->copy($path_to_copy, $plugin_target_copy_path, true);
             }
             
@@ -509,44 +522,10 @@ class PrimeMoverExportUtilities
             } else {                
                 unset($plugins_list[$k]);
             }
-        }        
+        }
+        $this->getExporter()->getCliArchiver()->closeMasterTmpLog($resource);
         return true;
     } 
-    
-    /**
-     * Export plugins by parts
-     * @param array $plugins_list
-     * @param string $zippath
-     * @param array $ret
-     * @param boolean $doing_shell
-     * @return array
-     * @compatible 5.6
-     */
-    public function primeMoverExportPluginsFuncByParts($plugins_list = [], $zippath = '', $ret = [], $doing_shell = false)
-    {
-        $returned_array = $plugins_list;
-        $count = 0;
-        foreach ($plugins_list as $key => $plugin) {
-            if (1 === $count && false === $doing_shell) {
-                return $returned_array;
-            }            
-            $path_to_copy = $this->getPluginFullPath($plugin);
-            if (! $path_to_copy) {
-                unset($returned_array[$key]);
-                $count++;
-                continue;
-            }                       
-            $zipped_result = $this->getExporter()->getSystemChecks()->primeMoverZipDirectory($path_to_copy, $zippath , false,
-                [], false, false, 0, $ret, [], 'exporting_plugins');
-            
-            if (isset($zipped_result['close']) && true === $zipped_result['close']) {
-                unset($returned_array[$key]);
-                $count++;
-                continue;
-            }
-        }
-        return [];
-    }
     
     /**
      * Exclude media resource implementation
@@ -838,6 +817,7 @@ class PrimeMoverExportUtilities
         }
         global $wp_filesystem;
         $wp_filesystem->put_contents($folderpath . 'blogid.txt', $blog_id); 
+        $this->getExporter()->getCliArchiver()->writeMasterTmpLog($folderpath . 'blogid.txt', null, $ret, 'ab', true);
         
         if (empty($ret['target_zip_path'])){
             return;
@@ -1023,17 +1003,7 @@ class PrimeMoverExportUtilities
      */
     public function getThemeFullPath($theme = '', $exist_check = true)
     {
-        $fullpath = '';
-        if (! $theme) {
-            return $fullpath;
-        }
-        global $wp_filesystem;
-        if ($exist_check && ! $wp_filesystem->exists(PRIME_MOVER_THEME_CORE_PATH . DIRECTORY_SEPARATOR . $theme)) {
-            return $fullpath;
-        }
-        
-        $fullpath =  PRIME_MOVER_THEME_CORE_PATH . DIRECTORY_SEPARATOR . $theme . DIRECTORY_SEPARATOR;
-        return $fullpath;
+        return $this->getExporter()->getSystemFunctions()->getThemeFullPath($theme, $exist_check);
     }
     
     /**

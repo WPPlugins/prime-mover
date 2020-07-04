@@ -169,6 +169,9 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /** @var string */
     private $prime_mover_backup_markup_version;
     
+    /** @var string */
+    private $prime_mover_cli_master_tmp_files;
+    
     /**
      * Constructor
      * @param PrimeMoverSystemAuthorization $system_authorization
@@ -188,6 +191,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->zip_mime_types = ['application/x-zip', 'application/zip', 'application/x-zip-compressed', 'application/octet-stream'];
         $this->randomize_db_prefix = false;
         $this->random_db_prefix = '';
+        $this->prime_mover_cli_master_tmp_files = '_prime_mover_cli_master_option_files';
         
         $this->import_id = '';
         $this->export_id = '';
@@ -253,7 +257,10 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             'generateUserMetaKeysToAdjust',
             'exportUsers',
             'maybeAddUsersExportFileToArchive',
+            'generatePluginFilesList',
             'optionallyExportPluginsThemes',
+            'generateThemesFilesList',
+            'maybeExportThemes',
             'finalizingMediaArchive',
             'zippedFolder',
             'deleteTemporaryFolder',
@@ -270,6 +277,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             'updateTargetMediaFilesWithNew',
             'markTargetSiteUploadsInformation',
             'multisiteOptionallyImportPluginsThemes',
+            'maybeRestoreTheme',
             'importDb',
             'renameDbPrefix',
             'generateUserMetaKeysToAdjust',
@@ -286,12 +294,22 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         
         $this->cli_progress_keys = [
             'archiving_plugins_shell_started',
+            'archiving_themes_shell_started',
             'copying_media_shell_started',
             'zipping_main_directory_started',
             'deleting_tmp_dir_started',
             'importing_plugins_started',
             'unzipping_main_directory_started'           
         ];
+    }
+    
+    /**
+     * get CLi master tmp files option
+     * @return string
+     */
+    public function getCliMasterTmpFilesOptions()
+    {
+        return $this->prime_mover_cli_master_tmp_files;
     }
     
     /**
@@ -2101,7 +2119,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getMySqlDumpPHPBatchSize()
     {
-        $batchsize = 1000;
+        $batchsize = 500;
         $override = 0;
         if (defined('PRIME_MOVER_PHPDUMP_BATCHSIZE') && PRIME_MOVER_PHPDUMP_BATCHSIZE) {
             $override = (int)PRIME_MOVER_PHPDUMP_BATCHSIZE;

@@ -4,7 +4,7 @@
 Plugin Name: Prime Mover
 Plugin URI: https://codexonics.com/
 Description: The simplest all-around WP migration and backup plugin. This is used for single-site / multisite migration and backup purposes.
-Version: 1.1.3
+Version: 1.1.4
 Author: Codexonics
 Author URI: https://codexonics.com/
 Text Domain: prime-mover
@@ -115,7 +115,7 @@ if ( function_exists( 'pm_fs' ) ) {
         define( 'PRIME_MOVER_NON_SECURE_PROTOCOL', 'http://' );
     }
     if ( !defined( 'PRIME_MOVER_UPLOADRETRY_LIMIT' ) ) {
-        define( 'PRIME_MOVER_UPLOADRETRY_LIMIT', 50 );
+        define( 'PRIME_MOVER_UPLOADRETRY_LIMIT', 75 );
     }
     if ( !defined( 'PRIME_MOVER_TOTAL_WAITING_ERROR_SECONDS' ) ) {
         define( 'PRIME_MOVER_TOTAL_WAITING_ERROR_SECONDS', 120 );
@@ -172,9 +172,18 @@ if ( function_exists( 'pm_fs' ) ) {
         define( 'PRIME_MOVER_CLI_TIMEOUT_SECONDS', 450 );
     }
     if ( !defined( 'PRIME_MOVER_PHPDUMP_BATCHSIZE' ) ) {
-        define( 'PRIME_MOVER_PHPDUMP_BATCHSIZE', 1000 );
+        define( 'PRIME_MOVER_PHPDUMP_BATCHSIZE', 500 );
     }
-    define( 'PRIME_MOVER_VERSION', '1.1.3' );
+    if ( !defined( 'PRIME_MOVER_THRESHOLD_BYTES_MEDIA' ) ) {
+        define( 'PRIME_MOVER_THRESHOLD_BYTES_MEDIA', 52428800 );
+    }
+    if ( !defined( 'PRIME_MOVER_THRESHOLD_BYTES_PLUGIN' ) ) {
+        define( 'PRIME_MOVER_THRESHOLD_BYTES_PLUGIN', 15728640 );
+    }
+    if ( !defined( 'PRIME_MOVER_ENABLE_FILE_LOG' ) ) {
+        define( 'PRIME_MOVER_ENABLE_FILE_LOG', true );
+    }
+    define( 'PRIME_MOVER_VERSION', '1.1.4' );
     define( 'PRIME_MOVER_PLUGIN_CODENAME', 'Prime Mover' );
     define( 'PRIME_MOVER_BACKUP_MARKUP_VERSION', '1.1.3' );
     define( 'PRIME_MOVER_MAINPLUGIN_FILE', __FILE__ );

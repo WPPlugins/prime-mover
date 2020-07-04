@@ -319,6 +319,43 @@ class PrimeMoverImporter implements PrimeMoverImport
     }
     
     /**
+     * Maybe restore theme
+     * @param array $ret
+     * @param number $blogid_to_import
+     * @param array $files_array
+     * @param number $start_time
+     * @return void|mixed|NULL|array
+     */
+    public function maybeRestoreTheme($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
+        list($current_func, $previous_func, $next_func) = $this->getSystemInitialization()->getProcessMethods(__FUNCTION__, 'import');
+        
+        if ( ! empty($ret['error']) ) {            
+            return $ret;
+        }            
+        
+        if (!empty($ret['plugins_to_copy'])) {
+            return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $next_func, $current_func); 
+            
+        }
+        
+        $ret = apply_filters('prime_mover_import_themes', $ret, $blogid_to_import, $start_time); 
+        if (!empty($ret['copy_themes_done'])) {
+            do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', $current_func, $this, true);
+            $ret = $this->getSystemFunctions()->doMemoryLogs($ret, $current_func, 'import', $blogid_to_import);  
+            
+            return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $next_func, $current_func);
+            
+        } else {
+            return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $current_func, $previous_func);
+        } 
+    }
+    
+    /**
      * Optionally import plugins and themes
      * {@inheritDoc}
      * @see \Codexonics\PrimeMoverFramework\interfaces\PrimeMoverImport::multisiteOptionallyImportPluginsThemes()
@@ -365,15 +402,10 @@ class PrimeMoverImporter implements PrimeMoverImport
             if (isset($ret['plugins_to_copy'])) {
                 $copying_plugins_started = true;
             }
-            $ret = apply_filters('prime_mover_import_plugins', $ret, $blogid_to_import, $copying_plugins_started, $start_time);
-            
-            if (empty($ret['plugins_to_copy'])) {
+            $ret = apply_filters('prime_mover_import_plugins', $ret, $blogid_to_import, $copying_plugins_started, $start_time);            
+            if (empty($ret['plugins_to_copy'])) {                
                 
-                do_action('prime_mover_import_themes', $ret, $blogid_to_import);
-                $this->getSystemInitialization()->testRequestTerminateTimeout();
-                do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', $process_methods['current'], $this, true);
-                $ret = $this->getSystemFunctions()->doMemoryLogs($ret, $process_methods['current'], 'import', $blogid_to_import);
-               
+                $ret = $this->getSystemFunctions()->doMemoryLogs($ret, $process_methods['current'], 'import', $blogid_to_import);               
                 return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $process_methods['next'], $process_methods['current']);
                 
             } else {                
@@ -1246,7 +1278,9 @@ class PrimeMoverImporter implements PrimeMoverImport
             fseek($handle, $ret['database_read_offset']);
         }        
         
-        global $wpdb;
+        global $wpdb;        
+        $ret['mysql_version'] = $wpdb->db_version();
+        
         $templine = '';
         $return = [];
         

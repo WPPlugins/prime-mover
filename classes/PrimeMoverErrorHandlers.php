@@ -115,8 +115,36 @@ class PrimeMoverErrorHandlers
         
         add_filter('prime_mover_ajax_rendered_js_object', [$this, 'setTotalWaitingSecondsOnError'], 85, 1 );
         add_action('prime_mover_after_error_is_logged', [$this, 'appendMigrationLogToErrorLog'], 10, 1);
+        add_action('prime_mover_shutdown_actions', [$this, 'deleteMasterTmpFileOnError'], 25);
     }
  
+    /**
+     * Delete master tmp file on runtime errors.
+     */
+    public function deleteMasterTmpFileOnError()
+    {
+        $blog_id = $this->getShutDownUtilities()->primeMoverGetProcessedID();
+        if ( ! $blog_id ) {
+            return;
+        }
+        
+        $option = $this->getSystemInitialization()->getCliMasterTmpFilesOptions() . "_" . $blog_id;
+        $values = $this->getSystemFunctions()->getSiteOption($option);
+        if (!is_array($values) || empty($values)) {
+            return;
+        }
+        
+        list($file_tmp, $dir_tmp) = $values;
+        
+        if ($this->getSystemFunctions()->nonCachedFileExists($file_tmp)) {
+            $this->getSystemFunctions()->primeMoverDoDelete($file_tmp);
+        }
+        if ($this->getSystemFunctions()->nonCachedFileExists($dir_tmp)) {
+            $this->getSystemFunctions()->primeMoverDoDelete($dir_tmp);
+        }
+        delete_site_option($option);
+    }
+    
     /**
      * Append migration log to error log in event of runtime error.
      * @param string $error_log_file

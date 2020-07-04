@@ -95,7 +95,7 @@ class PrimeMoverImportUtilities
         add_action('prime_mover_render_import_button', [$this, 'showCoreImportButton'], 10, 1);
         add_filter('prime_mover_import_plugins', [ $this, 'primeMoverImportPluginsFunc' ], 10, 4);
         add_filter('prime_mover_import_plugins_by_shell', [ $this, 'primeMoverImportPluginsFunc' ], 10, 5);
-        add_filter('prime_mover_import_themes', [ $this, 'primeMoverImportThemesFunc' ], 10, 2);
+        add_filter('prime_mover_import_themes', [ $this, 'primeMoverImportThemesFunc' ], 10, 3);
         
         add_action('prime_mover_do_after_import_button', [ $this, 'importWarnMismatchSite'], 3, 1);
         add_action('prime_mover_do_after_import_button', [ $this, 'importWrongFileType'], 4, 1);        
@@ -460,79 +460,138 @@ class PrimeMoverImportUtilities
      * @compatibility 5.6
      * @param array $import_data
      * @param number $blog_id
+     * @param number $start
+     * @return string|boolean|string|boolean
      */
-    public function primeMoverImportThemesFunc($import_data = [], $blog_id = 0)
+    public function primeMoverImportThemesFunc($import_data = [], $blog_id = 0, $start = 0)
     {
-        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return true;
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            $import_data['error'] = esc_html__('Unauthorize themes import', 'prime-mover');
+            return $import_data;
         }
         
         $include_themes = $this->checkIfPackageIncludeThemes($import_data);
-        if (! $include_themes ||
-             empty($import_data['imported_package_footprint']['stylesheet']) ||
-             empty($import_data['imported_package_footprint']['template']) ||
-             empty($import_data['imported_package_footprint']['using_child_theme'])) {
-            return true;
+        if (!$include_themes || empty($import_data['imported_package_footprint']['stylesheet']) || empty($import_data['imported_package_footprint']['template']) || empty($import_data['imported_package_footprint']['using_child_theme'])) {            
+             $import_data['copy_themes_done'] = true;
+             return $import_data;
         }
         
         $using_child_theme = $import_data['imported_package_footprint']['using_child_theme'];
-        $template = key($import_data['imported_package_footprint']['template']);
-        
+        $template = key($import_data['imported_package_footprint']['template']);        
         $template_path_package = $include_themes . $template . DIRECTORY_SEPARATOR;
         global $wp_filesystem;
-        if (! $wp_filesystem->exists($template_path_package)) {
-            return true;
-        }
-        $template_path_wpcontent = $this->getExportUtilities()->getThemeFullPath($template, false);
-        $this->getImporter()->getProgressHandlers()->updateTrackerProgress(esc_html__('Importing themes..', 'prime-mover'));
-        
-        //Parent theme first
-        $this->handleThemeImport($template_path_wpcontent, $template_path_package, $blog_id);
-        if ('no' === $using_child_theme) {
-            return true;
+        if (! $wp_filesystem->exists($template_path_package)) {           
+            $import_data['copy_themes_done'] = true;
+            return $import_data;
         }
         
-        //Child theme
+        $template_path_wpcontent = $this->getExportUtilities()->getThemeFullPath($template, false);       
+        $processed = $this->getProcessedThemeFiles($import_data);
+        $parent_import_theme_done = false;
+        if (!empty($import_data['parent_theme_copy_done'])) {
+            $parent_import_theme_done = true;
+        }
+       
+        if (!$parent_import_theme_done) {
+            $import_data = $this->handleThemeImport($template_path_wpcontent, $template_path_package, $blog_id, $start, $processed, $import_data, 'parent');
+        }       
+        if (isset($import_data['error'])) {
+            return $import_data;
+            
+        } elseif (isset($import_data['theme_copy_processed']) && !$parent_import_theme_done) {
+            return $import_data;
+            
+        } elseif ('no' === $using_child_theme) {    
+            $import_data['copy_themes_done'] = true;
+            return $import_data;            
+        } 
+        
+        $processed = $this->getProcessedThemeFiles($import_data);        
         $child_theme_name = key($import_data['imported_package_footprint']['stylesheet']);
         $child_template_path_package = $include_themes . $child_theme_name . DIRECTORY_SEPARATOR;
         if (! $wp_filesystem->exists($child_template_path_package)) {
-            return true;
+            $import_data['error'] = esc_html__('Unable to import child theme because it does not exist', 'prime-mover');
+            return $import_data;
         }
-        $child_theme_path_wpcontent = $this->getExportUtilities()->getThemeFullPath($child_theme_name, false);
-        $this->handleThemeImport($child_theme_path_wpcontent, $child_template_path_package, $blog_id);
         
-        if ($this->getImporter()->getSystemInitialization()->isCliEnvironment()) {
-            return true;
-        }
+        $child_theme_path_wpcontent = $this->getExportUtilities()->getThemeFullPath($child_theme_name, false);        
+        $import_data = $this->handleThemeImport($child_theme_path_wpcontent, $child_template_path_package, $blog_id, $start, $processed, $import_data, 'child');
+        
+        if (!empty($import_data['child_theme_copy_done'])) {
+            $import_data['copy_themes_done'] = true;
+        }        
+        return $import_data;
     }
     
     /**
-     * Handle new theme import
+     * Get processed items
+     * @param array $import_data
+     * @return number
+     */
+    protected function getProcessedThemeFiles($import_data = [])
+    {
+        $processed = 0;
+        if (!empty($import_data['theme_copy_processed'])) {
+            $processed = (int)$import_data['theme_copy_processed'];
+        }
+        return $processed;
+    }
+    
+    /**
+     * @compatibility 5.6
      * @param string $template_path_wpcontent
      * @param string $template_path_package
-     * @compatibility 5.6
      * @param number $blog_id
+     * @param number $start
+     * @param number $processed
+     * @param array $import_data
+     * @param string $copying_what
+     * @return string|WP_Error|number|boolean
      */
-    private function handleThemeImport($template_path_wpcontent = '', $template_path_package = '', $blog_id = 0)
+    private function handleThemeImport($template_path_wpcontent = '', $template_path_package = '', $blog_id = 0, $start = 0, $processed = 0, $import_data  = [], $copying_what = 'parent')
     {
         global $wp_filesystem;
         
         $this->getImporter()->getSystemFunctions()->enableMaintenanceDuringImport();        
-        $this->getImporter()->getSystemFunctions()->primeMoverDoDelete($template_path_wpcontent);
+        if (!$processed) {
+            $this->getImporter()->getSystemFunctions()->primeMoverDoDelete($template_path_wpcontent);
+        }      
+        if (!$processed) {
+            $theme_make_directory_result = $wp_filesystem->mkdir($template_path_wpcontent);
+            if (false === $theme_make_directory_result) {
+                
+                $import_data['error'] = esc_html__('Cannot create theme directory, please check permissions', 'prime-mover');
+                $this->getImporter()->getSystemFunctions()->disableMaintenanceDuringImport();
+                return $import_data;
+            }
+        }      
         
-        //Re-create blank theme directory
-        $theme_make_directory_result = $wp_filesystem->mkdir($template_path_wpcontent);
-        if (false === $theme_make_directory_result) {
-            return;
-        }
+        do_action('prime_mover_log_processed_events', "COPYING THEME: $template_path_package TO: $template_path_wpcontent", $blog_id, 'import', 'handleThemeImport', $this);        
+        $processed = (int)$processed;
+        $progress_text = esc_html__('starting..', 'prime-mover');
+        if ($processed) {
+            $progress_text = sprintf(esc_html__('%d files processed', 'prime-mover'), $processed);
+        } 
         
-        //Copy theme files from import package to themes dir
-        do_action('prime_mover_log_processed_events', "COPYING THEME: $template_path_package TO: $template_path_wpcontent", $blog_id, 'import', 'handleThemeImport', $this);
-        $copy_directory_result	= $this->getSystemCheckUtilities()->copyDir($template_path_package, $template_path_wpcontent);
-        if (is_wp_error($copy_directory_result)) {
-            return;
-        }
+        $this->getImporter()->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Importing %s theme..%s', 'prime-mover'), $copying_what, $progress_text));        
+        $copy_directory_result	= $this->getSystemCheckUtilities()->copyDir($template_path_package, $template_path_wpcontent, [], [], true, true, $start, $blog_id, $processed, true, 'themes_copy');        
         $this->getImporter()->getSystemFunctions()->disableMaintenanceDuringImport();
+        
+        if (is_wp_error($copy_directory_result)) {          
+            $import_data['error'] = $copy_directory_result->get_error_message();            
+            
+        } elseif (is_int($copy_directory_result)) {    
+            $import_data['theme_copy_processed'] = $copy_directory_result;                   
+            
+        } elseif (is_bool($copy_directory_result) && $copy_directory_result) {
+            if (isset($import_data['theme_copy_processed'])) {
+                unset($import_data['theme_copy_processed']);
+            }
+            $key = $copying_what . '_theme_copy_done';
+            $import_data[$key] = true;            
+        }
+        
+        return $import_data;
     }
     
     /**

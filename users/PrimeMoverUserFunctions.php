@@ -338,19 +338,8 @@ class PrimeMoverUserFunctions
      * @return SplFixedArray
      */
     public function addNewElement(SplFixedArray $array, $index = 0, $data = 0)
-    {        
-        $size = $array->getSize();
-        $maximum_supported_ids = $size - 1;
-        if ($maximum_supported_ids < 0) {
-            return $array;
-        }        
-        
-        if ($index > $maximum_supported_ids) {
-            $array->setSize($index + 1);            
-        }
-        
-        $array[$index] = $data;
-        return $array;
+    {                
+        return $this->getSystemFunctions()->addNewElement($array, $index, $data);
     }
     
     /**

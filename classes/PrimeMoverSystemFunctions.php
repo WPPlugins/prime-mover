@@ -16,6 +16,7 @@ use DateTime;
 use DateTimeZone;
 use WP_Screen;
 use WP_Error;
+use SplFixedArray;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -2214,7 +2215,7 @@ class PrimeMoverSystemFunctions
         }
         if ( ! method_exists($ziparchive, 'setCompressionName') ) {
             return;
-        } 
+        }         
         $ziparchive->setCompressionName($local_name, ZipArchive::CM_STORE);
     }
     
@@ -2238,6 +2239,9 @@ class PrimeMoverSystemFunctions
         }
         if ( ! $zippath || ! $entity) {
             return false;
+        }
+        if (!$store_mode) {
+            $store_mode = true;
         }
         if ( ! $this->nonCachedFileExists($zippath ) && ! $createzip ) {
             do_action('prime_mover_log_processed_events', "Zip path DOES NOT exist: $zippath", 0, 'common', 'addToPrimeMoverZipPackage', $this);
@@ -2298,7 +2302,7 @@ class PrimeMoverSystemFunctions
         
         if ($is_file && $local_name) {
             do_action('prime_mover_log_processed_events', "Adding file to archive: $entity", 0, 'common', 'addToPrimeMoverZipPackage', $this);
-            $result = $zip->addFile($entity, $local_name);
+            $result = $zip->addFile($entity, $local_name);            
             $this->maybeUseStoreMode($store_mode, $zip, $local_name);
         }         
         
@@ -2757,15 +2761,25 @@ class PrimeMoverSystemFunctions
      * @param string $dst
      * @param array $processor_array
      * @param array $pending_to_copy
+     * @param array $identifier
+     * @param array $resource
      * @return void|\WP_Error
      * @codeCoverageIgnore
      */
-    public function recurseCopy($src = '', $dst = '', $processor_array = [], $pending_to_copy = [], $identifier = []) {
+    public function recurseCopy($src = '', $dst = '', $processor_array = [], $pending_to_copy = [], $identifier = [], $resource = []) {
         $dir = opendir($src);
         if ( ! is_resource($dir) ) {
             return new WP_Error( 'recurseCopyCannotOpen', __( 'Recurse copy invalid input resource' ), $src);
         }
+        $file_resource = null;
+        $dir_resource = null;
+        if (!empty($resource)) {
+            list($file_resource, $dir_resource) = $resource;
+        }        
         @mkdir($dst);
+        if (is_resource($dir_resource)) {
+            fwrite($dir_resource, trailingslashit($dst) . PHP_EOL);
+        }
         $retried = false;
         while(false !== ( $file = readdir($dir)) ) {
             $retry_timeout = apply_filters('prime_mover_cli_timeout_seconds', PRIME_MOVER_CLI_TIMEOUT_SECONDS, 'recurseCopy');
@@ -2776,15 +2790,20 @@ class PrimeMoverSystemFunctions
                 break;
             }
             if (( $file != '.' ) && ( $file != '..' )) {
-                if ( is_dir($src . '/' . $file) ) {
-                    $this->recurseCopy($src . '/' . $file, $dst . '/' . $file, $processor_array, $pending_to_copy);
+                if ( is_dir(trailingslashit($src . '/') . $file) ) {
+                    $source = trailingslashit($src . '/') . $file;
+                    $destination = trailingslashit($dst . '/') . $file;
+                    $this->recurseCopy($source, $destination, $processor_array, $pending_to_copy, $identifier, $resource);
                 } else {
                     $ret = true;
                     if ( ! $this->nonCachedFileExists($dst . '/' . $file) ) {                        
-                        $ret = copy($src . '/' . $file, $dst . '/' . $file);
+                        $ret = copy(trailingslashit($src . '/' ). $file, trailingslashit($dst . '/') . $file);
                         $this->maybeTestSlowCopy();
                     }
                     if (true === $ret) {
+                        if (is_resource($file_resource)) {
+                            fwrite($file_resource, trailingslashit($dst) . $file . PHP_EOL);
+                        }
                         do_action('prime_mover_log_processed_events', "File $src SUCCESSFULY COPIED TO $dst", 0, 'export', 'recurseCopy', $this, true);
                     }
                 }
@@ -2893,10 +2912,55 @@ class PrimeMoverSystemFunctions
         if ( ! $filepath ) {
             return $ret;
         }
-        $export_directory = $this->getSystemInitialization()->getMultisiteExportFolderPath();
+        $filepath = wp_normalize_path($filepath);        
+        $export_directory = wp_normalize_path($this->getSystemInitialization()->getMultisiteExportFolderPath());
         if (false !== strpos($filepath, $export_directory)) {
             $ret = true;
         }
         return $ret;
+    }
+    
+    /**
+     * add New element to SPLFixedArray
+     * @param SplFixedArray $array
+     * @param number $index
+     * @param number $data
+     * @return SplFixedArray
+     */
+    public function addNewElement(SplFixedArray $array, $index = 0, $data = 0)
+    {
+        $size = $array->getSize();
+        $maximum_supported_ids = $size - 1;
+        if ($maximum_supported_ids < 0) {
+            return $array;
+        }
+        
+        if ($index > $maximum_supported_ids) {
+            $array->setSize($index + 1);
+        }
+        
+        $array[$index] = $data;
+        return $array;
+    }
+    
+    /**
+     * Get theme full path
+     * @param string $theme
+     * @return string
+     * @compatible 5.6
+     */
+    public function getThemeFullPath($theme = '', $exist_check = true)
+    {
+        $fullpath = '';
+        if (! $theme) {
+            return $fullpath;
+        }
+        global $wp_filesystem;
+        if ($exist_check && ! $wp_filesystem->exists(PRIME_MOVER_THEME_CORE_PATH . DIRECTORY_SEPARATOR . $theme)) {
+            return $fullpath;
+        }
+        
+        $fullpath =  PRIME_MOVER_THEME_CORE_PATH . DIRECTORY_SEPARATOR . $theme . DIRECTORY_SEPARATOR;
+        return $fullpath;
     }
 }

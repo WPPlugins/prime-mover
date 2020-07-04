@@ -55,9 +55,22 @@ class PrimeMoverCLIShellArchiver
         $this->parameters = $parameters;
     }    
   
+    /**
+     * Get action
+     * @return string|array
+     */
     public function getAction()
     {
         return $this->action;
+    }
+    
+    /**
+     * 
+     * @return \Codexonics\PrimeMoverFramework\cli\PrimeMoverCLIArchive
+     */
+    public function getCliArchiver()
+    {
+        return $this->getExporter()->getCliArchiver();
     }
     
     /**
@@ -276,8 +289,8 @@ class PrimeMoverCLIShellArchiver
         }
         $valid_parameters = $this->isValidShellParameters();        
         if (false === $valid_parameters) {
-            do_action('prime_mover_log_processed_events', "Validating parameters for CLI archiving failed:", 0, 'common', 'maybeRunCLIArchiver', $this);
-            do_action('prime_mover_log_processed_events', $valid_parameters, 0, 'common', 'maybeRunCLIArchiver', $this);
+            do_action('prime_mover_log_processed_events', "Validating parameters for CLI archiving failed:", 0, 'common', __FUNCTION__, $this);
+            do_action('prime_mover_log_processed_events', $valid_parameters, 0, 'common', __FUNCTION__, $this);
             return;
         }
         
@@ -289,7 +302,7 @@ class PrimeMoverCLIShellArchiver
          * @var Type $exporter_auth Exporter auth
          * @var Type $file_auth File auth
          */
-        do_action('prime_mover_log_processed_events', "Successfully validated parameters for CLI archiving", 0, 'common', 'maybeRunCLIArchiver', $this);
+        do_action('prime_mover_log_processed_events', "Successfully validated parameters for CLI archiving", 0, 'common', __FUNCTION__, $this);
         list($script_path, $error_log, $loader_data, $raw_data, $exporter_auth, $file_auth) = $valid_parameters;        
         
         /**
@@ -316,11 +329,17 @@ class PrimeMoverCLIShellArchiver
         if ('SQL' === $mode) {
             $this->processSQLForArchiving();  
         }
+        
         if ('footprint' === $mode) {
             $this->processFootPrintForArchiving();
         }  
+        
         if ('plugins' === $mode) {
             $this->processPluginsForArchiving();
+        } 
+        
+        if ('themes' === $mode) {
+            $this->processThemesForArchiving();
         }
         
         if ('main directory' === $mode) {
@@ -353,13 +372,13 @@ class PrimeMoverCLIShellArchiver
         $delete_result = $wp_filesystem->rmdir($tmp_folderpath, true);        
         
         if (false === $delete_result) {
-            do_action('prime_mover_log_processed_events', 'ERROR: Unable to delete temporary directory in shell mode.', $blogid, 'export', 'deleteTmpDirectory', $this);
+            do_action('prime_mover_log_processed_events', 'ERROR: Unable to delete temporary directory in shell mode.', $blogid, 'export', __FUNCTION__, $this);
         }        
         
         $this->deleteMediaTmpFile();
         
         $memory_used = $this->getSystemFunctions()->getPeakMemoryUsage();
-        $this->getSystemFunctions()->logPeakMemoryUsage($blogid, 'deleteTmpDirectory', 'export', $memory_used);
+        $this->getSystemFunctions()->logPeakMemoryUsage($blogid, __FUNCTION__, 'export', $memory_used);
     }
     
     /**
@@ -371,42 +390,51 @@ class PrimeMoverCLIShellArchiver
         $ret = $this->getImporterExporterArray();
         $blogid_to_import = $this->getBlogId();
         $plugins_import = apply_filters('prime_mover_import_plugins_by_shell', $ret, $blogid_to_import, false, 0, true);        
-        $themes_import = false;        
-        if (true === $plugins_import) {            
-            $themes_import = apply_filters('prime_mover_import_themes', $ret, $blogid_to_import);
-        } elseif (isset($plugins_import['error'])) {
-            do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => $plugins_import['error']] );
-        }
         
-        if (true === $themes_import) {
+        if (true === $plugins_import) {
             $this->deleteMediaTmpFile();
             
             $memory_used = $this->getSystemFunctions()->getPeakMemoryUsage();
-            $this->getSystemFunctions()->logPeakMemoryUsage($blogid_to_import, 'processPluginsImport', 'import', $memory_used);            
-        } 
+            $this->getSystemFunctions()->logPeakMemoryUsage($blogid_to_import, __FUNCTION__, 'import', $memory_used);            
+        } elseif (isset($plugins_import['error'])) {
+            do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => $plugins_import['error']] );
+        }
     }
  
     /**
-     * Process plugins and themes for export archiving
+     * Process plugins for export archiving
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIShellArchiver::itProcessPluginsForArchiving()
      */
     protected function processPluginsForArchiving()
     {
         $blog_id = $this->getBlogId();
         $ret = $this->getImporterExporterArray();
-        $zippath = $this->getZipPath();
         
         $plugins_archiving = apply_filters('prime_mover_export_plugins_by_shell', $ret);
-        $themes_archiving = false;
         if (true === $plugins_archiving) {
-            $themes_archiving = apply_filters('prime_mover_export_themes', $ret, $zippath, true);
+            $this->deleteMediaTmpFile();
+            $memory_used = $this->getSystemFunctions()->getPeakMemoryUsage();
+            $this->getSystemFunctions()->logPeakMemoryUsage($blog_id, __FUNCTION__, 'export', $memory_used);
         }
+    } 
+    
+    /**
+     * Process themes for export archiving
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCLIShellArchiver::itProcessThemesForArchiving() 
+     */
+    protected function processThemesForArchiving()
+    {
+        $blog_id = $this->getBlogId();
+        $ret = $this->getImporterExporterArray();
+        $zippath = $this->getZipPath();
+ 
+        $themes_archiving = apply_filters('prime_mover_export_themes', $ret, $zippath, true);        
         if (true === $themes_archiving) {
             $this->deleteMediaTmpFile();
             $memory_used = $this->getSystemFunctions()->getPeakMemoryUsage();
-            $this->getSystemFunctions()->logPeakMemoryUsage($blog_id, 'processPluginsForArchiving', 'export', $memory_used);
+            $this->getSystemFunctions()->logPeakMemoryUsage($blog_id, __FUNCTION__, 'export', $memory_used);
         }
-    } 
+    }     
     
     /**
      * Extract Prime Mover main package
@@ -435,7 +463,7 @@ class PrimeMoverCLIShellArchiver
             $this->deleteMediaTmpFile();
             
             $memory_used = $this->getSystemFunctions()->getPeakMemoryUsage();
-            $this->getSystemFunctions()->logPeakMemoryUsage($blogid_to_import, 'doExtractionWork', 'import', $memory_used);
+            $this->getSystemFunctions()->logPeakMemoryUsage($blogid_to_import, __FUNCTION__, 'import', $memory_used);
         }        
     }
     
@@ -445,9 +473,19 @@ class PrimeMoverCLIShellArchiver
     protected function processMainDirectoryForArchiving()
     {
         $blog_id = $this->getBlogId(); 
+        $ret = $this->getImporterExporterArray();
+
+        $directory_handle = fopen($ret['master_tmp_shell_dirs'], "ab");
+        $file_handle = fopen($ret['master_tmp_shell_files'], "rb");
+        
+        stream_copy_to_stream($file_handle, $directory_handle);
+        
+        fclose($directory_handle);
+        fclose($file_handle);
+        
         $this->zipDirectory('', true);        
         $zippath = $this->getZipPath();
-        $ret = $this->getImporterExporterArray();
+        
         $hash_path = $ret['temp_folder_path'] . 'hash.txt';
         
         if ($this->getSystemFunctions()->nonCachedFileExists($zippath)) {
@@ -455,10 +493,10 @@ class PrimeMoverCLIShellArchiver
             file_put_contents($hash_path, $computed_hash, FILE_APPEND | LOCK_EX);
         }       
         
-        $this->deleteMediaTmpFile();
+        $this->deleteMediaTmpFile($ret);
         
         $memory_used = $this->getSystemFunctions()->getPeakMemoryUsage();
-        $this->getSystemFunctions()->logPeakMemoryUsage($blog_id, 'processMainDirectoryForArchiving', 'export', $memory_used);
+        $this->getSystemFunctions()->logPeakMemoryUsage($blog_id, __FUNCTION__, 'export', $memory_used);
     }
     
     /**
@@ -470,11 +508,13 @@ class PrimeMoverCLIShellArchiver
          * Execute the archiving process
          */
         $blog_id = $this->getBlogId();        
-        $this->zipDirectory();          
+        list($media_zip, $ret) = $this->zipDirectory();       
+        $this->getCliArchiver()->writeMasterTmpLog($media_zip, null, $ret, 'ab', true);
+        
         $this->addMediaEncryptedSignature();
         $this->deleteMediaTmpFile();
         $memory_used = $this->getSystemFunctions()->getPeakMemoryUsage();
-        $this->getSystemFunctions()->logPeakMemoryUsage($blog_id, 'processMediaForArchiving', 'export', $memory_used);
+        $this->getSystemFunctions()->logPeakMemoryUsage($blog_id, __FUNCTION__, 'export', $memory_used);
     }
  
     /**
@@ -493,7 +533,7 @@ class PrimeMoverCLIShellArchiver
         $this->deleteMediaTmpFile();
         
         $memory_used = $this->getSystemFunctions()->getPeakMemoryUsage();
-        $this->getSystemFunctions()->logPeakMemoryUsage($blog_id, 'processSQLForArchiving', 'export', $memory_used);
+        $this->getSystemFunctions()->logPeakMemoryUsage($blog_id, __FUNCTION__, 'export', $memory_used);
     }
  
     /**
@@ -517,7 +557,7 @@ class PrimeMoverCLIShellArchiver
         $this->deleteMediaTmpFile();
         
         $memory_used = $this->getSystemFunctions()->getPeakMemoryUsage();
-        $this->getSystemFunctions()->logPeakMemoryUsage($blog_id, 'processFootPrintForArchiving', 'export', $memory_used);
+        $this->getSystemFunctions()->logPeakMemoryUsage($blog_id, __FUNCTION__, 'export', $memory_used);
     }      
     
     /**
@@ -624,11 +664,11 @@ class PrimeMoverCLIShellArchiver
     
     private function logHmacAuthenticationFailedEvent($message_auth, $exporter_auth)
     {
-        do_action('prime_mover_log_processed_events', "HMAC authentication fails with following data:", 0, 'common', 'hmacAuthentication', $this);
-        do_action('prime_mover_log_processed_events', "Computed HMAC :", 0, 'common', 'hmacAuthentication', $this);
-        do_action('prime_mover_log_processed_events', $message_auth, 0, 'common', 'hmacAuthentication', $this);
-        do_action('prime_mover_log_processed_events', "Given HMAC :", 0, 'common', 'hmacAuthentication', $this);
-        do_action('prime_mover_log_processed_events', "$exporter_auth", 0, 'common', 'hmacAuthentication', $this);
+        do_action('prime_mover_log_processed_events', "HMAC authentication fails with following data:", 0, 'common', __FUNCTION__, $this);
+        do_action('prime_mover_log_processed_events', "Computed HMAC :", 0, 'common', __FUNCTION__, $this);
+        do_action('prime_mover_log_processed_events', $message_auth, 0, 'common', __FUNCTION__, $this);
+        do_action('prime_mover_log_processed_events', "Given HMAC :", 0, 'common', __FUNCTION__, $this);
+        do_action('prime_mover_log_processed_events', "$exporter_auth", 0, 'common', __FUNCTION__, $this);
     }
     
     /**
@@ -672,8 +712,9 @@ class PrimeMoverCLIShellArchiver
             $result = $system_checks->primeMoverZipDirectory($source, $destination , $encrypt,
                 [], false, false, 0, $ret, $exclusion_rules, 'exporting_media', 0, $blog_id, true); 
         }        
-        if (isset($result['close']) && true === $result['close']) {
+        if (isset($result['close']) && true === $result['close']) {           
             $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Zipping %s in CLI completed..', 'prime-mover'), $this->getMode()), 'export', $this->getExportId());
+            return [$destination, $ret];
         } else {
             $mode = $this->getMode();
             do_action('prime_mover_log_processed_events', "ERROR: Unable to zip {$mode} directory in shell process.", 0, 'common', 'zipDirectory', $this);           
@@ -711,8 +752,9 @@ class PrimeMoverCLIShellArchiver
     
     /**
      * Delete tmp file
+     * @param array $ret
      */
-    public function deleteMediaTmpFile()
+    public function deleteMediaTmpFile($ret = [])
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -723,5 +765,22 @@ class PrimeMoverCLIShellArchiver
         
         $this->getSystemFunctions()->primeMoverDoDelete($shell_tmp_list_file);
         $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Deleting %s tmp file completed..', 'prime-mover'), $this->getMode()), $this->getAction(), $this->getActionId());
+        
+        $clear_option = false;
+        if (!empty($ret['master_tmp_shell_dirs'])) {
+            $this->getSystemFunctions()->primeMoverDoDelete($ret['master_tmp_shell_dirs']);
+            $clear_option = true;
+        }
+        if (!empty($ret['master_tmp_shell_files'])) {
+            $this->getSystemFunctions()->primeMoverDoDelete($ret['master_tmp_shell_files']);
+            $clear_option = true;
+        }
+        if (!$clear_option || empty($ret['original_blogid'])) {
+            return;
+        }
+        
+        $blog_id = $ret['original_blogid'];       
+        $option = $this->getSystemInitialization()->getCliMasterTmpFilesOptions() . "_" . $blog_id;
+        delete_site_option($option);
     }
 }

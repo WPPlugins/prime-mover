@@ -134,6 +134,13 @@ class PrimeMoverOpenSSLUtilities
         }
         $signature = $this->openSSLEncrypt($target_blog_id, $db_encryption_key);
         $wp_filesystem->put_contents($path . $filename, $signature);
+        
+        if (empty($ret['master_tmp_shell_files'])) {
+            return;
+        }
+        $handle = fopen($ret['master_tmp_shell_files'], 'ab');
+        fwrite($handle, $path . $filename . PHP_EOL);
+        fclose($handle);
     }
     
     /**

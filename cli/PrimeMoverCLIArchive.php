@@ -650,4 +650,124 @@ class PrimeMoverCLIArchive
             $wp_filesystem->delete($cli_tmpname);
         }
     }
+    
+    /**
+     * Initialize master tmp files
+     * @param array $ret
+     * @return array
+     */
+    public function initializeMasterTmpFiles($ret = [])
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized() || empty($ret['original_blogid'])) {
+            return $ret;
+        }
+        $copymediabyshell = $this->maybeArchiveMediaByShell();
+        if ( ! $copymediabyshell ) {
+            return $ret;
+        }
+        $ret['master_tmp_shell_files'] = wp_normalize_path(wp_tempnam());
+        $ret['master_tmp_shell_dirs'] = wp_normalize_path(wp_tempnam());
+        
+        $blog_id = $ret['original_blogid'];
+        $values = [$ret['master_tmp_shell_files'], $ret['master_tmp_shell_dirs']];
+        
+        $option = $this->getSystemInitialization()->getCliMasterTmpFilesOptions() . "_" . $blog_id;
+        $this->getSystemFunctions()->updateSiteOption($option, $values, true);
+        
+        return $ret;
+    }
+    
+    /**
+     * Open master tmp file resource
+     * @param array $ret
+     * @param string $entity
+     * @param string $mode
+     * @return NULL|resource[]|resource
+     */
+    public function openMasterTmpFileResource($ret = [], $entity = '', $mode = 'wb')
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return null;
+        }
+        $is_cli = $this->getSystemInitialization()->isCliEnvironment();
+        $copymediabyshell = $this->maybeArchiveMediaByShell();
+        if ( ! $copymediabyshell && ! $is_cli) {
+            return null;
+        }
+        if (empty($ret['master_tmp_shell_files']) || empty($ret['master_tmp_shell_dirs'])) {
+            return null;
+        }
+        if (! $entity) {
+            return [fopen($ret['master_tmp_shell_files'], $mode), fopen($ret['master_tmp_shell_dirs'], $mode)];
+        }
+        if ('file' === $entity) {
+            return fopen($ret['master_tmp_shell_files'], $mode);
+        }
+        if ('dir' === $entity) {
+            return fopen($ret['master_tmp_shell_dirs'], $mode);
+        }
+        return null;
+    }
+    
+    /**
+     * Write master tmp log
+     * @param string $data
+     * @param resource $resource
+     * @param array $ret
+     * @param string $mode
+     * @param boolean $close
+     * @return void|NULL
+     */
+    public function writeMasterTmpLog($data = '', $resource = null, $ret = [], $mode = 'wb', $close = false)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }    
+        $is_cli = $this->getSystemInitialization()->isCliEnvironment();
+        $copymediabyshell = $this->maybeArchiveMediaByShell();
+        if ( ! $copymediabyshell && ! $is_cli) {
+            return null;
+        }
+        if (! $data) {
+            return;
+        }
+        $data = wp_normalize_path($data);
+        if (! is_resource($resource) && is_file($data)) {
+            $resource = $this->openMasterTmpFileResource($ret, 'file', $mode);
+        }
+        if ( ! is_resource($resource) && is_dir($data)) {
+            $resource = $this->openMasterTmpFileResource($ret, 'dir', $mode);
+        }
+        if (is_resource($resource)) {
+            fwrite($resource, $data . PHP_EOL);
+            if ($close) {
+                $this->closeMasterTmpLog($resource);
+            }
+        }       
+    }
+    
+    /**
+     * Close master tmp log resource
+     * @param mixed $resources
+     */
+    public function closeMasterTmpLog($resources)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        $file_handle = null;
+        $dir_handle = null;
+        if (is_array($resources) && !empty($resources)) {
+            list($file_handle, $dir_handle) = $resources;
+        }
+        if (is_resource($file_handle)) {
+            fclose($file_handle);
+        }
+        if (is_resource($dir_handle)) {
+            fclose($dir_handle);
+        }
+        if (is_resource($resources)) {
+            fclose($resources);
+        }
+    }
 }
