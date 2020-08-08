@@ -136,16 +136,11 @@ class PrimeMoverFreemiusIntegration
         if ( ! isset($msg['prime_mover_exceeded_browser_limit']) ) {
             return $msg;
         }
-        if ($this->isCustomer()) {
-            $msg['prime_mover_exceeded_browser_limit'] = esc_js(
-                sprintf(esc_html__('Restoring package beyond 4GB is not supported by browser uploads. Please use %s .', 'prime-mover'), 
-                    '<a href="' . esc_url(PRIME_MOVER_RESTORE_URL_DOC) . '">' . esc_html__('remote URL restore feature', 'prime-mover') . '</a>'));
-        } else {
-            $msg['prime_mover_exceeded_browser_limit'] = esc_js(
-                sprintf(esc_html__('Restoring package beyond 4GB is not supported by browser uploads. Please %s and use %s .', 'prime-mover'),
-                    '<a href="' . esc_url(PRIME_MOVER_PRICING_PAGE) . '">' . esc_html__('upgrade to premium version', 'prime-mover') . '</a>',  
-                    '<a href="' . esc_url(PRIME_MOVER_RESTORE_URL_DOC) . '">' . esc_html__('remote URL restore feature', 'prime-mover') . '</a>'));
-        }
+        
+        $msg['prime_mover_exceeded_browser_limit'] = "<p>" . esc_html__('Restoring package beyond 4GB is not supported by browser uploads.', 'prime-mover') . "</p>" . 
+            "<p>" . sprintf(esc_html__('Please upload this package to this path : %s', 'prime-mover'), "<em>" . "{{WPRIME_EXPORT_PATH}}" . "</em>") . "</p>" . 
+            "<p>" . sprintf(esc_html__('You can then restore via %s in backend.', 'prime-mover'), "<em>" . esc_html__('Prime Mover - Packages', 'prime-mover') . "</em>") . "</p>";
+        
         return $msg;
     }
  

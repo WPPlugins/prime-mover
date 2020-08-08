@@ -249,7 +249,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->prime_mover_export_methods = [
             'createTempfolderForThisSiteExport',
             'maybeInitializeUserTaxonomy',
-            'dumpDbForExport',
+            'dumpDbForExport',            
             'zipDbDump',
             'generateMediaFilesList',
             'copyMediaFiles',
@@ -1251,7 +1251,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getZipMimeTypes()
     {
-        return $this->zip_mime_types;
+        return apply_filters('prime_mover_download_zip_other_mimes', $this->zip_mime_types);
     }
     
     /**
@@ -2186,5 +2186,21 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             $contact_us = network_admin_url( 'admin.php?page=migration-panel-settings-contact');
         }
         return $contact_us;
+    }
+    
+    /**
+     * Get upgrade URL
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsUpgradeUrlInMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsUpgradeUrlInSingleSite()
+     */
+    public function getUpgradeUrl()
+    {
+        if (is_multisite()) {
+            return network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
+            
+        } else {
+            return admin_url( 'admin.php?page=migration-panel-settings-pricing');
+        }
     }
 }

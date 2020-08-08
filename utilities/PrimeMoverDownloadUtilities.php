@@ -319,7 +319,7 @@ class PrimeMoverDownloadUtilities
         if ( ! $download_path ) {
             return;
         }
-        $download_path = $this->getSystemInitialization()->getMultisiteExportFolder() . $download_path;
+        $download_path = $this->getSystemInitialization()->getMultisiteExportFolder() . $download_path;        
         if (file_exists($download_path)) {
             $this->streamDownloadHelper($blog_id, $download_path, $remote_url_request, $params, $input_server, $download_filename, $authenticated_by_capability);
         } else {
@@ -456,11 +456,22 @@ class PrimeMoverDownloadUtilities
         $readfile_method = false;
         $header_location_method = false;
         $resumable_method = false;
-        $linkurl = '';
+        $linkurl = '';        
+        
+        $is_wprime = false;
+        if ($this->getSystemFunctions()->hasTarExtension($download_path)) {
+            $is_wprime = true;
+        }       
         
         if ( ! $generatedFilename ) {
-            $generatedFilename = $this->createFriendlyName($blog_id, $download_path);
+            $generatedFilename = $this->createFriendlyName($blog_id, $download_path, $is_wprime);
         }        
+        
+        $content_type = 'Content-Type: application/zip';
+        if ($is_wprime) {
+            $content_type = 'Content-Type: application/x-tar';
+        }
+        
         $offset = 0;        
         if ( ! empty($input_server['HTTP_X_RESUME_BYTES_DOWNLOADING']) ) {
             $offset = (int)$input_server['HTTP_X_RESUME_BYTES_DOWNLOADING'];
@@ -469,7 +480,10 @@ class PrimeMoverDownloadUtilities
         list($linkurl, $readfile_method, $header_location_method, $resumable_method) = $this->analyzeRenderingMethods($authenticated_by_capability, $input_server, $remote_url_request, $download_path,
             $header_location_method, $resumable_method, $blog_id, $linkurl);
         
-        $this->renderDefaultHeaders($header_location_method, $readfile_method, $input_server, $generatedFilename, $total_filesize);        
+        $this->renderDefaultHeaders($header_location_method, $readfile_method, $input_server, $generatedFilename, $total_filesize, $content_type);     
+        if ($this->isHeadRequest($input_server)) {
+            return;
+        } 
         $this->renderDownloadHelper($header_location_method, $readfile_method, $linkurl, $download_path, $offset, $blog_id, $resumable_method);        
         if ( ! $remote_url_request ) {
             delete_option($params['prime_mover_export_hash'] . "_filename");
@@ -512,20 +526,18 @@ class PrimeMoverDownloadUtilities
      * Render default headers
      * @param boolean $header_location_method
      * @param boolean $readfile_method
-     * @param array $input_server
+     * @param mixed $input_server
      * @param string $generatedFilename
      * @param number $total_filesize
+     * @param string $content_type
      */
-    protected function renderDefaultHeaders($header_location_method = false, $readfile_method = false, $input_server, $generatedFilename = '', $total_filesize = 0)
+    protected function renderDefaultHeaders($header_location_method = false, $readfile_method = false, $input_server, $generatedFilename = '', $total_filesize = 0, $content_type = 'Content-Type: application/zip')
     {
-        if ($header_location_method || $readfile_method) {
-            header('Content-Type: application/zip');
+        if ($header_location_method || $readfile_method) {            
+            header($content_type);
             header('Content-Disposition: attachment; filename="'. $generatedFilename .'"');
             header('Content-Length: ' . $total_filesize);            
-        }        
-        if ($this->isHeadRequest($input_server)) {            
-            return;
-        }        
+        }                  
     }
     
     /**
@@ -620,15 +632,16 @@ class PrimeMoverDownloadUtilities
     }
     
     /**
-     * @compatible 5.6
-     * Generate friendly name of the downloaded zip
-     * @param number $blogid_to_export
-     * @return void|string
+     * Generate friendly name of the downloaded package
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverDownloadUtilities::itCreatesFriendlyName()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverDownloadUtilities::itUsesFilenaNameWhenBlogIdNotSet()
+     * @param number $blogid_to_export
+     * @param string $download_path
+     * @param boolean $is_wprime
+     * @return void|string
      */
-    public function createFriendlyName($blogid_to_export = 0, $download_path = '')
+    public function createFriendlyName($blogid_to_export = 0, $download_path = '', $is_wprime = false)
     {
-        return $this->getSystemFunctions()->createFriendlyName($blogid_to_export, $download_path);
+        return $this->getSystemFunctions()->createFriendlyName($blogid_to_export, $download_path, $is_wprime);
     }
 }

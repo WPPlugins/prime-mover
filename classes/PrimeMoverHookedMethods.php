@@ -324,14 +324,23 @@ class PrimeMoverHookedMethods
         $core_js = "prime-mover-js-network-admin$min.js";
         $jszip = "zip.js";
         
+        $uncompress_js = "uncompress$min.js"; 
+        $untar_js = "libuntar$min.js"; 
         if ( ! is_multisite() ) {
             remove_all_actions( 'admin_notices' );
         }
         
         wp_enqueue_script(
+            'prime_mover_uncompress_js',
+            esc_url_raw(plugins_url('res/js/' . $uncompress_js, dirname(__FILE__))),
+            ['jquery'],
+            PRIME_MOVER_VERSION
+            );
+        
+        wp_enqueue_script(
             'prime_mover_js_network_admin',
             esc_url_raw(plugins_url('res/js/' . $core_js, dirname(__FILE__))),
-            ['jquery', 'jquery-ui-core', 'jquery-ui-dialog'],
+            ['jquery', 'jquery-ui-core', 'jquery-ui-dialog', 'prime_mover_uncompress_js'],
                 PRIME_MOVER_VERSION
         );
         
@@ -339,6 +348,13 @@ class PrimeMoverHookedMethods
             'prime_mover_jszip',
             esc_url_raw(plugins_url('res/js/' . $jszip, dirname(__FILE__))),
             ['jquery', 'jquery-ui-core', 'jquery-ui-dialog', 'prime_mover_js_network_admin'],
+            PRIME_MOVER_VERSION
+            );
+        
+        wp_enqueue_script(
+            'prime_mover_untar_js',
+            esc_url_raw(plugins_url('res/js/' . $untar_js, dirname(__FILE__))),
+            ['jquery'],
             PRIME_MOVER_VERSION
             );
         
@@ -389,7 +405,7 @@ class PrimeMoverHookedMethods
                         'prime_mover_media_decryption_error' => $this->getSystemInitialization()->returnCommonMediaDecryptionError(),
                         'prime_mover_phpuploads_misconfigured' => $this->getSystemFunctions()->maybeUploadParametersMisconfigured(),
                         'prime_mover_upload_misconfiguration_error' => esc_js(__('Aborting upload ! PHP upload is misconfigured. POST_MAX_SIZE setting in php.ini should be greater than UPLOAD_MAX_FILESIZE', 'prime-mover')),
-                        'prime_mover_invalid_package' => esc_js(__('Invalid file type or corrupted zip file.', 'prime-mover')),
+                        'prime_mover_invalid_package' => esc_js(__('Invalid file type or corrupted package.', 'prime-mover')),
                         'prime_mover_exceeded_browser_limit' => esc_js(__('Restoring package beyond 4GB is not supported by browser uploads. Please upgrade to premium version and use remote URL restore feature.', 'prime-mover')),
                 ])
         );

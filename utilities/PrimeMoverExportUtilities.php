@@ -542,6 +542,8 @@ class PrimeMoverExportUtilities
         if ( ! $exporting_media ) {
             return $ret;
         }
+        $file = wp_normalize_path($file);
+        $source = wp_normalize_path($source);
         $skip_files_directories = [];
         if ( ! empty($exclusion_rules['skip_files_directories']) ) {
             $skip_files_directories = $exclusion_rules['skip_files_directories'];
@@ -550,7 +552,7 @@ class PrimeMoverExportUtilities
         if ( ! empty($exclusion_rules['skip_by_extensions']) ) {
             $skip_by_extensions = $exclusion_rules['skip_by_extensions'];
         }
-        $check = str_replace($source . '/', '', $file);
+        $check = str_replace(trailingslashit($source), '', $file);
         $dirpath = dirname($file);
         /**
          * First, we need to check if parent directory of a file is already excluded
@@ -612,7 +614,7 @@ class PrimeMoverExportUtilities
             return false;
         }
         foreach ($skip_files_directories as $relative) {
-            $excluded = $source . '/' . $relative;
+            $excluded = trailingslashit($source) . $relative;
             if (is_dir($excluded) && false !== strpos($file, $excluded)) {
                 return true;
             }
@@ -638,12 +640,13 @@ class PrimeMoverExportUtilities
         }
         $original_blogid = (int)$ret['original_blogid'];
         $export_blogid = (int)$ret['prime_mover_export_targetid'];
+        $temp_folder_name = basename($ret['temp_folder_path']);
         
         if ($original_blogid === $export_blogid) {
-            return $original_blogid;
+            return $temp_folder_name . '/' . $original_blogid;
         } else {
-            return $export_blogid;  
-        }             
+            return $temp_folder_name . '/' . $export_blogid;  
+        }   
     }
 
     /**
@@ -699,12 +702,7 @@ class PrimeMoverExportUtilities
      */
     public function addSiteTitleToFootPrint($export_system_footprint = [], $ret = [], $blogid_to_export = 0)
     {
-        $this->getExporter()->getSystemFunctions()->switchToBlog($blogid_to_export);
-        $blog_title = get_bloginfo( 'name' );
-        
-        $this->getExporter()->getSystemFunctions()->restoreCurrentBlog();
-        $export_system_footprint['site_title'] = $blog_title;
-        
+        $export_system_footprint['site_title'] = $this->getExporter()->getSystemFunctions()->getSiteTitleGivenBlogId($blogid_to_export);        
         return $export_system_footprint;
     }
     
@@ -816,16 +814,14 @@ class PrimeMoverExportUtilities
             return;
         }
         global $wp_filesystem;
-        $wp_filesystem->put_contents($folderpath . 'blogid.txt', $blog_id); 
-        $this->getExporter()->getCliArchiver()->writeMasterTmpLog($folderpath . 'blogid.txt', null, $ret, 'ab', true);
+        $wp_filesystem->put_contents($folderpath . 'blogid.txt', $blog_id);      
         
         if (empty($ret['target_zip_path'])){
             return;
-        }
-        /**
-         * Added blog ID to Prime Mover package zip and delete afterwards
-         */
-        $this->getExporter()->getSystemFunctions()->addToPrimeMoverZipPackage($ret['target_zip_path'], false, $folderpath . 'blogid.txt', $folderpath, true, false);
+        } 
+        $blogid_txt_path = trailingslashit($folderpath) . 'blogid.txt';
+        $local_name = trailingslashit(basename($folderpath)) . 'blogid.txt';
+        apply_filters('prime_mover_add_file_to_tar_archive', $ret, $ret['target_zip_path'], 'ab', $blogid_txt_path, $local_name , 0, 0, $blog_id, false, false);       
     }
     
     /**

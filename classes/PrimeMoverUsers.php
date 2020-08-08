@@ -367,41 +367,52 @@ class PrimeMoverUsers
     
     /**
      * Add user json to zip archive
-     * Only applies to non-shell mode
      * @param array $ret
+     * @param number $start_time
+     * @param number $blogid_to_export
+     * @return array
      */
-    public function addUserJsonToArchiveNonShellMode($ret = [])
+    public function addUserJsonToArchiveNonShellMode($ret = [], $start_time = 0, $blogid_to_export = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            return $ret;
         }  
         
-        $tmp_folderpath = $ret['temp_folder_path'];        
-        $copymediabyshell = $this->getUserUtilities()->getUserFunctions()->getCliArchiver()->maybeArchiveMediaByShell();  
-        $source = $this->getUserUtilities()->returnPathToUserExportFile($tmp_folderpath);
-        $user_export_filepath = $this->getUserUtilities()->returnPathToUserMetaExportFile($tmp_folderpath);
-        $shell = false;
-        if (is_array($copymediabyshell)) {
-            $shell = true;
-            $resource = $this->getCliArchiver()->openMasterTmpFileResource($ret, 'file', 'ab');
-            $this->getCliArchiver()->writeMasterTmpLog($source, $resource);
-            $this->getCliArchiver()->writeMasterTmpLog($user_export_filepath, $resource);
-            $this->getCliArchiver()->closeMasterTmpLog($resource);
-        }
-        if ($shell || ! isset($ret['temp_folder_path']) || ! isset($ret['target_zip_path'])) {            
-            return;
+        $tmp_folderpath = $ret['temp_folder_path'];          
+        $source = wp_normalize_path($this->getUserUtilities()->returnPathToUserExportFile($tmp_folderpath));
+        $user_export_filepath = wp_normalize_path($this->getUserUtilities()->returnPathToUserMetaExportFile($tmp_folderpath));
+
+        if (! isset($ret['temp_folder_path']) || ! isset($ret['target_zip_path'])) {            
+            return $ret;
         }
         
         $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Archiving user export files..', 'prime-mover'), 'export' );       
         if (! $this->getSystemFunctions()->nonCachedFileExists($source) || ! $this->getSystemFunctions()->nonCachedFileExists($user_export_filepath)) {
-            return;
+            return $ret;
+        }        
+        $user_files = [$source, $user_export_filepath];
+        if (!empty($ret['userfiles_to_tar'])) {
+            $user_files = $ret['userfiles_to_tar'];
         }
-     
-        $zip = $this->getSystemFunctions()->addToPrimeMoverZipPackage($ret['target_zip_path'], false, $source, $tmp_folderpath, false, false, false, false, false);
-        $this->getSystemFunctions()->addToPrimeMoverZipPackage($ret['target_zip_path'], false, $user_export_filepath, $tmp_folderpath, false, false, false, false, true, $zip);   
-      
-        $this->getSystemFunctions()->primeMoverDoDelete($source);
-        $this->getSystemFunctions()->primeMoverDoDelete($user_export_filepath);        
+        $file_position = 0;
+        if (!empty($ret['tar_add_file_offset'])) {
+            $file_position = $ret['tar_add_file_offset'];
+            unset($ret['tar_add_file_offset']);
+        }
+        foreach ($user_files as $k => $user_file) {
+            $user_localname = trailingslashit(basename($tmp_folderpath)) . basename($user_file);
+            $ret = apply_filters('prime_mover_add_file_to_tar_archive', $ret, $ret['target_zip_path'], 'ab', $user_file, $user_localname, $start_time, $file_position, $blogid_to_export, true, false);
+            if (!empty($ret['tar_add_file_offset'])) {
+                $ret['userfiles_to_tar'] = $user_files;
+                return $ret;
+            }
+            if (!empty($ret['error'])) {
+                return $ret;
+            }
+            $file_position = 0;
+            unset($user_files[$k]);
+        }        
+        return $ret;   
     }
         
     /**

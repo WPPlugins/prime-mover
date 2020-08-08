@@ -18,6 +18,7 @@ return array(
     'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverGearBoxImport' => $baseDir . '/engines/prime-mover-gearbox/app/PrimeMoverGearBoxImport.php',
     'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverReset' => $baseDir . '/engines/prime-mover-panel/app/PrimeMoverReset.php',
     'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverSettings' => $baseDir . '/engines/prime-mover-panel/app/PrimeMoverSettings.php',
+    'Codexonics\\PrimeMoverFramework\\archiver\\PrimeMoverArchiver' => $baseDir . '/archiver/PrimeMoverArchiver.php',
     'Codexonics\\PrimeMoverFramework\\classes\\PrimeMover' => $baseDir . '/classes/PrimeMover.php',
     'Codexonics\\PrimeMoverFramework\\classes\\PrimeMoverErrorHandlers' => $baseDir . '/classes/PrimeMoverErrorHandlers.php',
     'Codexonics\\PrimeMoverFramework\\classes\\PrimeMoverExporter' => $baseDir . '/classes/PrimeMoverExporter.php',

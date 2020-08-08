@@ -62,7 +62,7 @@ class PrimeMoverSystemFunctions
             if (!$item->isDot() && $item->isFile()) {
                 $filename = $item->getFilename();
                 $filepath = $dir . $filename;
-                if ( $this->hasZipExtension($filename)) {                    
+                if ( $this->hasZipExtension($filename) || $this->hasTarExtension($filename)) {                    
                     $filesize = $this->fileSize64( $filepath );
                     $readable = $this->humanFileSize($filesize); 
                     $zips[$filename] = ['filesize' => $readable, 'filepath' => $filepath, 'filesize_raw' => $filesize];
@@ -72,6 +72,24 @@ class PrimeMoverSystemFunctions
         $this->restoreCurrentBlog();
         
         return $zips;
+    }
+    
+    /**
+     * Has WPRIME extension
+     * @param string $filename
+     * @return boolean
+     */
+    public function hasTarExtension($filename = '')
+    {
+        $ret = false;
+        if ( ! $filename ) {
+            return $ret;
+        }
+        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
+        if ('wprime' === $extension) {
+            $ret = true;
+        }
+        return $ret;
     }
     
     /**
@@ -165,7 +183,7 @@ class PrimeMoverSystemFunctions
         if ( ! $filename ) {
             return $ret;
         }
-        $extension = pathinfo($filename, PATHINFO_EXTENSION);
+        $extension = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
         if ('zip' === $extension) {
             $ret = true;
         }
@@ -215,22 +233,15 @@ class PrimeMoverSystemFunctions
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
-        }
-        //Compute plugin differences between source package and target site
-        add_filter('prime_mover_get_plugin_differences', [$this, 'pluginsDifference'], 10, 3);
-        
-        //Compute theme differences between source package and target site
-        add_filter('prime_mover_get_themeDifferences', [$this, 'themeDifference'], 10, 3);
-        
-        //Remove temp files after importing package
+        }        
+        add_filter('prime_mover_get_plugin_differences', [$this, 'pluginsDifference'], 10, 3);        
+        add_filter('prime_mover_get_themeDifferences', [$this, 'themeDifference'], 10, 3);      
         add_action('prime_mover_after_actual_import', [$this, 'removeTmpImportFilesDir'], 15, 3);
-        
-        //Make sure that in the footprint, there is a site scheme
+    
         add_filter('prime_mover_validate_site_footprint_data', [$this, 'validateIfFootprintHasScheme'], 10, 2);
         add_filter('prime_mover_filter_replaceables', [$this, 'generateReplaceableForSiteSchemeAdjustment'], 10, 2);
         add_filter('prime_mover_footprint_keys', [$this, 'addSchemeFootprintKey' ], 10, 2);
-        
-        //Make sure that in the footprint, there is upload information.
+      
         add_filter('prime_mover_validate_site_footprint_data', [$this, 'validateIfFootprintHasUploadInfo'], 10, 2);
         add_filter('prime_mover_footprint_keys', [$this, 'addUploadinfoFootprintKey'], 10, 2);
         add_filter('prime_mover_filter_replaceables', [$this, 'generateReplaceableForUploadInfoAdjustment'], 10, 2);
@@ -398,7 +409,7 @@ class PrimeMoverSystemFunctions
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return $replaceables;
         }
-        //Check requisites for filtering
+        
         if (empty($replaceables)) {
             return $replaceables;
         }
@@ -407,31 +418,16 @@ class PrimeMoverSystemFunctions
              empty($replaceables['domain_replace']['replace'])) {
             return $replaceables;
         }
-        
-        /**
-         * Scheme replacement should be done AFTER domain replacement
-         * Ideally to be inserted after 'domain_replace'
-         */
+       
         $target_key = 'domain_replace';
         $target_site = $replaceables['domain_replace']['replace'];
         
         if (isset($replaceables[ $target_key ])) {           
-            if (is_ssl()) {
-                
-                /**
-                 * SSL is used in this target site
-                 * We need to replace all instances of http:// with https:// for consistency
-                 */
-                
+            if (is_ssl()) {               
                 $source_scheme = PRIME_MOVER_NON_SECURE_PROTOCOL . $target_site;
                 $target_site_scheme = PRIME_MOVER_SECURE_PROTOCOL . $target_site;
                 
-            } else {
-                
-                /**
-                 * SSL is not used in this target site
-                 * We need to replace all instances of https:// with http:// for consistency
-                 */
+            } else {               
                 
                 $source_scheme = PRIME_MOVER_SECURE_PROTOCOL . $target_site;
                 $target_site_scheme = PRIME_MOVER_NON_SECURE_PROTOCOL . $target_site;
@@ -565,11 +561,11 @@ class PrimeMoverSystemFunctions
     /**
      * Delete all temporary files
      * @param string $path_supplied
-     * @return void
-     * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itCleansBackupDirectoryUponRequests()
+     * @param boolean $authorization_required
+     * @param number $start_time
+     * @return void|void|boolean
      */
-    public function primeMoverDoDelete($path_supplied	= '', $authorization_required = true)
+    public function primeMoverDoDelete($path_supplied	= '', $authorization_required = true, $start_time = 0)
     {
         if ($authorization_required && ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -578,13 +574,55 @@ class PrimeMoverSystemFunctions
         if ( ! $this->isWpFileSystemUsable($wp_filesystem)) {
             return;
         }
-        if (empty($path_supplied)) {
-            //Default to export folder
+        if (empty($path_supplied)) {            
             $path_supplied	= $this->getSystemInitialization()->getMultisiteExportFolderPath();
-        }
-        //Temporary export folder
-        $ret = $wp_filesystem->delete($path_supplied, true);
+        }        
+        $ret = $this->delete($path_supplied, true, false, $start_time, $authorization_required);
         return $ret;
+    }
+    
+    /**
+     * Helper function for delete
+     * @param string $file
+     * @param boolean $recursive
+     * @param boolean $type
+     * @param number $start_time
+     * @return boolean|[]
+     */
+    protected function delete($file = '', $recursive = false, $type = false, $start_time = 0, $authorization_required = true) 
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() && $authorization_required) {
+            return false;
+        }
+        global $wp_filesystem; 
+        if (empty($file)) {
+            return false;
+        }        
+        $file = str_replace( '\\', '/', $file);        
+        if ('f' == $type || $wp_filesystem->is_file($file)) {
+            return @unlink( $file );
+        }
+        if (!$recursive && $wp_filesystem->is_dir($file)) {
+            return @rmdir( $file );
+        }        
+        $file = trailingslashit($file);
+        $filelist = $wp_filesystem->dirlist($file, true);        
+        $retval = true;
+        if (is_array($filelist)) {
+            foreach ($filelist as $filename => $fileinfo) {
+                if (!$this->delete($file . $filename, $recursive, $fileinfo['type'])) {
+                    $retval = false;
+                }                
+                $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, __FUNCTION__);
+                if ($start_time && ((microtime(true) - $start_time) > $retry_timeout)) {                     
+                    return ['retry' => true];
+                }
+            }
+        }        
+        if ($this->nonCachedFileExists($file) && !@rmdir($file)) {
+            $retval = false;
+        }        
+        return $retval;
     }
     
     /**
@@ -2359,21 +2397,25 @@ class PrimeMoverSystemFunctions
     }
   
     /**
-     * @compatible 5.6
-     * Generate friendly name of the downloaded zip
-     * @param number $blogid_to_export
-     * @return void|string
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverDownloadUtilities::itCreatesFriendlyName()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverDownloadUtilities::itUsesFilenaNameWhenBlogIdNotSet()
+     * @param number $blogid_to_export
+     * @param string $download_path
+     * @param boolean $is_wprime
+     * @return string
      */
-    public function createFriendlyName($blogid_to_export = 0, $download_path = '')
+    public function createFriendlyName($blogid_to_export = 0, $download_path = '', $is_wprime = false)
     {
         if (! $blogid_to_export) {
             return basename($download_path);
         }
         $blog_name = $this->getBlogOption($blogid_to_export, 'blogname');
         $sanitized_site_name = mb_strimwidth(sanitize_key($blog_name), 0, 20, '');
-        $file_name = $sanitized_site_name . '_' . date('m-d-Y_hia') . '_export_package.zip';
+        $ext = ".zip";
+        if ($is_wprime) {
+            $ext = ".wprime";
+        }
+        $file_name = $sanitized_site_name . '_' . date('m-d-Y_hia') . '_export_package' . $ext;
         
         return sanitize_file_name($file_name);
     }
@@ -2454,12 +2496,7 @@ class PrimeMoverSystemFunctions
      */
     public function getUpgradeUrl()
     {
-        if (is_multisite()) {
-            return network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
-            
-        } else {
-            return admin_url( 'admin.php?page=migration-panel-settings-pricing');
-        }
+        return $this->getSystemInitialization()->getUpgradeUrl();
     }
  
     /**
@@ -2498,6 +2535,22 @@ class PrimeMoverSystemFunctions
     {
         return $this->getSystemInitialization()->getZipArchiveInstance();
     }
+  
+    /**
+     * Checks if valid format
+     * @param string $filename
+     * @return boolean
+     */
+    public function isReallyValidFormat($filename = '')
+    {
+        if ($this->hasZipExtension($filename)) {
+            return $this->isReallyZip($filename);
+        }
+        if ($this->hasTarExtension($filename)) {
+            return $this->isReallyTar($filename);
+        }
+        return false;
+    }
     
     /**
      * Do low-level checks if the file is really zip.
@@ -2520,6 +2573,27 @@ class PrimeMoverSystemFunctions
             }
         }
         return $really_zip;
+    }
+    
+    /**
+     * Checks if the package is really a Prime Mover WPRIME package
+     * @param string $filename
+     * @param boolean $config_check_only
+     * @param boolean $source_is_url
+     * @return boolean|mixed|NULL|array
+     */
+    public function isReallyTar($filename = '', $config_check_only = false, $source_is_url = false)
+    {
+        $tar_config = apply_filters('prime_mover_get_tar_package_config_from_file', [], $filename, $source_is_url);
+        $config_exist = (is_array($tar_config) && !empty($tar_config));
+        if ($config_check_only) {           
+            return $config_exist;
+        }
+        
+        if ($config_exist) {
+            return apply_filters('prime_mover_is_archive_clean', false, $filename);
+        }
+        return false;
     }
     
     /**
@@ -2962,5 +3036,19 @@ class PrimeMoverSystemFunctions
         
         $fullpath =  PRIME_MOVER_THEME_CORE_PATH . DIRECTORY_SEPARATOR . $theme . DIRECTORY_SEPARATOR;
         return $fullpath;
+    }
+    
+    /**
+     * Get site title given blog ID
+     * @param number $blog_id
+     * @return string
+     */
+    public function getSiteTitleGivenBlogId($blog_id = 0)
+    {
+        $this->switchToBlog($blog_id);
+        $blog_title = get_bloginfo('name');        
+        $this->restoreCurrentBlog();
+        
+        return $blog_title;
     }
 }

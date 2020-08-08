@@ -153,7 +153,8 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             'prime_mover_decryption_check_nonce' => FILTER_SANITIZE_STRING,
             'stringtocheck' => FILTER_SANITIZE_STRING,
             'encrypted_media' => FILTER_SANITIZE_STRING,
-            'blog_id' => FILTER_SANITIZE_NUMBER_INT
+            'blog_id' => FILTER_SANITIZE_NUMBER_INT,
+            'package_ext' => FILTER_SANITIZE_STRING
         ];
 
         $verify_result = $this->getSystemInitialization()->getUserInput('post', $args, 'verify_encrypted_package', '', 0, true, true);
@@ -175,15 +176,18 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             return wp_send_json($response);
         }
 
-        $phpinfoarray = $this->getProgressHandlers()
+        if ('zip' === $verify_result) {
+            $phpinfoarray = $this->getProgressHandlers()
             ->getShutDownUtilities()
             ->phpinfo2array();
-        $can_decrypt_media = apply_filters('prime_mover_can_decrypt_media', true, $verify_result, $phpinfoarray);
-        if (false === $can_decrypt_media) {
-            $response['result'] = false;
-            $response['error'] = $this->getSystemInitialization()->returnCommonMediaDecryptionError();
-            return wp_send_json($response);
-        }
+            $can_decrypt_media = apply_filters('prime_mover_can_decrypt_media', true, $verify_result, $phpinfoarray);
+            if (false === $can_decrypt_media) {
+                $response['result'] = false;
+                $response['error'] = $this->getSystemInitialization()->returnCommonMediaDecryptionError();
+                return wp_send_json($response);
+            }
+        }  
+        
         $response['result'] = true;
         return wp_send_json($response);
     }
@@ -447,7 +451,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         if ($resume_filepath) {
             $filePath = $resume_filepath;
         }
-        if (true === $done && ! $this->getUploadUtilities()->isReallyZip($filePath)) {
+        if (true === $done && ! $this->getSystemFunctions()->isReallyValidFormat($filePath)) {
             $response['status'] = false;
             $response['error'] = esc_html__('File type error.', 'prime-mover');
             

@@ -50,6 +50,7 @@ use Codexonics\PrimeMoverFramework\classes\PrimeMoverUsers;
 use Codexonics\PrimeMoverFramework\utilities\PrimeMoverUserUtilities;
 use Codexonics\PrimeMoverFramework\users\PrimeMoverUserFunctions;
 use Codexonics\PrimeMoverFramework\users\PrimeMoverUserQueries;
+use Codexonics\PrimeMoverFramework\archiver\PrimeMoverArchiver;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -168,6 +169,9 @@ class PrimeMoverFactory
         $user_utilities = new PrimeMoverUserUtilities($user_functions);
         $users = new PrimeMoverUsers($user_utilities);
         $users->initHooks();
+        
+        $archiver = new PrimeMoverArchiver($cli_archiver, $users, $openssl_utilities);
+        $archiver->initHooks();
         
         $importer = new PrimeMoverImporter($cli_archiver, $users);
         $iterators = new PrimeMoverIterators($system_functions);         

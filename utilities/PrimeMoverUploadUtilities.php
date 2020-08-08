@@ -379,9 +379,13 @@ class PrimeMoverUploadUtilities
             empty($uploads_ajax_input['chunk']) || empty($uploads_ajax_input['chunks'])) {
             do_action('prime_mover_log_processed_events', "Incomplete chunk parameter error found on chunk $validated_chunk", $blog_id, 'import', 'validateChunkUploadCall', $this);  
             return false;
-        }            
-        if ( ! $this->getSystemFunctions()->hasZipExtension($files['file']['name'])) {
-            do_action('prime_mover_log_processed_events', "This file does not have zip file extension: $validated_chunk", $blog_id, 'import', 'validateChunkUploadCall', $this); 
+        }  
+        $valid_extension = false;
+        if ($this->getSystemFunctions()->hasZipExtension($files['file']['name']) || $this->getSystemFunctions()->hasTarExtension($files['file']['name'])) {
+            $valid_extension = true;
+        }
+        if ( ! $valid_extension) {
+            do_action('prime_mover_log_processed_events', "This file does not have zip or wprime file extension: $validated_chunk", $blog_id, 'import', 'validateChunkUploadCall', $this); 
             return false;
         }
         do_action('prime_mover_log_processed_events', "Successfully validated uploaded chunk $validated_chunk", $blog_id, 'import', 'validateChunkUploadCall', $this);

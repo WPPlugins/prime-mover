@@ -4,13 +4,17 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit73514bb2827951968db1eac1f89fd0cc
+class ComposerStaticInitc446a4f65ad6f65a1938df5582ebf220
 {
     public static $files = array (
         'ac949ce40a981819ba132473518a9a31' => __DIR__ . '/..' . '/wp-cli/wp-config-transformer/src/WPConfigTransformer.php',
     );
 
     public static $prefixLengthsPsr4 = array (
+        's' => 
+        array (
+            'splitbrain\\PHPArchive\\' => 22,
+        ),
         'I' => 
         array (
             'Ifsnop\\' => 7,
@@ -18,6 +22,10 @@ class ComposerStaticInit73514bb2827951968db1eac1f89fd0cc
     );
 
     public static $prefixDirsPsr4 = array (
+        'splitbrain\\PHPArchive\\' => 
+        array (
+            0 => __DIR__ . '/..' . '/splitbrain/php-archive/src',
+        ),
         'Ifsnop\\' => 
         array (
             0 => __DIR__ . '/..' . '/ifsnop/mysqldump-php/src/Ifsnop',
@@ -37,6 +45,7 @@ class ComposerStaticInit73514bb2827951968db1eac1f89fd0cc
         'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverGearBoxImport' => __DIR__ . '/../..' . '/engines/prime-mover-gearbox/app/PrimeMoverGearBoxImport.php',
         'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverReset' => __DIR__ . '/../..' . '/engines/prime-mover-panel/app/PrimeMoverReset.php',
         'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverSettings' => __DIR__ . '/../..' . '/engines/prime-mover-panel/app/PrimeMoverSettings.php',
+        'Codexonics\\PrimeMoverFramework\\archiver\\PrimeMoverArchiver' => __DIR__ . '/../..' . '/archiver/PrimeMoverArchiver.php',
         'Codexonics\\PrimeMoverFramework\\classes\\PrimeMover' => __DIR__ . '/../..' . '/classes/PrimeMover.php',
         'Codexonics\\PrimeMoverFramework\\classes\\PrimeMoverErrorHandlers' => __DIR__ . '/../..' . '/classes/PrimeMoverErrorHandlers.php',
         'Codexonics\\PrimeMoverFramework\\classes\\PrimeMoverExporter' => __DIR__ . '/../..' . '/classes/PrimeMoverExporter.php',
@@ -117,9 +126,9 @@ class ComposerStaticInit73514bb2827951968db1eac1f89fd0cc
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit73514bb2827951968db1eac1f89fd0cc::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit73514bb2827951968db1eac1f89fd0cc::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit73514bb2827951968db1eac1f89fd0cc::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInitc446a4f65ad6f65a1938df5582ebf220::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInitc446a4f65ad6f65a1938df5582ebf220::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInitc446a4f65ad6f65a1938df5582ebf220::$classMap;
 
         }, null, ClassLoader::class);
     }

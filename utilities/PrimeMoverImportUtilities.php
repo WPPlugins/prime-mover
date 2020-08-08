@@ -233,7 +233,7 @@ class PrimeMoverImportUtilities
 	    	<input name ="prime_mover_importbrowsefile" 
 	    			type ="file"
 	    			class = "prime_mover_importbrowsefile js-prime_mover_importbrowsefile <?php echo esc_attr($mobile_class);?>"
-	    			accept ="<?php echo esc_attr(implode(",", $this->getImporter()->getSystemInitialization()->getZipMimeTypes())); ?>"
+	    			accept =".wprime, .zip"
 	    			id ="js-prime_mover_importing_blog_<?php echo esc_attr($blog_id) ; ?>"
 	    			data-multisiteblogid = "<?php echo esc_attr($blog_id); ?>" />    
     <?php       
@@ -390,7 +390,7 @@ class PrimeMoverImportUtilities
         }
         ?>
         <div style="display:none;" id="js-prime-mover-wrong-filetype-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Error!', 'prime-mover')?>"> 
-			<p><?php esc_html_e('Invalid file type or corrupted zip file.', 'prime-mover'); ?></p>  	  	
+			<p><?php esc_html_e('Invalid file type or corrupted package.', 'prime-mover'); ?></p>  	  	
         </div>
     <?php
     }
@@ -432,7 +432,8 @@ class PrimeMoverImportUtilities
     	      <?php } ?>
     	      <li class="restoration-site-title-prime-mover-li" id="js-restoration-site-title-prime-mover"><strong><?php esc_html_e('Site title', 'prime-mover');?></strong>: <span class="js-prime-mover-warning-target-site-title"></span></li>
     	      <li class="restoration-encrypted-database-prime-mover-li" id="js-restoration-encrypted-database-prime-mover"><strong><?php esc_html_e('Encrypted database', 'prime-mover');?></strong>: <span class="js-prime-mover-warning-restoring-encrypted"></span></li>
-    	      <li class="restoration-encrypted-mediafiles-prime-mover-li" id="js-restoration-encrypted-mediafiles-prime-mover"><strong><?php esc_html_e('Encrypted media files', 'prime-mover');?></strong>: <span class="js-prime-mover-encrypted-media"></span></li>
+    	      <li class="restoration-encrypted-mediafiles-prime-mover-li" id="js-restoration-encrypted-mediafiles-prime-mover"><strong><?php esc_html_e('Encrypted media files', 'prime-mover');?></strong>: <span class="js-prime-mover-encrypted-media"></span></li>    	      
+    	      <li class="restoration-encrypted-wprime-prime-mover-li" id="js-restoration-encrypted-wprime"><strong><?php esc_html_e('Encrypted package', 'prime-mover');?></strong>: <span class="js-prime-mover-encrypted-wprime"></span></li>   	      
     	      <li class="restoration-description-prime-mover-li" id="js-restoration-description-prime-mover"><strong><?php esc_html_e('Description', 'prime-mover');?></strong>: <span class="js-prime-mover-warning-scope-mode"></span></li>
     	  </ul>    	  
     	  <p><span class="js-prime-mover-encrypted-package-note prime-mover-encrypted-package-note"></span> <?php esc_html_e('To be safe, make sure you have backups ready.', 'prime-mover'); ?> <strong><?php  esc_html_e('Are you sure you want to do this?', 'prime-mover'); ?></strong></p>   	  	
@@ -498,7 +499,7 @@ class PrimeMoverImportUtilities
         if (isset($import_data['error'])) {
             return $import_data;
             
-        } elseif (isset($import_data['theme_copy_processed']) && !$parent_import_theme_done) {
+        } elseif (isset($import_data['copychunked_offset']) && !$parent_import_theme_done) {
             return $import_data;
             
         } elseif ('no' === $using_child_theme) {    
@@ -531,8 +532,8 @@ class PrimeMoverImportUtilities
     protected function getProcessedThemeFiles($import_data = [])
     {
         $processed = 0;
-        if (!empty($import_data['theme_copy_processed'])) {
-            $processed = (int)$import_data['theme_copy_processed'];
+        if (!empty($import_data['copydir_processed'])) {
+            $processed = (int)$import_data['copydir_processed'];
         }
         return $processed;
     }
@@ -573,20 +574,28 @@ class PrimeMoverImportUtilities
             $progress_text = sprintf(esc_html__('%d files processed', 'prime-mover'), $processed);
         } 
         
-        $this->getImporter()->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Importing %s theme..%s', 'prime-mover'), $copying_what, $progress_text));        
-        $copy_directory_result	= $this->getSystemCheckUtilities()->copyDir($template_path_package, $template_path_wpcontent, [], [], true, true, $start, $blog_id, $processed, true, 'themes_copy');        
+        $this->getImporter()->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Importing %s theme..%s', 'prime-mover'), $copying_what, $progress_text));  
+        $copy_directory_result	= $this->getSystemCheckUtilities()->copyDir($template_path_package, $template_path_wpcontent, [], [], true, true, $start, $blog_id, $processed, true, 'themes_copy', [], $import_data);        
         $this->getImporter()->getSystemFunctions()->disableMaintenanceDuringImport();
         
-        if (is_wp_error($copy_directory_result)) {          
+        if (is_wp_error($copy_directory_result)) {   
             $import_data['error'] = $copy_directory_result->get_error_message();            
             
-        } elseif (is_int($copy_directory_result)) {    
-            $import_data['theme_copy_processed'] = $copy_directory_result;                   
+        } elseif (is_array($copy_directory_result) && isset($copy_directory_result['copychunked_offset'])) {    
+            $import_data = $copy_directory_result;                   
             
         } elseif (is_bool($copy_directory_result) && $copy_directory_result) {
-            if (isset($import_data['theme_copy_processed'])) {
-                unset($import_data['theme_copy_processed']);
+            
+            if (isset($import_data['copychunked_under_copy'])) {
+                unset($import_data['copychunked_under_copy']);
             }
+            if (isset($import_data['copychunked_offset'])) {
+                unset($import_data['copychunked_offset']);
+            }
+            if (isset($import_data['copydir_processed'])) {
+                unset($import_data['copydir_processed']);
+            }            
+            
             $key = $copying_what . '_theme_copy_done';
             $import_data[$key] = true;            
         }
@@ -823,15 +832,14 @@ class PrimeMoverImportUtilities
                 list($plugins, $count) = $this->countAndUnsetPlugins($plugins, $count, $k);
                 continue;
                 
-            } elseif (is_int($copy_directory_result)) {                
+            } elseif (is_array($copy_directory_result) && isset($copy_directory_result['copychunked_offset'])) {  
                 return $this->returnRetryCopyDirectoryResult($import_data, $copy_directory_result, $plugins, $plugins_imported_package_path, $blog_id);
                 
             } elseif ($this->getImporter()->getSystemFunctions()->nonCachedFileExists($cli_tmpname) ) {
                 $this->endLogAndDisableMaintenance($copy_directory_result, $blog_id);
                 return ['result' => 'restart'];
                 
-            } elseif (true === $copy_directory_result || true === $shell_mode) {
-                
+            } elseif (true === $copy_directory_result || true === $shell_mode) {                
                 if (isset($import_data['single_plugin_import_processed'])) {
                     unset($import_data['single_plugin_import_processed']);
                 }
@@ -856,9 +864,17 @@ class PrimeMoverImportUtilities
      */
     protected function returnRetryCopyDirectoryResult($import_data = [], $copy_directory_result, $plugins = [], $plugins_imported_package_path = '', $blog_id = 0)
     {
-        $import_data['single_plugin_import_processed'] = $copy_directory_result;
-        $import_data['plugins_to_copy'] = $plugins;
+        if (isset($copy_directory_result['copydir_processed'])) {
+            $import_data['single_plugin_import_processed'] = (int)$copy_directory_result['copydir_processed'];
+        }        
+        if (isset($copy_directory_result['copychunked_under_copy'])) {
+            $import_data['copychunked_under_copy'] = $copy_directory_result['copychunked_under_copy'];
+        }
+        if (isset($copy_directory_result['copychunked_offset'])) {
+            $import_data['copychunked_offset'] = $copy_directory_result['copychunked_offset'];
+        }
         
+        $import_data['plugins_to_copy'] = $plugins;        
         do_action('prime_mover_log_processed_events', "$plugins_imported_package_path copying timeouts, retrying..", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
         $this->getImporter()->getSystemFunctions()->disableMaintenanceDuringImport();
         
@@ -939,7 +955,20 @@ class PrimeMoverImportUtilities
                 ['source' => __METHOD__, 'mode' => 'import', 'blog_id' => $blog_id]);
             
         } elseif ($ds && false === $shell_mode) {
-            $copy_directory_result	= $this->getSystemCheckUtilities()->copyDir($plugins_imported_package_path, $plugin_path_target, [], [], true, true, $start, $blog_id, $processed, true);
+            $copy_directory_result	= $this->getSystemCheckUtilities()->copyDir(
+                $plugins_imported_package_path, 
+                $plugin_path_target, 
+                [], 
+                [], 
+                true, 
+                true, 
+                $start, 
+                $blog_id, 
+                $processed, 
+                true, 
+                'default', 
+                [], 
+                $import_data);
         } else {
             $copy_directory_result	= $wp_filesystem->copy($plugins_imported_package_path, $plugin_path_target, true);
         }                
@@ -1231,8 +1260,8 @@ class PrimeMoverImportUtilities
     /**
      * Analyze if zip should be disabled
      * @param array $zipmeta
-     * @param boolean $multisite
-     * @param number $blog_id
+     * @param boolean $multisite (Returns TRUE if this site is a MULTISITE otherwise FALSE)
+     * @param number $blog_id (Server site blog ID, Returns 1 if single-site OTHERWISE, its a number greater than 1 in multisite)
      * @return string
      */
     public function isZipShouldBeDisabled($zipmeta = [], $multisite = true, $blog_id = 0)
@@ -1242,21 +1271,83 @@ class PrimeMoverImportUtilities
         if ( ! empty($zipmeta['filepath'] ) ) {
             $zippath = $zipmeta['filepath'];
         }
-        $encrypted = $this->isZipPackageDbEncrypted($zippath);
-        $package_description = $this->getZipPackageDescription($zippath, $blog_id, $encrypted, false);
-        if ( ! $package_description ) {
+        $is_tar = false;
+        if ($zippath && $this->getSystemCheckUtilities()->getSystemFunctions()->hasTarExtension($zippath)) {
+            $is_tar = true;
+        }
+        $tar_config = [];
+        $encrypted = false;
+        if ($is_tar) {
+            $tar_config = apply_filters('prime_mover_get_tar_package_config_from_file', [], $zippath);
+        } else {
+            $encrypted = $this->isZipPackageDbEncrypted($zippath);
+            $package_description = $this->getZipPackageDescription($zippath, $blog_id, $encrypted, false);
+        }
+        $export_modes = [];
+        $export_options = '';
+        if (!empty($tar_config)) {
+            $export_options = $tar_config['export_options'];
+            $export_modes = $this->getExportUtilities()->getExportModes();            
+        }
+        if (isset($export_modes[$export_options])) {
+            $package_description = $export_modes[$export_options];
+        }
+        if (!$package_description ) {
             $disabled = 'disabled';
         }
-        return $disabled;
+        
+        if ($is_tar && $this->isWprimeShouldBeDisabled($tar_config, $multisite, $blog_id)) {
+            $disabled = 'disabled';            
+        }
+
+        if ($is_tar) {            
+            return [$disabled, $tar_config['prime_mover_export_targetid'], $tar_config, $is_tar, $tar_config['encrypted']];
+        } else {
+            return [$disabled, $this->getRealBlogIDFromZipPackage(null, 0, $zippath), $tar_config, $is_tar, $encrypted];
+        }        
+    }
+ 
+    /**
+     * Check if WPRIME package should be disabled in gearbox and menus.
+     * @param array $tar_config
+     * @param boolean $multisite
+     * @param number $blog_id
+     * @return boolean
+     */
+    protected function isWprimeShouldBeDisabled($tar_config = [], $multisite = true, $blog_id = 0)
+    {        
+        $blog_id = (int)$blog_id;
+        $blog_package_id = (int)$tar_config['prime_mover_export_targetid'];
+        $disabled = false;
+        $single_site = false;
+        
+        if (1 === $blog_package_id) {
+            $single_site = true;
+        }
+        if ($single_site && $multisite) {   
+            $disabled = true;
+        }
+        
+        if (!$single_site && !$multisite) {
+            $disabled =  true;    
+        }       
+        
+        if ($multisite && !$single_site && $blog_id !== $blog_package_id) {    
+            $disabled =  true;            
+        }
+        
+        return $disabled;       
     }
     
     /**
      * Analyze package type
      * @param string $disabled
+     * @param number $package_blog_id (the blog ID coming from the WPRIME or zip package)
      * @return string
      */
-    public function getPackageType($disabled = '')
+    public function getPackageType($disabled = '', $package_blog_id = 0)
     {
+        $package_blog_id = (int)$package_blog_id;
         $package_type = '';
         if ('disabled' === $disabled) {
             $package_type = esc_html__('multisite', 'prime-mover');
@@ -1269,6 +1360,15 @@ class PrimeMoverImportUtilities
                 $package_type = esc_html__('multisite', 'prime-mover');
             }
         }
+       
+        if ($package_blog_id && $package_blog_id > 1) {
+            $package_type = esc_html__('multisite', 'prime-mover');
+        }
+        
+        if ($package_blog_id && 1 === $package_blog_id) {
+            $package_type = esc_html__('single-site', 'prime-mover');
+        }
+        
         return $package_type;
     }
 }

@@ -126,21 +126,33 @@ class PrimeMoverOpenSSLUtilities
         
         global $wp_filesystem;
         $path = $ret['temp_folder_path'];
+        
+        $signature = $this->generateEncryptedSignatureString($ret, $blog_id);
+        $source = $path . $filename;
+        $wp_filesystem->put_contents($source, $signature);       
+        
+        $basename = basename($source);
+        $local_name = trailingslashit(basename($path)) . $basename;
+        
+        apply_filters('prime_mover_add_file_to_tar_archive', $ret, $ret['target_zip_path'], 'ab', $source, $local_name , 0, 0, $blog_id, false, false); 
+    }
+    
+    /**
+     * Generate encrypted signature string
+     * @param array $ret
+     * @param number $blog_id
+     * @return string
+     */
+    public function generateEncryptedSignatureString($ret = [], $blog_id = 0)
+    {
         $db_encryption_key = $this->getSystemInitialization()->getDbEncryptionKey();
         
         $target_blog_id = $blog_id;
         if ( ! empty($ret['prime_mover_export_targetid']) ) {
             $target_blog_id = $ret['prime_mover_export_targetid'];
         }
-        $signature = $this->openSSLEncrypt($target_blog_id, $db_encryption_key);
-        $wp_filesystem->put_contents($path . $filename, $signature);
         
-        if (empty($ret['master_tmp_shell_files'])) {
-            return;
-        }
-        $handle = fopen($ret['master_tmp_shell_files'], 'ab');
-        fwrite($handle, $path . $filename . PHP_EOL);
-        fclose($handle);
+        return $this->openSSLEncrypt($target_blog_id, $db_encryption_key);
     }
     
     /**
@@ -253,25 +265,60 @@ class PrimeMoverOpenSSLUtilities
      * Checks if current site is capable to decrypt with a given encrypted package.
      * @param string $tmp_path
      * @param number $blog_id
+     * @param string $signature_to_verify
      * @return boolean|string|boolean|number[]
      */
-    public function isSiteCapableToDecrypt($tmp_path = '', $blog_id = 0)
+    public function isSiteCapableToDecrypt($tmp_path = '', $blog_id = 0, $signature_to_verify = '')
     {
         if ( ! $tmp_path || ! $blog_id ) {
             return false;
         }
-        $za = new \ZipArchive();
-        $zip = $za->open($tmp_path);
-        if (true !== $zip) {
-            return false;
+        if ($signature_to_verify) {
+            
+            return $this->verifyPrimeMoverPackageSignature($signature_to_verify, $blog_id );  
+            
+        } else {
+            $za = new \ZipArchive();
+            $zip = $za->open($tmp_path);
+            if (true !== $zip) {
+                return false;
+            }
+            $signature_index = $za->locateName($this->getSystemInitialization()->getSignatureFile(), \ZIPARCHIVE::FL_NODIR);
+            if ( ! $signature_index ) {
+                return '';
+            }
+            $signature_to_verify = $za->getFromIndex($signature_index); 
         }
-        $signature_index = $za->locateName($this->getSystemInitialization()->getSignatureFile(), \ZIPARCHIVE::FL_NODIR);
-        if ( ! $signature_index ) {
-            return '';
-        }        
-        $signature_to_verify = $za->getFromIndex($signature_index);        
+               
         return $this->verifyPrimeMoverPackageSignature($signature_to_verify, $blog_id );       
     }
+  
+    /**
+     * is Site capable to decrypt this package?
+     * @param string $tmp_path
+     * @param number $blog_id
+     * @param array $tar_config
+     * @param boolean $tarmode
+     * @param string $encryption_status
+     * @return boolean
+     * 
+     * This is designed to work for both zip and tar package.
+     */
+    public function maybeCanDecryptPackage($tmp_path = '', $blog_id = 0, $tar_config = [], $tarmode = false, $encryption_status = 'false')
+    {
+        if ('false' === $encryption_status || false === $encryption_status) {
+            return true;
+        }
+        $signature_to_verify = '';
+        if ($tarmode && !empty($tar_config['prime_mover_encrypted_signature'])) {
+            $signature_to_verify = $tar_config['prime_mover_encrypted_signature'];
+        }
+        $result = $this->isSiteCapableToDecrypt($tmp_path, $blog_id, $signature_to_verify);
+        if (isset($result['result'])) {
+            return $result['result'];
+        }
+        return false;
+    }    
     
     /**
      * Checks if prime mover signature is valid
@@ -287,6 +334,11 @@ class PrimeMoverOpenSSLUtilities
             $ret['error'] = esc_html__("Signature or blog ID is not set. Please check.", 'prime-mover');
             return $ret;
         }
+        if (!$this->isOpenSSLCustomer($blog_id)) {
+            $ret['error'] = sprintf(esc_html__("Restoring encrypted package is a PRO feature. Please %s to restore this package.", 'prime-mover'), '<a href="' . 
+                esc_url($this->getSystemInitialization()->getUpgradeUrl()) . '">' . esc_html__('upgrade to Prime Mover PRO', 'prime-mover') . '</a>');
+            return $ret;
+        }
         $validation_result = $this->verifyKeyHelper($data, $blog_id, true);
         $id_to_validate = $validation_result['id_to_validate'];
         $id_parsed_from_signature = $validation_result['id_parsed_from_signature'];
@@ -300,6 +352,41 @@ class PrimeMoverOpenSSLUtilities
         }
         $ret['result'] = true;
         return $ret;
+    }
+    
+    /**
+     * Checks if OpenSSL customer
+     * @param number $blog_id
+     * @return boolean
+     */
+    protected function isOpenSSLCustomer($blog_id = 0)
+    {
+        /**
+         * Default to False
+         * @var string $customer
+         */
+        $customer = false;
+        if (true === apply_filters('prime_mover_is_loggedin_customer', false)) {
+            $customer = true;
+        }
+        if (is_multisite() && $customer) {
+            /**
+             * We are on a multisite and this customer is licensed
+             */
+            if (true === apply_filters('prime_mover_multisite_blog_is_licensed', false, $blog_id)) {
+                /**
+                 * However we need to check the license on a sub-site level
+                 * This appears TRUE
+                 */
+                $customer = true;
+            } else {
+                /**
+                 * Subsite is not licensed, return false
+                 */
+                $customer = false;
+            }
+        }
+        return $customer;        
     }
     
     /**

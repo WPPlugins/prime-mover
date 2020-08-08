@@ -394,7 +394,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      * @param string $file
      * @return boolean
      */
-    protected function isGitSvnRepo($file = '')
+    public function isGitSvnRepo($file = '')
     {
         if (in_array(basename($file), ['.svn', '.git', '.', '..'])) {
             return true;
@@ -918,8 +918,12 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         if ('upload_filetypes' === $option) {
             $supported_filetypes = explode(" ", $value);
             $supported_filetypes = array_filter($supported_filetypes);
-            if (! in_array('zip', $supported_filetypes)) {
+            if (!in_array('zip', $supported_filetypes)) {
                 $supported_filetypes[] = 'zip';
+                $value = implode(" ", $supported_filetypes);
+            }
+            if (!in_array('wprime', $supported_filetypes)) {
+                $supported_filetypes[] = 'wprime';
                 $value = implode(" ", $supported_filetypes);
             }
         }

@@ -14,6 +14,8 @@ namespace Codexonics\PrimeMoverFramework\utilities;
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions;
 use WP_Error;
 use ZipArchive;
+use RecursiveIteratorIterator;
+use RecursiveDirectoryIterator;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -391,13 +393,20 @@ class PrimeMoverSystemCheckUtilities
     
     /**
      * Process file helper of copyDir() method
+     * Returns boolean false if there are errors copying.
+     * Returns $ret array without offset if copying success
+     * Returns $ret array with offset if need to retry copying 
      * @param string $source
      * @param string $destination
      * @param boolean $move
      * @param number $blog_id
-     * @return boolean
+     * @param boolean $copy_by_parts
+     * @param number $start
+     * @param string $source_id
+     * @param array $ret
+     * @return boolean|boolean|number
      */
-    protected function processFile($source = '', $destination = '', $move = false, $blog_id = 0)
+    protected function processFile($source = '', $destination = '', $move = false, $blog_id = 0, $copy_by_parts = false, $start = 0, $source_id = '', $ret = [])
     {
         if ( ! $source || ! $destination ) {
             return false;
@@ -407,24 +416,121 @@ class PrimeMoverSystemCheckUtilities
         $copy_result = false;
         $delete_result = false;
         
-        if ($move) {          
-            do_action('prime_mover_log_processed_events', "MOVING $source TO $destination", $blog_id, 'import', 'processFile', $this, true);
-            $copy_result = $wp_filesystem->copy( $source, $destination, true, FS_CHMOD_FILE );            
-        } else {            
-            do_action('prime_mover_log_processed_events', "COPYING $source TO $destination", $blog_id, 'import', 'processFile', $this, true);
-            $copy_result = $wp_filesystem->copy( $source, $destination, true, FS_CHMOD_FILE );
+        if ($move) {       
+            do_action('prime_mover_log_processed_events', "MOVING $source TO $destination", $blog_id, 'import', __FUNCTION__, $this, true);
+            $copy_result = $this->streamCopy($source, $destination, $copy_by_parts, $start, $source_id, $blog_id, $ret);
+        } else {  
+            do_action('prime_mover_log_processed_events', "COPYING $source TO $destination", $blog_id, 'import', __FUNCTION__, $this, true);
+            $copy_result = $this->streamCopy($source, $destination, $copy_by_parts, $start, $source_id, $blog_id, $ret);
         }
-        
-        if ($copy_result && $move) {
-            do_action('prime_mover_log_processed_events', "File $source SUCCESSFULY MOVED TO $destination", $blog_id, 'import', 'processFile', $this, true);
+      
+        if (is_array($copy_result) && !isset($copy_result['copychunked_offset']) && $move) {
+            do_action('prime_mover_log_processed_events', "File $source SUCCESSFULY MOVED TO $destination", $blog_id, 'import', __FUNCTION__, $this, true);
             $delete_result = $wp_filesystem->delete( $source, true);
-        }
+        }       
         
         if ($delete_result) {
-            do_action('prime_mover_log_processed_events', "File $source SUCCESSFULY DELETED AFTER MOVING.", $blog_id, 'import', 'processFile', $this, true);
+            do_action('prime_mover_log_processed_events', "File $source SUCCESSFULY DELETED AFTER MOVING.", $blog_id, 'import', __FUNCTION__, $this, true);
         }
         
         return $copy_result;
+    }
+    
+    /**
+     * Copy by streams
+     * Returns normal $ret without offset if file is successfully copied
+     * Returns boolean FALSE if there are permissions issues opening the file.
+     * Otherwise returns $ret array with offset to resume operations.
+     * @param string $from
+     * @param string $to
+     * @param boolean $copy_by_parts
+     * @param number $start
+     * @param string $source_id
+     * @param number $blog_id
+     * @param array $ret
+     * @return boolean|number
+     */
+    protected function streamCopy($from = '', $to = '', $copy_by_parts = false, $start = 0, $source_id = '', $blog_id = 0, $ret = [])
+    {
+        $from = wp_normalize_path($from);
+        $to = wp_normalize_path($to);
+        
+        $buffer_size = PRIME_MOVER_STREAM_COPY_CHUNK_SIZE;
+        $copy_mode = 'wb';
+        
+        $fin = fopen($from, "rb");
+        if (!is_resource($fin)) {
+            do_action('prime_mover_log_processed_events', "FROM - is resource returns FALSE ", $blog_id, 'import', __FUNCTION__, $this);
+            return false;
+        }
+        
+        if (!empty($ret['copychunked_under_copy']) && $from === $ret['copychunked_under_copy'] && !empty($ret['copychunked_offset']) && $this->getSystemFunctions()->nonCachedFileExists($to) && $copy_by_parts) {
+            
+            do_action('prime_mover_log_processed_events', "Resume copying on $from starting at position " . $ret['copychunked_offset'], $blog_id, 'import', __FUNCTION__, $this);
+            $copy_mode = 'ab';
+            $seek_res = fseek($fin, $ret['copychunked_offset']);
+            if (-1 === $seek_res) {
+                do_action('prime_mover_log_processed_events', "FIN - Fseek error ", $blog_id, 'import', __FUNCTION__, $this);
+            }
+            unset($ret['copychunked_under_copy']);
+            unset($ret['copychunked_offset']);
+            
+        }
+        
+        $fout = fopen($to, $copy_mode);
+        if (!is_resource($fout)) {
+            do_action('prime_mover_log_processed_events', "FOUT - is resource returns FALSE ", $blog_id, 'import', __FUNCTION__, $this);
+            return false;
+        }
+        
+        while(!feof($fin)) {
+            $this->maybeTestStreamCopyDelay();
+            $chunk = fread($fin, $buffer_size);
+            if (false === $chunk) {
+                do_action('prime_mover_log_processed_events', "FIN - Fread returns FALSE ", $blog_id, 'import', __FUNCTION__, $this);
+            }
+            $write_res = fwrite($fout, $chunk);
+            if (false === $write_res) {
+                do_action('prime_mover_log_processed_events', "FOUT - fwrite returns FALSE ", $blog_id, 'import', __FUNCTION__, $this);
+            }
+            $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, __FUNCTION__);
+            if ($copy_by_parts && ((microtime(true) - $start) > $retry_timeout)) {
+                $offset = ftell($fin);
+                $ret['copychunked_offset'] = $offset;
+                $ret['copychunked_under_copy'] = $from;
+                
+                do_action('prime_mover_log_processed_events', "$retry_timeout seconds time out while doing stream copy $source_id. Need to resume copying $from at position $offset.", $blog_id, 'import', __FUNCTION__, $this);
+                return $ret;
+            }
+        }
+        
+        fclose($fin);
+        fclose($fout);
+        
+        if (isset($ret['copychunked_offset'])) {
+            unset($ret['copychunked_offset']);
+        }
+        if (isset($ret['copychunked_under_copy'])) {
+            unset($ret['copychunked_under_copy']);
+        }
+        
+        return $ret;
+    }
+    
+    /**
+     * Test stream copy delay
+     */
+    protected function maybeTestStreamCopyDelay()
+    {
+        $delay = 0;
+        if (!defined('PRIME_MOVER_TEST_STREAM_COPY_DELAY')) {
+            return;    
+        }        
+        $delay = (int)PRIME_MOVER_TEST_STREAM_COPY_DELAY;
+        if (!$delay) {
+            return;
+        }        
+        $this->getSystemInitialization()->setProcessingDelay($delay, true);
     }
     
     /**
@@ -444,7 +550,7 @@ class PrimeMoverSystemCheckUtilities
         }
         if (!empty($delay[$source_id])) {
             $sleep = (int)$delay[$source_id];
-            do_action('prime_mover_log_processed_events', "IMPLEMENTING SLOW COPY on $source_id PROCESS WITH $sleep MICROSECONDS", $blog_id, 'import', 'processFile', $this);
+            do_action('prime_mover_log_processed_events', "IMPLEMENTING SLOW COPY on $source_id PROCESS WITH $sleep MICROSECONDS", $blog_id, 'import', __FUNCTION__, $this);
             $this->getSystemInitialization()->setProcessingDelay($sleep, true);
         }
     }
@@ -465,10 +571,16 @@ class PrimeMoverSystemCheckUtilities
      * @param boolean $delete_source
      * @param string $source_id
      * @param array $resource
+     * @param array $ret
      * @return \WP_Error|number|boolean|\WP_Error|number|boolean
+     * 
+     * Returns:
+     * WP_Error - in case of \Error
+     * $ret array WITH OFFSET in case of copy retries
+     * boolean TRUE in case of COMPLETE RECURSIVE COPYING!
      */
     public function copyDir($from = '', $to = '', $skip_list = [], $excluded_filetypes = [], $copy_by_parts = false, $move = false, $start = 0, 
-        $blog_id = 0, $processed = 0, $delete_source = true, $source_id = 'default', $resource = []) 
+        $blog_id = 0, $processed = 0, $delete_source = true, $source_id = 'default', $resource = [], $ret = []) 
     {
         global $wp_filesystem;        
         $dirlist = $wp_filesystem->dirlist($from);       
@@ -488,57 +600,83 @@ class PrimeMoverSystemCheckUtilities
         if (is_resource($dir_resource)) {
             fwrite($dir_resource, $to . PHP_EOL);
         }
+        
+        if (!isset($ret['copydir_processed'])) {
+            $ret['copydir_processed'] = (int)$processed;            
+        }
+        do_action('prime_mover_log_processed_events', "IN COPYDIR SO FAR, number of files processed: " . $ret['copydir_processed'], $blog_id, 'import', __FUNCTION__, $this, true);
+        
         foreach ( (array) $dirlist as $filename => $fileinfo ) {
             $this->maybeTestSlowCopy($source_id, $blog_id);
             $filename = (string)$filename;
             if ( in_array( $filename, $skip_list, true ) ) {
-                do_action('prime_mover_log_processed_events', "$filename is in skip list, skipping copy.", $blog_id, 'import', 'copyDir', $this, true);
-                $processed++;
+                do_action('prime_mover_log_processed_events', "$filename is in skip list, skipping copy.", $blog_id, 'import', __FUNCTION__, $this, true);
+                $ret['copydir_processed']++;
                 continue;
             }
             if ( 'f' == $fileinfo['type'] ) {                
                 $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
                 if (in_array($ext, $excluded_filetypes, true)) {
-                    do_action('prime_mover_log_processed_events', "$ext is skip extensions, skipping copy.", $blog_id, 'import', 'copyDir', $this, true);
-                    $processed++;
+                    do_action('prime_mover_log_processed_events', "$ext is skip extensions, skipping copy.", $blog_id, 'import', __FUNCTION__, $this, true);
+                    $ret['copydir_processed']++;
                     continue;
                 }             
-                
-                if ( ! $this->processFile($from . $filename, $to . $filename, $move, $blog_id) ) {                    
-                    do_action('prime_mover_log_processed_events', 'ERROR copying file ' . $from . $filename . ", retrying with improved permissions.", $blog_id, 'import', 'copyDir', $this, true);
-                    $wp_filesystem->chmod( $to . $filename, FS_CHMOD_FILE );
-                    if ( ! $this->processFile($from . $filename, $to . $filename, $move, $blog_id) ) {
-                        do_action('prime_mover_log_processed_events', 'STILL HAVING ERROR copying file ' . $from . $filename . " , bailing out.", $blog_id, 'import', 'copyDir', $this, true);
-                        return new WP_Error( 'copy_failed_copy_dir', __( 'Could not copy file.' ), $to . $filename );
-                    }
-                } else {
+                $processfile = $this->processFile(
+                    $from . $filename, 
+                    $to . $filename, 
+                    $move, 
+                    $blog_id,
+                    $copy_by_parts,
+                    $start,
+                    $source_id,                    
+                    $ret
+                    );
+               
+                if (is_array($processfile) && !isset($processfile['copychunked_offset'])) {
                     if (is_resource($file_resource)) {
                         fwrite($file_resource, $to . $filename . PHP_EOL);
                     }
-                    $processed++;
-                    $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, 'copyDir');
-                    if ($copy_by_parts && ((microtime(true) - $start) > $retry_timeout)) {                                               
-                        do_action('prime_mover_log_processed_events', "$retry_timeout seconds time out reached while doing $source_id process, retrying for another copying requests. In this batch, $processed has been copied.", $blog_id, 'import', 'copyDir', $this);
-                        $processed = (int)$processed;
-                        return $processed;
+                    
+                    $ret['copydir_processed']++;
+                    
+                } elseif (false === $processfile) {
+                    
+                    do_action('prime_mover_log_processed_events', 'ERROR copying file ' . $from . $filename . ", retrying with improved permissions.", $blog_id, 'import', __FUNCTION__, $this, true);
+                    $wp_filesystem->chmod( $to . $filename, FS_CHMOD_FILE );
+                    if ( ! $this->processFile(
+                        $from . $filename,
+                        $to . $filename,
+                        $move,
+                        $blog_id,
+                        $copy_by_parts,
+                        $start,
+                        $source_id,                        
+                        $ret
+                        )) {
+                            
+                        do_action('prime_mover_log_processed_events', 'STILL HAVING ERROR copying file ' . $from . $filename . " , bailing out.", $blog_id, 'import', __FUNCTION__, $this, true);
+                        return new WP_Error( 'copy_failed_copy_dir', __( 'Could not copy file.' ), $to . $filename );
                     }
+                } else {
+                   
+                    return $processfile;
                     
                 }
             } elseif ( 'd' == $fileinfo['type'] ) {
                 if ( ! $wp_filesystem->is_dir( $to . $filename ) ) {
                     if ( ! $wp_filesystem->mkdir( $to . $filename, FS_CHMOD_DIR ) ) {                        
-                        do_action('prime_mover_log_processed_events', 'ERROR: Unable to create directory: ' . $to . $filename . " as requisite for copying, bail out.", $blog_id, 'import', 'copyDir', $this, true);
+                        do_action('prime_mover_log_processed_events', 'ERROR: Unable to create directory: ' . $to . $filename . " as requisite for copying, bail out.", $blog_id, 'import', __FUNCTION__, $this, true);
                         return new WP_Error( 'mkdir_failed_copy_dir', __( 'Could not create directory.' ), $to . $filename );
                     } else {
                         
                         if ($copy_by_parts) {                            
-                            $processed++;
+                            $ret['copydir_processed']++;
                         }
                     }
                 } else {
  
                     if ($copy_by_parts) {
-                        $processed++;
+                        $ret['copydir_processed']++;
                     }
                 }
                 $sub_skip_list = array();
@@ -547,13 +685,16 @@ class PrimeMoverSystemCheckUtilities
                         $sub_skip_list[] = preg_replace( '!^' . preg_quote( $filename, '!' ) . $escape . '!i', '', $skip_item );
                     }
                 }                
-                $result = $this->copyDir( $from . $filename, $to . $filename, $sub_skip_list, $excluded_filetypes, $copy_by_parts, $move, $start, $blog_id, $processed, $delete_source, $source_id, $resource);                  
-                if ( is_wp_error( $result ) || is_integer($result) && $result > 0) {                    
-                    do_action('prime_mover_log_processed_events', 'ERROR: copyDir FROM ' . $from . $filename . ' TO ' . $to . $filename, $blog_id, 'import', 'copyDir', $this, true);
+                $result = $this->copyDir( $from . $filename, $to . $filename, $sub_skip_list, $excluded_filetypes, $copy_by_parts, $move, $start, $blog_id, $ret['copydir_processed'], $delete_source, $source_id, $resource, $ret);                                     
+                if (is_wp_error($result))  {
+                    do_action('prime_mover_log_processed_events', 'ERROR: copyDir FROM ' . $from . $filename . ' TO ' . $to . $filename, $blog_id, 'import', __FUNCTION__, $this, true);
+                    return $result;                              
+                }
+                if (is_array($result) && isset($result['copychunked_offset'])) {                    
                     return $result;
-                } 
+                }                
                 if (true === $result && true === $delete_source) {
-                    do_action('prime_mover_log_processed_events',  'Copydir success FROM ' . $from . $filename . ' TO ' . $to . $filename . ' , deleting source.', $blog_id, 'import', 'copyDir', $this, true);
+                    do_action('prime_mover_log_processed_events',  'Copydir success FROM ' . $from . $filename . ' TO ' . $to . $filename . ' , deleting source.', $blog_id, 'import', __FUNCTION__, $this, true);
                     $wp_filesystem->delete($from . $filename, true);
                 }
             }
@@ -945,5 +1086,26 @@ class PrimeMoverSystemCheckUtilities
             return false;
         }
         return $max_allowed_packet;        
+    }
+    
+    /**
+     * Get total media files on import
+     * Prioritizes the already computed count during export process
+     * Before falling back on slower iterator methods.
+     * @param array $ret
+     * @param string $source
+     * @return number
+     */
+    public function getTotalMediaFilesCountOnImport($ret = [], $source = '')
+    {
+        if (!empty($ret['imported_package_footprint']['wprime_media_files_count'])) {
+            $count = (int)$ret['imported_package_footprint']['wprime_media_files_count'];
+        } else {
+            $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($source), RecursiveIteratorIterator::SELF_FIRST);
+            $files->setFlags(RecursiveDirectoryIterator::SKIP_DOTS);
+            $count = iterator_count($files);
+        }
+        
+        return $count;
     }
 }

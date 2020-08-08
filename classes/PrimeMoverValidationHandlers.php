@@ -448,12 +448,24 @@ class PrimeMoverValidationHandlers
             do_action('prime_mover_log_processed_events', 'Package zip does not seem to exist', $blog_id, 'common', 'isMigrationPackage', $this);
             return false;
         }
-        if ( ! $this->getUploadUtilities()->isReallyZip($filepath)) {
+        if ( ! $this->getMultisteMigration()->getSystemFunctions()->isReallyValidFormat($filepath)) {
             do_action('prime_mover_log_processed_events', 'Package zip is not a zip file.', $blog_id, 'common', 'isMigrationPackage', $this);
             return false;
         }
-        $encrypted = $this->getImportUtilities()->isZipPackageDbEncrypted($filepath);
-        $package_description = $this->getImportUtilities()->getZipPackageDescription($filepath, $blog_id, $encrypted, true, $blog_id_check);
+        $package_description = '';
+        $tar_config = [];
+        if ($this->getMultisteMigration()->getSystemFunctions()->isReallyTar($filepath)) {
+            $tar_config = apply_filters('prime_mover_get_tar_package_config_from_file', [], $filepath);
+            $package_mode = $tar_config['export_options'];
+            $export_modes = $this->getImportUtilities()->getExportUtilities()->getExportModes();
+            if (!empty($export_modes[$package_mode])) {
+                $package_description = $export_modes[$package_mode];
+            }
+        } else {
+            $encrypted = $this->getImportUtilities()->isZipPackageDbEncrypted($filepath);
+            $package_description = $this->getImportUtilities()->getZipPackageDescription($filepath, $blog_id, $encrypted, true, $blog_id_check);
+        }
+        
         if ( ! $package_description ) {
             do_action('prime_mover_log_processed_events', 'Package description test fails', $blog_id, 'common', 'isMigrationPackage', $this);
             return false;

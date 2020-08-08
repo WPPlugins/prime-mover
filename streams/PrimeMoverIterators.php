@@ -159,29 +159,40 @@ class PrimeMoverIterators extends SplHeap
      * @return SplFixedArray[]|number[]|number[]|SplFixedArray[]|SplFixedArray[][]|number[][]|SplFixedArray[][][]|number[][][]
      */
     protected function listFolderFiles($dir = '', SplFixedArray $dir_spl, SplFixedArray $files_spl, $index_dir = 0, $index_file = 0){
-        $ffs = scandir($dir);
-        
-        unset($ffs[array_search('.', $ffs, true)]);
-        unset($ffs[array_search('..', $ffs, true)]);
-        
-        if (count($ffs) < 1) {
+        if (is_dir($dir)) {
+            $ffs = scandir($dir);
+            
+            unset($ffs[array_search('.', $ffs, true)]);
+            unset($ffs[array_search('..', $ffs, true)]);
+            
+            if (count($ffs) < 1) {
+                return [$dir_spl, $files_spl, $index_dir, $index_file];
+            }
+            foreach($ffs as $ff){
+                $filepath = realpath($dir . DIRECTORY_SEPARATOR . $ff);
+                if(is_dir($filepath)) {
+                    
+                    $index_dir++;
+                    $normalized_dir = wp_normalize_path($filepath);
+                    $dir_spl = $this->getSystemFunctions()->addNewElement($dir_spl, $index_dir, $normalized_dir);
+                    list($dir_spl, $files_spl, $index_dir, $index_file) = $this->listFolderFiles($filepath, $dir_spl, $files_spl, $index_dir, $index_file);
+                    
+                } else {
+                    $index_file++;
+                    $normalized_file = wp_normalize_path($filepath);
+                    $files_spl = $this->getSystemFunctions()->addNewElement($files_spl, $index_file, $normalized_file);
+                }
+            }
+            return [$dir_spl, $files_spl, $index_dir, $index_file];
+            
+        } elseif (is_file($dir)) {
+            $index_file++;
+            $normalized_file = wp_normalize_path($dir);
+            $files_spl = $this->getSystemFunctions()->addNewElement($files_spl, $index_file, $normalized_file);
+            
             return [$dir_spl, $files_spl, $index_dir, $index_file];
         }
-        foreach($ffs as $ff){
-            $filepath = realpath($dir . DIRECTORY_SEPARATOR . $ff);
-            if(is_dir($filepath)) {
-                
-                $index_dir++;
-                $normalized_dir = wp_normalize_path($filepath);
-                $dir_spl = $this->getSystemFunctions()->addNewElement($dir_spl, $index_dir, $normalized_dir);
-                list($dir_spl, $files_spl, $index_dir, $index_file) = $this->listFolderFiles($filepath, $dir_spl, $files_spl, $index_dir, $index_file);
-                
-            } else {
-                $index_file++;                
-                $normalized_file = wp_normalize_path($filepath);
-                $files_spl = $this->getSystemFunctions()->addNewElement($files_spl, $index_file, $normalized_file);
-            }
-        }
-        return [$dir_spl, $files_spl, $index_dir, $index_file];
+        
+        return [$dir_spl, $files_spl, $index_dir, $index_file];        
     }
 }

@@ -321,6 +321,16 @@ class PrimeMoverComponentAuxiliary
     }
     
     /**
+     * Checks if valid format
+     * @param string $filename
+     * @return boolean
+     */
+    protected function isReallyValidFormat($filename = '')
+    {
+        return $this->getSystemFunctions()->isReallyValidFormat($filename);
+    }
+    
+    /**
      * Validate backups to be listed
      * @param array $backups
      * @param number $blog_id
@@ -343,6 +353,10 @@ class PrimeMoverComponentAuxiliary
             $refresh = true;
         }
         
+        if (defined('PRIME_MOVER_PACKAGE_FORCE_REFRESH_PACKAGE') && PRIME_MOVER_PACKAGE_FORCE_REFRESH_PACKAGE) {
+            $refresh = true;
+        }        
+       
         if ( ! $refresh && ! empty($backups_array[$blog_id]) ) {
             return reset($backups_array[$blog_id]);
         }
@@ -354,7 +368,7 @@ class PrimeMoverComponentAuxiliary
             if (isset($backups[$file])) {
                 $package_meta = $backups[$file];
             }
-            if ( ! empty($package_meta['filepath']) && ! $this->getSystemFunctions()->isReallyZip($package_meta['filepath'])) {
+            if ( ! empty($package_meta['filepath']) && ! $this->isReallyValidFormat($package_meta['filepath'])) {
                 unset($backups[$file]);
                 continue;
             }
@@ -433,35 +447,53 @@ class PrimeMoverComponentAuxiliary
         if (! $file || ! isset($package_meta['filepath']) || ! $blog_id) {
             return false;
         }
+        $is_tar = false;
+        $tar_config = [];
+        if ($this->getSystemFunctions()->hasTarExtension($package_meta['filepath'])) {
+            $is_tar = true;
+            $tar_config = apply_filters('prime_mover_get_tar_package_config_from_file', $tar_config, $package_meta['filepath']);
+        }
         
         $filepath = wp_normalize_path($package_meta['filepath']);
         $results = str_replace(wp_normalize_path($this->getSystemInitialization()->getMultisiteExportFolderPath()), '', $filepath);
         $hash = $this->getSystemFunctions()->hashString($file);
         
-        $encrypted_package = $this->getImportUtilities()->isZipPackageDbEncrypted($filepath);
-        $package_data = $this->getImportUtilities()->getZipPackageDescription($filepath, $blog_id, $encrypted_package, false, false, true);
-        if ( ! is_array($package_data) ) {
-            return false;
+        if ($is_tar) {
+            $encrypted_package = $tar_config['encrypted'];
+        } else {
+            $encrypted_package = $this->getImportUtilities()->isZipPackageDbEncrypted($filepath);
+        }
+        if ($is_tar) {
+            $package_description = $tar_config['export_options'];
+        } else {
+            $package_data = $this->getImportUtilities()->getZipPackageDescription($filepath, $blog_id, $encrypted_package, false, false, true);
+            if ( ! is_array($package_data) ) {
+                return false;
+            }            
+            $package_description = key($package_data);             
         }        
-        
-        $package_description = key($package_data);
         $valid_export_options = $this->getImportUtilities()->getExportUtilities()->getValidExportOptions();
         if ( ! in_array($package_description, $valid_export_options)) {
             return false;
-        }    
+        } 
         
         $ret = [];
         $ret['target_zip_path'] = $filepath;
         $ret['multisite_export_options'] = $package_description;
         $ret['prime_mover_encrypt_db'] = $this->analyzeEncryptionStatus($encrypted_package);
-        $ret['site_title'] = $this->getImportUtilities()->getSiteTitleFromZipPackage($filepath);
-        $ret['include_users'] = $this->getUsersFunction()->isZipPackageIncludeUsers($filepath, 'txt');
+        if ($is_tar) {
+            $ret['site_title'] = $tar_config['site_title'];
+            $ret['include_users'] = $tar_config['include_users'];
+        } else {
+            $ret['site_title'] = $this->getImportUtilities()->getSiteTitleFromZipPackage($filepath);
+            $ret['include_users'] = $this->getUsersFunction()->isZipPackageIncludeUsers($filepath, 'txt');
+        }               
         
         $this->getDownloadUtilities()->saveDownloadURLParameters($results, $hash, $blog_id, false, $ret);  
         if ($file) {
             $generatedFilename = $file;
         } else {
-            $generatedFilename = $this->getSystemFunctions()->createFriendlyName($blog_id, $results);
+            $generatedFilename = $this->getSystemFunctions()->createFriendlyName($blog_id, $results, $is_tar);
         }
         
         $ret['generated_filename'] = $generatedFilename;

@@ -4,7 +4,7 @@
 Plugin Name: Prime Mover
 Plugin URI: https://codexonics.com/
 Description: The simplest all-around WP migration and backup plugin. This is used for single-site / multisite migration and backup purposes.
-Version: 1.1.4
+Version: 1.1.5
 Author: Codexonics
 Author URI: https://codexonics.com/
 Text Domain: prime-mover
@@ -88,6 +88,8 @@ if ( function_exists( 'pm_fs' ) ) {
     define( 'PRIME_MOVER_SHELL_ARCHIVER_FILENAME', 'prime-mover-shell-archiver.php' );
     define( 'PRIME_MOVER_MUST_USE_PLUGIN_FILENAME', 'prime-mover-cli-plugin-manager.php' );
     define( 'PRIME_MOVER_PLUGIN_CORE_PATH', dirname( PRIME_MOVER_PLUGIN_PATH ) . DIRECTORY_SEPARATOR );
+    define( 'PRIME_MOVER_WPRIME_CONFIG', 'wprime-config.json' );
+    define( 'PRIME_MOVER_WPRIME_CLOSED_IDENTIFIER', 'wprime-readme.txt' );
     if ( defined( 'PRIME_MOVER_PLUGIN_UTILITIES_PATH' ) ) {
         return;
     }
@@ -183,9 +185,12 @@ if ( function_exists( 'pm_fs' ) ) {
     if ( !defined( 'PRIME_MOVER_ENABLE_FILE_LOG' ) ) {
         define( 'PRIME_MOVER_ENABLE_FILE_LOG', true );
     }
-    define( 'PRIME_MOVER_VERSION', '1.1.4' );
+    if ( !defined( 'PRIME_MOVER_STREAM_COPY_CHUNK_SIZE' ) ) {
+        define( 'PRIME_MOVER_STREAM_COPY_CHUNK_SIZE', 1048576 );
+    }
+    define( 'PRIME_MOVER_VERSION', '1.1.5' );
     define( 'PRIME_MOVER_PLUGIN_CODENAME', 'Prime Mover' );
-    define( 'PRIME_MOVER_BACKUP_MARKUP_VERSION', '1.1.3' );
+    define( 'PRIME_MOVER_BACKUP_MARKUP_VERSION', '1.1.5' );
     define( 'PRIME_MOVER_MAINPLUGIN_FILE', __FILE__ );
     include dirname( __FILE__ ) . '/dependency-checks/PrimeMoverPHPVersionDependencies.php';
     include dirname( __FILE__ ) . '/dependency-checks/PrimeMoverWPCoreDepedencies.php';

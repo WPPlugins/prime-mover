@@ -3,9 +3,9 @@ Contributors: codexonics, freemius
 Donate link: https://codexonics.com
 Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backup, database backup, migration
 Requires at least: 4.9.8
-Tested up to: 5.4
+Tested up to: 5.5
 Requires PHP: 5.6
-Stable tag: 1.1.4
+Stable tag: 1.1.5
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -31,7 +31,8 @@ https://youtu.be/xlYDcWopnTs
 
 *   Migrate faster using remote URL (WordPress HTTP API)
 *   Encrypt database inside package (AES 256-bit)
-*   Encrypt media files (AES 256-bit)
+*   Encrypt media or WordPress upload files (AES 256-bit)
+*   Encrypt plugin and theme files inside the backup/package.
 *   Save package as snapshot (use Prime Mover as a backup tool)
 *   Export package to Dropbox
 *   Exclude plugins
@@ -88,6 +89,19 @@ For more common questions, please read the [plugin FAQ listed in the developer s
 Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
+
+= 1.1.5 =
+
+* Feature: Added new WPRIME archiving format for stability and better performance.
+* Feature: Added support for encrypting plugin and theme files.
+* Usability: Improved archiving and restoration performance by eliminating unneeded processes.
+* Usability: Use bytes when reporting archiving and restoration progress instead of files count.
+* Fixed: Encrypted packages handling in free versions.
+* Fixed: Fixed HEAD request timeout when fetching packages.
+* Fixed: Compatibility with WordPress 5.5
+* Fixed: Archiving errors with PHP 7.4.
+* Fixed: Use streams when copying very large files.
+* Fixed: Allow temp directory deletion to be retryable.
 
 = 1.1.4 =
 

@@ -29,6 +29,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     private $sys_utilities;
     private $sites_with_backups;
     private $backup_utilities;
+    private $openssl_utilities;
     
     /**
      * Initialize hooks
@@ -127,6 +128,15 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     }
     
     /**
+     * Get openSSL utilities
+     * @return array
+     */
+    public function getOpenSSLUtilities()
+    {
+        return $this->openssl_utilities;
+    }
+    
+    /**
      * Constructor
      * @param PrimeMover $prime_mover
      * @param array $utilities
@@ -139,9 +149,11 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         $this->component_utilities = $utilities['component_utilities'];
         $this->import_utilities = $utilities['import_utilities'];
         $this->blog_id = $blog_id;
+        
         $this->sys_utilities = $utilities['sys_utilities'];
         $this->sites_with_backups = $sites_with_backups;
         $this->backup_utilities = $utilities['backup_utilities'];
+        $this->openssl_utilities = $utilities['openssl_utilities'];
         
         parent::__construct( [
             'singular'  => 'prime_mover_backup',     
@@ -588,6 +600,14 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         foreach ($backups as $filename => $backup_meta) {  
             $backup_array = [];
             $sanitized_name = sanitize_html_class($filename);
+            $tar_mode = false;
+            if ($this->getPrimeMover()->getSystemFunctions()->hasTarExtension($filename)) {
+                $tar_mode = true;
+            }
+            $tar_config = [];
+            if ($tar_mode && !empty($backup_meta['filepath'])) {
+                $tar_config = apply_filters('prime_mover_get_tar_package_config_from_file', [], $backup_meta['filepath']);
+            }
             $backup_array['package_name'] = $filename;
 
             $backup_array['package_mode'] = $this->getExportUtilities()->getExportModeOfThisBackup($blog_id, $sanitized_name);            
@@ -603,13 +623,21 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             
             $backup_array['encryption_status'] = $this->getEncryptionStatusForTable($encryption_status);            
             $backup_array['package_filepath'] = $backup_meta['filepath'];
-            
-            $backup_array['site_title'] = $this->getImportUtilities()->getSiteTitleFromZipPackage($backup_meta['filepath']);
-            $target_blog_id = $this->getImportUtilities()->getRealBlogIDFromZipPackage(null, 0, $backup_meta['filepath']);
+            if (isset($backup_meta['site_title'])) {
+                $backup_array['site_title'] = $backup_meta['site_title'];
+            } else {
+                $backup_array['site_title'] = $this->getImportUtilities()->getSiteTitleFromZipPackage($backup_meta['filepath']);
+            }            
+            if ($tar_mode) {
+                $target_blog_id = (int)$tar_config['prime_mover_export_targetid'];                
+            } else {
+                $target_blog_id = (int)$this->getImportUtilities()->getRealBlogIDFromZipPackage(null, 0, $backup_meta['filepath']);
+            }            
             
             $package_type = $this->getPackageType($target_blog_id);
             $backup_array['package_type'] = $package_type;
-            $backup_array['restore_backup'] = $this->getRestoreUrlMarkup($blog_id, $sanitized_name, $package_type, $target_blog_id, $backup_meta['filepath']);
+            $can_decrypt_package = $this->getOpenSSLUtilities()->maybeCanDecryptPackage($backup_meta['filepath'], $blog_id, $tar_config, $tar_mode, $encryption_status);
+            $backup_array['restore_backup'] = $this->getRestoreUrlMarkup($blog_id, $sanitized_name, $package_type, $target_blog_id, $backup_meta['filepath'], $encryption_status, $can_decrypt_package);
             
             $backup_array['target_blog_id'] = $target_blog_id;
             $backup_array['download_url'] = $this->getComponentUtilities()->generateDownloadURLForClipBoard($sanitized_name, $blog_id);
@@ -623,7 +651,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         $this->getBackupUtilities()->updateValidatedBackupsArrayInDb($formatted, $current_backup_hash, $option_name, $blog_id, $backups_hash_db);
         return $formatted;
     }
-    
+        
     /**
      * Get encryption text
      * @param string|boolean $encryption_status
@@ -681,31 +709,33 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     }
     
     /**
-     * Get restore URL markup
+     * 
      * @param number $blog_id
      * @param string $sanitized_name
      * @param string $package_type
      * @param number $target_blog_id
      * @param string $backup_filepath
+     * @param string $encryption_status
+     * @param boolean $can_decrypt_package
      * @return string
      */
-    protected function getRestoreUrlMarkup($blog_id = 0, $sanitized_name = '', $package_type = '', $target_blog_id = 0, $backup_filepath = '')
+    protected function getRestoreUrlMarkup($blog_id = 0, $sanitized_name = '', $package_type = '', $target_blog_id = 0, $backup_filepath = '', $encryption_status = 'false', $can_decrypt_package = true)
     {        
         $target_blog_id = (int) $target_blog_id;
         $blog_id = (int) $blog_id;
-        
+        $enable_restore_link = false;
         $link_text = esc_html__('Restore package', 'prime-mover');
         $url = "#";
         $class = "button disabled js-prime-mover-restore-icon prime-mover-menu-button";
         
         if (!is_multisite() && 'single-site' === $package_type && false === apply_filters('prime_mover_is_loggedin_customer', false)) {            
-            list($url, $class, $note, $link_text) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath);
+            list($url, $class, $note, $link_text) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath, $encryption_status);
             
         } elseif (!is_multisite() && 'multisite' === $package_type) {           
             $note = sprintf(esc_html__('You cannot restore a %s package to a %s configuration.', 'prime-mover'), $package_type, $this->getCurrentSiteType());
             
         } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id === $blog_id && false === apply_filters('prime_mover_is_loggedin_customer', false)) {            
-            list($url, $class, $note, $link_text) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath);
+            list($url, $class, $note, $link_text) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath, $encryption_status);
             
         } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id !== $blog_id ) {            
             $note = sprintf(esc_html__('You cannot restore a multisite package with blog ID of %d to a subsite with blog ID of %d', 'prime-mover'), $target_blog_id, $blog_id);                        
@@ -714,15 +744,22 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             $note = sprintf(esc_html__('Subsite with blog ID: %d does not exist, please create the site first.', 'prime-mover'), $blog_id);                       
         
         } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id === $blog_id && false === apply_filters('prime_mover_multisite_blog_is_licensed', false, $blog_id)) {  
-            list($url, $class, $note, $link_text) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath);
+            list($url, $class, $note, $link_text) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath, $encryption_status);
             
-        } elseif ($this->maybeEnableRestoreLink($package_type)) {            
+        } elseif ($this->maybeEnableRestoreLink($package_type)) {   
+            $enable_restore_link = true;
             $note = esc_html__('Click to restore this package to this site.', 'prime-mover');  
             $url = $this->getRestoreUrl($blog_id, $sanitized_name);
             $class = "button prime-mover-menu-button js-prime-mover-restore-icon";            
             
         } else {            
             $note = sprintf(esc_html__('You cannot restore a %s package to a %s configuration.', 'prime-mover'), $package_type, $this->getCurrentSiteType());                    
+        }
+        
+        if (!$can_decrypt_package && $enable_restore_link) {            
+            $note = esc_html__('Unable to read encrypted package. A correct decryption key is required to restore this package.', 'prime-mover');
+            $class = "button disabled js-prime-mover-restore-icon prime-mover-menu-button";
+            $url = "#";
         }
         
         return '<a ' . 'title="' . esc_attr($note) . '" class="' . esc_attr($class) . '" href="' . $url . '">' . $link_text . '</a>';        
@@ -732,17 +769,23 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      * Restore free backup parameters
      * @param number $blog_id
      * @param string $backup_filepath
+     * @param string $encryption_status
      * @return string[]
      */
-    private function restoreFreeBackupParameters($blog_id = 0, $backup_filepath = '')
+    private function restoreFreeBackupParameters($blog_id = 0, $backup_filepath = '', $encryption_status = 'false')
     {
         $url = $this->getPrimeMover()->getSystemFunctions()->getCreateExportUrl($blog_id, true, $backup_filepath);
         $class = "button prime-mover-menu-button js-prime-mover-restore-icon js-prime-mover-restore-free-backups";
         $note = esc_html__('Use migration tools to upload package from Desktop. Use this button to restore backup within this site.', 'prime-mover');
         $link_text = esc_html__('Restore package', 'prime-mover'); 
         
-        return [$url, $class, $note, $link_text];
+        if ('true' === $encryption_status) {               
+            $note = esc_html__('Restoring encrypted package is a PRO feature. Please upgrade to restore this package.', 'prime-mover');
+            $class = "button disabled js-prime-mover-restore-icon prime-mover-menu-button";
+            $url = "#";
+        }
         
+        return [$url, $class, $note, $link_text];        
     }
     
     /**

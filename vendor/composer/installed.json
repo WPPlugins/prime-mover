@@ -50,23 +50,77 @@
         ]
     },
     {
+        "name": "splitbrain/php-archive",
+        "version": "dev-chunked-tar",
+        "version_normalized": "dev-chunked-tar",
+        "source": {
+            "type": "git",
+            "url": "https://github.com/codex-m/php-archive",
+            "reference": "10562f2b29020dee7254d76ee4bf7613f785f253"
+        },
+        "require": {
+            "php": ">=5.4"
+        },
+        "require-dev": {
+            "ext-bz2": "*",
+            "ext-zip": "*",
+            "mikey179/vfsstream": "^1.6",
+            "phpunit/phpunit": "^4.8"
+        },
+        "suggest": {
+            "ext-iconv": "Used for proper filename encode handling",
+            "ext-mbstring": "Can be used alternatively for handling filename encoding"
+        },
+        "time": "2020-08-04T06:44:11+00:00",
+        "type": "library",
+        "installation-source": "source",
+        "autoload": {
+            "psr-4": {
+                "splitbrain\\PHPArchive\\": "src"
+            }
+        },
+        "autoload-dev": {
+            "psr-4": {
+                "splitbrain\\PHPArchive\\": "tests"
+            }
+        },
+        "license": [
+            "MIT"
+        ],
+        "authors": [
+            {
+                "name": "Andreas Gohr",
+                "email": "andi@splitbrain.org"
+            }
+        ],
+        "description": "Pure-PHP implementation to read and write TAR and ZIP archives",
+        "keywords": [
+            "archive",
+            "extract",
+            "tar",
+            "unpack",
+            "unzip",
+            "zip"
+        ]
+    },
+    {
         "name": "wp-cli/wp-config-transformer",
         "version": "dev-master",
         "version_normalized": "9999999-dev",
         "source": {
             "type": "git",
             "url": "https://github.com/wp-cli/wp-config-transformer",
-            "reference": "1ca98343443a8e4585865db5f50e8e6121fee70b"
+            "reference": "d2f8fe66c42fd02e2e24eddfec05f9a4cd70e880"
         },
         "require": {
             "php": ">=5.3.29"
         },
         "require-dev": {
             "composer/composer": "^1.5.6",
-            "phpunit/phpunit": "^6.5.5",
+            "phpunit/phpunit": "^6.5.5 || ^7.0.0",
             "wp-coding-standards/wpcs": "^0.14.0 || ^1.0.0 || ^2.0.0"
         },
-        "time": "2019-07-23T17:24:43+00:00",
+        "time": "2020-07-07T00:22:14+00:00",
         "type": "library",
         "installation-source": "source",
         "autoload": {

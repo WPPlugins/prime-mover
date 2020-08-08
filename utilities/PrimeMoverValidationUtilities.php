@@ -212,7 +212,8 @@ class PrimeMoverValidationUtilities
             'prime_mover_decryption_check_nonce' => 'nonce',
             'stringtocheck' => 'prime_mover_signature',
             'blog_id' => 'positive_int',
-            'encrypted_media' => ['true', 'false']
+            'encrypted_media' => ['true', 'false'],
+            'package_ext' => ['wprime', 'zip']
         ];
     }
     
