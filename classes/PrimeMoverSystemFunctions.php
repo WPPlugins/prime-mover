@@ -1973,7 +1973,7 @@ class PrimeMoverSystemFunctions
             $buffer = fread($handle, 1024*1024);
             echo $buffer;
             
-            if ($flush_var) {
+            if ($flush_var && ob_get_level() > 0) {
                 ob_flush();
                 flush();
             }

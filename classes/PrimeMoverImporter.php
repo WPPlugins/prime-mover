@@ -293,6 +293,9 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param array $files_array
      * @param number $start_time
      * @return void|mixed|NULL|array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itDoesNotImportUsersIfUnauthorized()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itImportUsers()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itRetryImportUsersIfTimeOut()
      */
     public function importUsers($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -323,6 +326,11 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param array $files_array
      * @param number $start_time
      * @return void|mixed|NULL|array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itReturnsNullIfUnauthorizedToRestoreTheme()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itReturnsErrorDuringThemeRestore()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itMovesToNextProcessIfPluginsSet()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itMovesToNextProcessIfThemeRestoreCompleted()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itRetriesThemeRestoreIfEncounterTimeout()
      */
     public function maybeRestoreTheme($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -340,6 +348,16 @@ class PrimeMoverImporter implements PrimeMoverImport
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $next_func, $current_func); 
             
         }
+        
+        $this->getSystemFunctions()->switchToBlog($blogid_to_import);
+        
+        $this->getSystemFunctions()->maybeForceDeleteOptionCaches('template', true, false);
+        $this->getSystemFunctions()->maybeForceDeleteOptionCaches('stylesheet', true, false);
+        
+        delete_option('template');
+        delete_option('stylesheet');
+        
+        $this->getSystemFunctions()->restoreCurrentBlog();
         
         $ret = apply_filters('prime_mover_import_themes', $ret, $blogid_to_import, $start_time); 
         if (!empty($ret['copy_themes_done'])) {

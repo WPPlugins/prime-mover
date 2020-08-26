@@ -711,7 +711,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     }
     
     /**
-     * 
+     * Filter input array helper
      * @param string $mode
      * @param mixed $args
      * @return mixed
@@ -725,8 +725,16 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         if ('get' === $mode) {
             return filter_input_array(INPUT_GET, $args);
         }
-        if ('server' === $mode) {
-            return filter_input_array(INPUT_SERVER, $args);
+        if ('server' === $mode) {            
+            $output = [];
+            foreach ($args as $arg => $filter) {
+                if (isset($_SERVER[$arg])) {
+                    $output[$arg] = filter_var($_SERVER[$arg], $filter);
+                } else {
+                    $output[$arg] = null;
+                }
+            }            
+            return $output;
         }
     }
     
@@ -2157,7 +2165,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             return false;
         }
         
-        $input_server = $this->getUserInput('server', ['SERVER_ADDR' => 'FILTER_SANITIZE_STRING'], 'islocalserver', '', 0, true, true);
+        $input_server = $this->getUserInput('server', ['SERVER_ADDR' => FILTER_SANITIZE_STRING], 'islocalserver', '', 0, true, true);
         if (empty($input_server['SERVER_ADDR'])) {
             return false;
         }

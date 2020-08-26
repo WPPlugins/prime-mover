@@ -78,7 +78,7 @@ class PrimeMoverBackupUtilities
      */
     protected function isUserRequestingBackupRefresh($markup = false)
     {
-        $get = $this->getSystemInitialization()->getUserInput('get', ['prime_mover_refresh_backups' => 'FILTER_SANITIZE_STRING'], 'prime_mover_refresh_backups',
+        $get = $this->getSystemInitialization()->getUserInput('get', ['prime_mover_refresh_backups' => FILTER_SANITIZE_STRING], 'prime_mover_refresh_backups',
             '', 0, true, true);
         $current_user_id = get_current_user_id();
         if ( $this->getSystemAuthorization()->isUserAuthorized() && isset($get['prime_mover_refresh_backups']) && 

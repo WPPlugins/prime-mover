@@ -82,6 +82,23 @@ class PrimeMoverOpenSSLUtilities
         
         add_filter('prime_mover_filter_export_user_data', [$this, 'maybeEncryptUserData'], 10, 1);
         add_filter('prime_mover_filter_export_usermeta_data', [$this, 'maybeEncryptUserData'], 10, 1);
+        add_filter('prime_mover_force_encrypt_data', [$this, 'forceEncryptUserData'], 10, 1);
+    }
+    
+    /**
+     * Force encrypt user data when written to disk upon request
+     * If encryption key is not set, it will return original data
+     * @param string $userdata
+     * @return string
+     */
+    public function forceEncryptUserData($userdata = '')
+    {
+        $db_encryption_key = $this->getSystemInitialization()->getDbEncryptionKey();
+        if ($db_encryption_key) {
+            return $this->openSSLEncrypt($userdata, $db_encryption_key);
+        } else {
+            return $userdata;
+        } 
     }
     
     /**

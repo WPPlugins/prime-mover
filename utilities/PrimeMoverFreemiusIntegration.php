@@ -109,8 +109,8 @@ class PrimeMoverFreemiusIntegration
         add_action('prime_mover_after_db_processing', [$this, 'restoreFremiusOptionsImportMultisite'], 10, 2);
         add_action('prime_mover_before_only_activated', [$this, 'restoreFreemiusOptions'], 10, 1);
         
-        add_filter('prime_mover_multisite_blog_is_licensed', [$this, 'maybeBlogIDLicensed'], 10, 2);
-        add_action('prime_mover_run_menus', [$this, 'networkLevelOnlyNoDelegate']); 
+        add_filter('prime_mover_multisite_blog_is_licensed', [$this, 'maybeBlogIDLicensed'], 10, 2);        
+        add_action('admin_head', [$this, 'networkLevelOnlyNoDelegate'], 99);
         
         add_action('prime_mover_dashboard_content', [$this, 'showGettingStartedOnFreeUsers'], 1); 
         add_action('admin_menu', [$this, 'outputSupportMenu'], 9999999999 );

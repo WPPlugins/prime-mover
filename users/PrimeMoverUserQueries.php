@@ -522,8 +522,8 @@ class PrimeMoverUserQueries
              
         $input_server = $this->getSystemInitialization()->getUserInput('server',
             [
-                'HTTP_X_PRIME_MOVER_USERTAXONOMY' => 'FILTER_SANITIZE_STRING',
-                'REQUEST_METHOD' => 'FILTER_SANITIZE_STRING'
+                'HTTP_X_PRIME_MOVER_USERTAXONOMY' => FILTER_SANITIZE_STRING,
+                'REQUEST_METHOD' => FILTER_SANITIZE_STRING
             ],
             'initialize_usertaxonomy_subsite', '', 0, true, true
             );       

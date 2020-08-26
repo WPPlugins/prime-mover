@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.5
 Requires PHP: 5.6
-Stable tag: 1.1.5
+Stable tag: 1.1.6
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -89,6 +89,18 @@ For more common questions, please read the [plugin FAQ listed in the developer s
 Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
+
+= 1.1.6 =
+
+* Fixed: 403 forbidden errors when downloading package.
+* Fixed: Removed incompatible INPUT_SERVER since some servers does not support it.
+* Fixed: Updated Freemius library to latest version 2.4.0.1.
+* Fixed: Cannot modify header information - headers already sent error in network admin pages.
+* Fixed: Import user meta timeout.
+* Fixed: Unable to download Prime Mover packages due to server caching.
+* Fixed: No buffer to flush error when downloading logs.
+* Fixed: Slow remote URL restoration.
+* Fixed: Fatal runtime error during theme restore process.
 
 = 1.1.5 =
 

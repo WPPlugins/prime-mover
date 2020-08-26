@@ -296,10 +296,10 @@ class PrimeMoverDownloadUtilities
         }
         $input_server = $this->getSystemInitialization()->getUserInput('server', 
             [
-              'HTTP_X_PRIME_MOVER_DOMAIN' => 'FILTER_VALIDATE_DOMAIN', 
-              'HTTP_X_PRIME_MOVER_AUTHORIZATION' => 'FILTER_SANITIZE_STRING',  
-              'HTTP_X_RESUME_BYTES_DOWNLOADING' => 'FILTER_SANITIZE_NUMBER_INT',
-              'REQUEST_METHOD' => 'FILTER_SANITIZE_STRING'
+              'HTTP_X_PRIME_MOVER_DOMAIN' => FILTER_VALIDATE_DOMAIN, 
+              'HTTP_X_PRIME_MOVER_AUTHORIZATION' => FILTER_SANITIZE_STRING,  
+              'HTTP_X_RESUME_BYTES_DOWNLOADING' => FILTER_SANITIZE_NUMBER_INT,
+              'REQUEST_METHOD' => FILTER_SANITIZE_STRING
             ], 
             'download_authorization_parameters', '', 0, true, true
         );
@@ -400,15 +400,113 @@ class PrimeMoverDownloadUtilities
         if ( ! function_exists('symlink')) {
             return false;
         }
+        
+        $original_path = $this->maybeAdjustOriginalPath($original_path, $blog_id);
         $result = symlink($original_path, $linkfile);
+        
         if (false === $result) {
             return false; 
         }        
+        
         if (false === $this->validateDownloadSymlink($linkfile, $original_path)) {
             return false;
         }
         
+        do_action('prime_mover_log_processed_events', 'Stream download request using symlink method.', $blog_id, 'common', __FUNCTION__, $this);
         return $linkurl;        
+    }
+    
+    /**
+     * Maybe adjust original path and make sure it points to correct location.
+     * @param string $original_path
+     * @param number $blog_id
+     * @return string|mixed
+     */
+    protected function maybeAdjustOriginalPath($original_path = '', $blog_id = 0)
+    {                
+        if (empty($_SERVER['SCRIPT_FILENAME'])) {
+            do_action('prime_mover_log_processed_events', 'Empty script filenae, skipping adjustment', $blog_id, 'common', __FUNCTION__, $this);
+            return $original_path;
+        }
+        
+        $script_filename = wp_normalize_path($_SERVER['SCRIPT_FILENAME']);
+        $root_filename = trailingslashit(dirname($script_filename));     
+        
+        $abspath = wp_normalize_path(ABSPATH);
+        $wp_abspath = trailingslashit($abspath);
+        
+        if ($wp_abspath === $root_filename) {
+            do_action('prime_mover_log_processed_events', 'Same script root filename, no further calculations needed..', $blog_id, 'common', __FUNCTION__, $this);
+            return $original_path;
+        }       
+        $new_original_path = $this->getAdjustedPath($root_filename, $wp_abspath, $original_path);
+        if ($new_original_path === $original_path) {
+            do_action('prime_mover_log_processed_events', 'Same script root filename, skipping adjustment.', $blog_id, 'common', __FUNCTION__, $this);
+            return $original_path;            
+        }
+        
+        if (!is_file($new_original_path) || !is_readable($new_original_path) || !$this->getSystemFunctions()->hasTarExtension($new_original_path)) {
+            do_action('prime_mover_log_processed_events', 'Adjusted file either does not exist, readable or invalid format.', $blog_id, 'common', __FUNCTION__, $this);
+            return $original_path;
+        }
+        
+        do_action('prime_mover_log_processed_events', 'Stream download request - original WPRIME path adjusted for symlinks.', $blog_id, 'common', __FUNCTION__, $this);
+        return $new_original_path;       
+    }
+    
+    /**
+     * Get adjusted path to make sure it points to permissible path
+     * @param string $original_path
+     * @param string $real_path
+     * @param string $given_path
+     * @return string|mixed
+     */
+    protected function getAdjustedPath($original_path = '', $real_path = '', $given_path = '')
+    {
+        if (!$original_path || !$real_path || !$given_path) {
+            return $given_path;
+        }
+        
+        $posssibilities = [];
+        $dissect = $original_path;
+        $posssibilities[] = $dissect;
+        while ($path = dirname($dissect)) {
+            if ('/' === $path) {
+                break;
+            }
+            $posssibilities[] = $path . '/';
+            $dissect = $path;
+        }
+        
+        $real_paths = [];
+        $dissect = $real_path;
+        $real_paths[] = $dissect;
+        
+        while ($path = dirname($dissect)) {
+            if ('/' === $path) {
+                break;
+            }
+            $real_paths[] = $path . '/';
+            $dissect = $path;
+        }
+        
+        $pos_counted = count($posssibilities);
+        $real_path_counted = count($real_paths);
+        
+        if ($pos_counted !== $real_path_counted) {
+            return $given_path;
+        }
+        
+        foreach ($real_paths as $k => $search) {
+            $replace = $posssibilities[$k];
+            $res = str_replace($search, $replace, $given_path);
+            if ($res !== $given_path) {
+                return $res;
+            }
+            
+        }
+        
+        return $given_path;
     }
     
     /**
