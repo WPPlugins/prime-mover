@@ -151,7 +151,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function maybeUpdateUserTaxonomy($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
         list($current_func, $previous_func, $next_func) = $this->getSystemInitialization()->getProcessMethods(__FUNCTION__, 'import');
@@ -185,7 +186,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function updatePostAuthors($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
         list($current_func, $previous_func, $next_func) = $this->getSystemInitialization()->getProcessMethods(__FUNCTION__, 'import');
@@ -226,7 +228,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function generateUserEquivalence($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
         list($current_func, $previous_func, $next_func) = $this->getSystemInitialization()->getProcessMethods(__FUNCTION__, 'import');
@@ -275,7 +278,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function generateUserMetaKeysToAdjust($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
         
@@ -300,7 +304,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function importUsers($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
         list($current_func, $previous_func, $next_func) = $this->getSystemInitialization()->getProcessMethods(__FUNCTION__, 'import');
@@ -335,7 +340,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function maybeRestoreTheme($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
         list($current_func, $previous_func, $next_func) = $this->getSystemInitialization()->getProcessMethods(__FUNCTION__, 'import');
@@ -382,7 +388,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function multisiteOptionallyImportPluginsThemes($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
         
@@ -473,7 +480,8 @@ class PrimeMoverImporter implements PrimeMoverImport
         $ret['import_start_time'] = $start_time;
         $this->getSystemInitialization()->setSlowProcess();
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         
         $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Processing files..', 'prime-mover'));
@@ -518,7 +526,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function unzipImportedZipPackageMigration($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
@@ -787,7 +796,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function validateImportedSiteVsPackage($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }        
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
         
@@ -842,7 +852,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function compareSystemFootprintImport($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);        
         list($current_func, $previous_func, $next_func) = $this->getSystemInitialization()->getProcessMethods(__FUNCTION__, 'import');
@@ -965,7 +976,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function extractZipPackage($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         
         if ( ! isset($ret['diff_confirmation'])) {
@@ -1114,7 +1126,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function updateTargetMediaFilesWithNew($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
             
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import); 
@@ -1305,6 +1318,97 @@ class PrimeMoverImporter implements PrimeMoverImport
     }
     
     /**
+     * Drop custom tables before database restore.
+     * @param array $ret
+     * @param number $blogid_to_import
+     * @param array $files_array
+     * @param number $start_time
+     * @return array
+     */
+    public function dropCustomTables($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
+        }
+        
+        $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);        
+        $process_methods = [];
+        list($process_methods['current'], $process_methods['previous'], $process_methods['next']) = $this->getSystemInitialization()->getProcessMethods(__FUNCTION__, 'import');
+        
+        if (! empty($ret['error']) ) {
+            $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Errors detected, alert user.', 'prime-mover'));
+            return $ret;
+        }   
+        
+        global $wpdb;        
+        if (isset($ret['core_tables'])) {
+            $coretables = $ret['core_tables'];            
+        } else {
+            $coretables = $this->getSystemInitialization()->getCoreWpTables($blogid_to_import);
+        }                
+       
+        if (isset($ret['tables_to_drop'])) {
+            $alltables = $ret['tables_to_drop'];
+            
+        } else {
+            $this->getSystemFunctions()->switchToBlog($blogid_to_import);
+            $alltables = $this->getSystemInitialization()->getTablesforReplacement();
+            $this->getSystemFunctions()->restoreCurrentBlog();
+        }
+
+        if (isset($ret['tables_orig_count_dropping'])) {
+            $orig_count = $ret['tables_orig_count_dropping'];
+        } else {
+            $orig_count = count($alltables);
+        }
+        
+        $latest_count = count($alltables);
+        $processed = $orig_count - $latest_count;        
+        $percent = floor(($processed / $orig_count) * 100);
+        
+        $percent_string = esc_html__('Starting..', 'prime-mover');
+        if ($percent) {
+            $percent_string = $percent . '%' . ' ' . esc_html__('done', 'prime-mover');
+        }
+        $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Dropping custom tables, %s', 'prime-mover'), $percent_string), 'import');
+        $this->killBlockingProcesses();        
+        foreach ($alltables as $k => $t) {
+            if (!in_array($t, $coretables)) {
+                $drop_query = sprintf(
+                    "DROP TABLE IF EXISTS `%s`;",
+                    $t
+                    );                
+                $wpdb->query($drop_query);
+            } 
+
+            unset($alltables[$k]);
+            $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, __FUNCTION__);
+            if ((microtime(true) - $start_time) > $retry_timeout) {
+                $ret['tables_to_drop'] = $alltables;
+                $ret['core_tables'] = $coretables;
+                $ret['tables_orig_count_dropping'] = $orig_count;
+               
+                return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $process_methods['current'], $process_methods['previous']);
+            }            
+        }
+        
+        if (isset($ret['tables_to_drop'])) {
+            unset($ret['tables_to_drop']);
+        }
+        if (isset($ret['core_tables'])) {
+            unset($ret['core_tables']);
+        }
+        if (isset($ret['tables_orig_count_dropping'])) {
+            unset($ret['tables_orig_count_dropping']);
+        }
+        
+        $ret = $this->getSystemFunctions()->doMemoryLogs($ret, $process_methods['current'], 'import', $blogid_to_import);
+        
+        return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $process_methods['next'], $process_methods['current']);        
+    }
+    
+    /**
      * {@inheritDoc}
      * @see PrimeMoverImport::importDb()
      * @compatible 5.6
@@ -1316,10 +1420,12 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @audited
      */
     public function importDb($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
-    {
+    {        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
+        
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);    
         list($current_func, $previous_func, $next_func) = $this->getSystemInitialization()->getProcessMethods(__FUNCTION__, 'import');
         
@@ -1658,7 +1764,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function activatePluginsIfNotActivated($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
         list($current_func, $previous_func, $next_func) = $this->getSystemInitialization()->getProcessMethods(__FUNCTION__, 'import');
@@ -1729,7 +1836,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function markImportSuccess($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
        
@@ -1897,7 +2005,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function renameDbPrefix($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
        
@@ -1958,7 +2067,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function countTableRows($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);  
@@ -2077,7 +2187,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function searchAndReplace($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);  
@@ -2173,7 +2284,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function markTargetSiteUploadsInformation($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
         list($current_func, $previous_func, $next_func) = $this->getSystemInitialization()->getProcessMethods(__FUNCTION__, 'import');
@@ -2221,7 +2333,8 @@ class PrimeMoverImporter implements PrimeMoverImport
     public function restoreCurrentUploadsInformation($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
         }
         $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
        

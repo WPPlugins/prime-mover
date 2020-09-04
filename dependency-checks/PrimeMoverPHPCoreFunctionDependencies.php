@@ -18,7 +18,7 @@ class PrimeMoverPHPCoreFunctionDependencies
      * Required core extensions
      * @var array
      */
-    private $required_extensions = array('zip', 'mbstring', 'fileinfo');
+    private $required_extensions = array('zip', 'mbstring', 'fileinfo', 'pdo_mysql');
     
     /**
      * Missing functions
@@ -36,7 +36,7 @@ class PrimeMoverPHPCoreFunctionDependencies
      * Gets required core functions
      * @return array
      * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksAllRequiredPHPFunctions()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverPHPCoreFunctionDependencies::itGetsAllRequiredCoreFunctions()
      */
     public function getRequiredCoreFunctions()
     {
@@ -46,6 +46,7 @@ class PrimeMoverPHPCoreFunctionDependencies
     /**
      * Gets required core extensions
      * @return array|string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverPHPCoreFunctionDependencies::itGetsAllRequiredCoreExtensions()
      */
     public function getRequiredCoreExtensions()
     {
@@ -56,6 +57,7 @@ class PrimeMoverPHPCoreFunctionDependencies
      * Gets missing functions
      * @return array
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirementsSingleSite() 
      */
     public function getMissingFunctions()
     {
@@ -65,6 +67,7 @@ class PrimeMoverPHPCoreFunctionDependencies
     /**
      * get missing extensions
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirementsSingleSite()
      */
     public function getMissingExtensions()
     {
@@ -76,6 +79,7 @@ class PrimeMoverPHPCoreFunctionDependencies
      * @param string $function
      * @compatible 5.6
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverPHPCoreFunctionDependencies::itChecksIfFunctionsExist()
      */
     protected function isFunctionExist($function = '')
     {
@@ -90,6 +94,7 @@ class PrimeMoverPHPCoreFunctionDependencies
      * Check if extension exist
      * @param string $extension
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverPHPCoreFunctionDependencies::itChecksIfExtensionsLoaded() 
      */
     protected function doExtensionExist($extension = '')
     {        
@@ -103,6 +108,7 @@ class PrimeMoverPHPCoreFunctionDependencies
     /**
      * Sets missing functions
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirementsSingleSite()
      */
     private function checkMissingFunctions()
     {
@@ -115,6 +121,7 @@ class PrimeMoverPHPCoreFunctionDependencies
     
     /**
      * Check missing extensions
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirementsSingleSite()
      */
     private function checkMissingExtensions()
     {
@@ -151,6 +158,7 @@ class PrimeMoverPHPCoreFunctionDependencies
     /**
      * Check required extensions
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverRequirements::itChecksCorrectPluginRequirementsSingleSite()
      */
     public function extensionsRequisiteCheck()
     {

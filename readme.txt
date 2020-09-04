@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.5
 Requires PHP: 5.6
-Stable tag: 1.1.6
+Stable tag: 1.1.7
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -89,6 +89,12 @@ For more common questions, please read the [plugin FAQ listed in the developer s
 Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
+
+= 1.1.7 =
+
+* Fixed: Missing requisite for PDO MySQL PHP extension.
+* Fixed: Stucked on dB import process on some specialized servers.
+* Fixed: Error in database restore due to foreign key constraints.
 
 = 1.1.6 =
 

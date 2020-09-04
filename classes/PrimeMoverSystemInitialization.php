@@ -278,6 +278,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             'markTargetSiteUploadsInformation',
             'multisiteOptionallyImportPluginsThemes',
             'maybeRestoreTheme',
+            'dropCustomTables',
             'importDb',
             'renameDbPrefix',
             'generateUserMetaKeysToAdjust',
@@ -2209,6 +2210,21 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             
         } else {
             return admin_url( 'admin.php?page=migration-panel-settings-pricing');
+        }
+    }
+    
+    /**
+     * Get Core Wordpress Tables only
+     * @param number $blog_id
+     * @return array|string|string[]
+     */
+    public function getCoreWpTables($blog_id = 0)
+    {
+        global $wpdb;
+        if (is_multisite() && $blog_id) {
+            return $wpdb->tables('blog', true, $blog_id);
+        } else {
+            return $wpdb->tables();
         }
     }
 }

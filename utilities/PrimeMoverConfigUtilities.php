@@ -111,13 +111,19 @@ class PrimeMoverConfigUtilities
             return;
         }
         if ( $config_transformer->exists( 'constant', 'WP_SITEURL' ) ) {
-            $config_transformer->update( 'constant', 'WP_SITEURL', $site_url);
+            
+            $config_transformer->remove( 'constant', 'WP_SITEURL' );
+            $config_transformer->add( 'constant', 'WP_SITEURL', $site_url, ["anchor" => '$table_prefix']);
+            
         } else {
             $config_transformer->add( 'constant', 'WP_SITEURL', $site_url, ["anchor" => '$table_prefix']);
         }
         
         if ( $config_transformer->exists( 'constant', 'WP_HOME' ) ) {
-            $config_transformer->update( 'constant', 'WP_HOME', $home_url);
+            
+            $config_transformer->remove( 'constant', 'WP_HOME' );
+            $config_transformer->add( 'constant', 'WP_HOME', $home_url, ["anchor" => '$table_prefix']);
+            
         } else {
             $config_transformer->add( 'constant', 'WP_HOME', $home_url, ["anchor" => '$table_prefix']);
         }
