@@ -45,8 +45,8 @@ class PrimeMoverUsers
         add_filter('prime_mover_filter_user_metas', [$this, 'changeOtherUserMetaPrefixesToCorrectPrefix'], 20, 3);
         add_action('prime_mover_after_user_export', [$this, 'writeSpecialUserMetasToJson'], 10, 1);     
         
-        add_action('prime_mover_after_user_meta_import', [$this, 'correctUserCapAfterMetaImport'], 10, 3);        
-        add_action('prime_mover_after_user_meta_import', [$this, 'correctOtherUserMetaPrefixes'], 20, 3);
+        add_filter('prime_mover_after_user_meta_import', [$this, 'correctUserCapAfterMetaImport'], 10, 6);        
+        add_filter('prime_mover_after_user_meta_import', [$this, 'correctOtherUserMetaPrefixes'], 20, 6);
         add_action('wp_loaded', [$this, 'maybeSaveUserTaxonomy']);  
         
         add_filter('prime_mover_tables_for_replacement', [$this, 'excludeUsersTableSrchReplace'], 10, 1);
@@ -141,53 +141,163 @@ class PrimeMoverUsers
     
     /**
      * Correct other user meta prefixes during IMPORT process
-     * @param number $user_id
      * @param array $ret
+     * @param number $user_id
      * @param number $blog_id
+     * @param number $start_time
+     * @param array $retry_params
+     * @return array
      * Hooked to `prime_mover_after_user_meta_import`
+     * $ret, $user_id_updated, $blog_id, $start_time, $retry_params, $do_meta_loops
      */
-    public function correctOtherUserMetaPrefixes($user_id = 0, $ret = [], $blog_id = 0)
+    public function correctOtherUserMetaPrefixes($ret = [], $user_id = 0, $blog_id = 0, $start_time = 0, $retry_params = [], $do_meta_loops = true)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            return $ret;
         }
+        
         if ( ! $user_id || ! $blog_id || empty($ret) ) {
-            return;
+            return $ret;
         }
+        
         if ( ! isset($ret['origin_db_prefix'] ) ) {
-            return;
+            return $ret;
         }
        
         if ( ! isset($ret['usermeta_keys_import_adjust']) ) {
-            return;
+            return $ret;
         }
-        $affected = $ret['usermeta_keys_import_adjust'];
-        if ( ! is_array($affected) ) {
-            return;
-        }
-        $affected = array_values($affected);
-        $current = $this->getUserUtilities()->getUserCapabilityMetas('', $blog_id);
-        if (empty($current)) {
-            return;
-        }
+        
         $current_prefix = $this->getSystemFunctions()->getDbPrefixOfSite($blog_id);
         $origin_site_db_prefix = $ret['origin_db_prefix'];
-        $affected = array_diff($affected, $current);
-      
-        foreach ($affected as $meta_key) {            
+        
+        if (isset($ret['ongoing_usermeta_prefix_fix'])) {
+            
+            $affected = $ret['ongoing_usermeta_prefix_fix'];
+            unset($ret['ongoing_usermeta_prefix_fix']);
+            
+        } else {
+            
+            $affected = $ret['usermeta_keys_import_adjust'];            
+            if ( ! is_array($affected) ) {
+                return $ret;
+            }
+            $affected = array_values($affected);
+            $current = $this->getUserUtilities()->getUserCapabilityMetas('', $blog_id);
+            if (empty($current)) {
+                return $ret;
+            }
+            $affected = array_diff($affected, $current);
+        }        
+ 
+        $user_meta_prefix_processed = 0;
+        if (isset($ret['users_meta_prefix_processed_count'])) {
+            $user_meta_prefix_processed = (int)$ret['users_meta_prefix_processed_count'];
+            
+            unset($ret['users_meta_prefix_processed_count']);
+        }
+        
+        foreach ($affected as $k => $meta_key) {            
+            $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, __FUNCTION__);
+            if ( (microtime(true) - $start_time) > $retry_timeout) {  
+                
+                do_action('prime_mover_log_processed_events', "$retry_timeout seconds time out on prefix fix." , $blog_id, 'import', __FUNCTION__, $this);
+                return $this->doOtherMetaPrefixRetry($ret, $retry_params, $affected, $user_meta_prefix_processed);
+            }
+            
             $existing = get_user_meta($user_id, $meta_key, true);
             if ( ! $existing) {
+                unset($affected[$k]);
+                $user_meta_prefix_processed++;
                 continue;
             }
             $prefix_free = $this->getSystemFunctions()->removePrefix($origin_site_db_prefix, $meta_key);
             if ($prefix_free === $meta_key) {
+                unset($affected[$k]);
+                $user_meta_prefix_processed++;
                 continue;
             }
             
             $new_meta_key = $current_prefix . $prefix_free;
             update_user_meta($user_id, $new_meta_key, $existing);
+            
             delete_user_meta($user_id, $meta_key);
-        }        
+            unset($affected[$k]);
+            $this->maybeDelayOtherMetaPrefix();   
+            $user_meta_prefix_processed++;
+        }  
+     
+        return $this->cleanRetryArrayParams($ret);
+    }
+    
+    /**
+     * Clean retry array parameters
+     * @param array $ret
+     * @return array
+     */
+    protected function cleanRetryArrayParams($ret = [])
+    {
+        if (isset($ret['users_import_offset'])) {
+            unset($ret['users_import_offset']);
+        }
+        
+        if (isset($ret['users_meta_processed_count'])) {
+            unset($ret['users_meta_processed_count']);
+        }
+        
+        if (isset($ret['user_id_updated_under_process'])) {
+            unset($ret['user_id_updated_under_process']);
+        }
+        
+        if (isset($ret['correctotherusermetaprefixes'])) {
+            unset($ret['correctotherusermetaprefixes']);
+        }
+        
+        if (isset($ret['ongoing_usermeta_prefix_fix'])) {
+            unset($ret['ongoing_usermeta_prefix_fix']);
+        }
+        
+        if (isset($ret['users_meta_prefix_processed_count'])) {
+            unset($ret['users_meta_prefix_processed_count']);
+        }
+        
+        return $ret;
+    }
+    
+    /**
+     * Do other meta prefix retry
+     * @param array $ret
+     * @param array $retry_params
+     * @param array $affected
+     * @param number $user_meta_prefix_processed
+     * @return array
+     * Should only applicable on a per-user basis. So its resetted for each user.
+     */
+    protected function doOtherMetaPrefixRetry($ret = [], $retry_params = [], $affected = [], $user_meta_prefix_processed = 0)
+    {        
+        list($orig_pos, $user_meta_processed, $user_id_updated, $users_imported) = $retry_params;
+        $ret['users_import_offset'] = $orig_pos;
+        $ret['users_meta_processed_count'] = $user_meta_processed;
+        
+        $ret['user_id_updated_under_process'] = $user_id_updated;       
+        $ret['ongoing_usermeta_prefix_fix'] = $affected;
+        $ret['correctotherusermetaprefixes'] = true;   
+        
+        $ret['total_users_imported'] = $users_imported;
+        $ret['users_meta_prefix_processed_count'] = $user_meta_prefix_processed;
+        
+        return $ret;
+    }
+    
+    /**
+     * Maybe evaluate for delays
+     */
+    protected function maybeDelayOtherMetaPrefix()
+    {
+        if (defined('PRIME_MOVER_DELAY_USERMETA_PREFIXES') && PRIME_MOVER_DELAY_USERMETA_PREFIXES) {
+            $delay = (int)PRIME_MOVER_DELAY_USERMETA_PREFIXES;
+            $this->getSystemInitialization()->setProcessingDelay($delay, true);
+        }
     }
     
     /**
@@ -243,29 +353,33 @@ class PrimeMoverUsers
  
         return $ret;
     }
-    
+   
     /**
      * Correct user capability after import
-     * @param number $user_id
      * @param array $ret
+     * @param number $user_id
      * @param number $blog_id
+     * @return array $ret
      * Hooked to `prime_mover_after_user_meta_import`
      */
-    public function correctUserCapAfterMetaImport($user_id = 0, $ret = [], $blog_id = 0)
+    public function correctUserCapAfterMetaImport($ret = [], $user_id = 0, $blog_id = 0, $start_time = 0, $retry_params = [], $do_meta_loops = true)
     {
+        if (! $do_meta_loops) {
+            return $ret;
+        }
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            return $ret;
         }
         if ( ! $user_id || ! $blog_id || empty($ret) ) {
-            return;
+            return $ret;
         }
         if ( ! isset($ret['origin_db_prefix'] ) ) {
-            return;
+            return $ret;
         }
 
         $current = $this->getUserUtilities()->getUserCapabilityMetas('', $blog_id);
         if (empty($current)) {
-            return;
+            return $ret;
         }
         
         list($current_cap_prefix, $current_level_prefix) = $current;       
@@ -273,13 +387,13 @@ class PrimeMoverUsers
        
         $target = $this->getUserUtilities()->getUserCapabilityMetas($target_prefix);
         if (empty($target)) {
-            return;
+            return $ret;
         }
       
         list($target_cap_prefix, $target_level_prefix) = $target;         
         if ($this->getSystemAuthorization()->isPrimeMoverUser($user_id)) {
             $this->getUserUtilities()->getUserFunctions()->deleteCapUserMetas($user_id, $target_cap_prefix, $target_level_prefix);
-            return;
+            return $ret;
         }
         
         $new_cap = get_user_meta($user_id, $target_cap_prefix, true);
@@ -287,6 +401,8 @@ class PrimeMoverUsers
       
         $this->getUserUtilities()->getUserFunctions()->updateCapUserMetas($user_id, $current_cap_prefix, $new_cap, $current_level_prefix, $new_user_level);
         $this->getUserUtilities()->getUserFunctions()->deleteCapUserMetas($user_id, $target_cap_prefix, $target_level_prefix);
+        
+        return $ret;
     }
     
     /**

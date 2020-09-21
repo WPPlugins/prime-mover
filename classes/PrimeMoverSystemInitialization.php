@@ -307,6 +307,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * get CLi master tmp files option
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsCliMasterTmpFilesOptions()
      */
     public function getCliMasterTmpFilesOptions()
     {
@@ -343,6 +344,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Get prime mover backup version option name
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsPrimeMoverBackupMarkupVersion()
      */
     public function getPrimeMoverBackupMarkupVersion()
     {
@@ -489,6 +491,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     
     /**
      * Set slow process for testing purposes
+     * @codeCoverageIgnore
      */
     public function setSlowProcess()
     {
@@ -506,6 +509,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * In export process, this function is called in db export, copying media and copying plugins
      * In import process, this function is called in restoring media, plugins and database
      * Set the terminate timeout in such a way it exceeds request_terminate_timeout to reproduce issue
+     * @codeCoverageIgnore
      */
     public function testRequestTerminateTimeout()
     {
@@ -519,6 +523,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * Set processing delay
      * @param number $sleep
      * @param boolean $microsleep
+     * @codeCoverageIgnore
      */
     public function setProcessingDelay($sleep = 0, $microsleep = false)
     {
@@ -910,6 +915,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * Initialize WP Filesystem on init CLI
      * Hooked to `admin_init` available only in CLI
      * @param boolean $require_authorization
+     * @codeCoverageIgnore
      */
     public function multisiteInitializeWpFilesystemApiCli($require_authorization = true)
     {
@@ -2217,6 +2223,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * Get Core Wordpress Tables only
      * @param number $blog_id
      * @return array|string|string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsWpCoreTables()
      */
     public function getCoreWpTables($blog_id = 0)
     {

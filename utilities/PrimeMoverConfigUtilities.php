@@ -100,6 +100,7 @@ class PrimeMoverConfigUtilities
      * Update site and home URL in wp-config.php helper method
      * @param string $site_url
      * @param string $home_url
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverPrimeMoverConfigUtilities::itAppendsSiteUrlToWpConfigSingleSite() 
      */
     protected function updateSiteAndHomeUrLWpConfigHelper($site_url = '', $home_url = '')
     {

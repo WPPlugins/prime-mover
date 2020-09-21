@@ -90,11 +90,13 @@ class PrimeMoverErrorHandlers
      */
     public function initHooks()
     {
+        add_action('prime_mover_maintenance_cron_tasks', [$this, 'deleteOldLogs']);
+        
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        add_action('wp_ajax_prime_mover_check_if_error_log_exist', [$this,'primeMoverLogExist']);
         
+        add_action('wp_ajax_prime_mover_check_if_error_log_exist', [$this,'primeMoverLogExist']);        
         add_action('shutdown', [$this,'errorHandler']);
         add_action('prime_mover_shutdown_actions', [$this, 'primeMoverDeleteMaintenanceFile'], 10, 1 );
         add_action('prime_mover_shutdown_actions', [$this, 'primeMoverDeletePackagePath'], 15 );
@@ -118,6 +120,44 @@ class PrimeMoverErrorHandlers
         add_action('prime_mover_shutdown_actions', [$this, 'deleteMasterTmpFileOnError'], 25);
     }
  
+    /**
+     * Delete outdated logs from clogging up server
+     * This is called by WP Cron.
+     */
+    public function deleteOldLogs()
+    {
+        $log_path = $this->getSystemInitialization()->getMultisiteExportFolder();
+        if ( ! $this->getSystemFunctions()->nonCachedFileExists($log_path)) {
+            return;
+        }
+        
+        $log_path = trailingslashit($log_path);
+        $this->getSystemInitialization()->multisiteInitializeWpFilesystemApiCli(false);
+        $files = list_files($log_path , 1, ['index.html', '.htaccess', '.export_identity']);
+        if ( ! is_array($files) ) {
+            return;
+        }
+        foreach ($files as $file) {
+            $extension = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+            $filename = basename($file);
+            if ($this->isLogFile($extension, $filename) && ((time()-filectime($file)) > PRIME_MOVER_CRON_DELETE_TMP_INTERVALS && $this->getSystemFunctions()->nonCachedFileExists($file))) {                
+                $this->getSystemFunctions()->primeMoverDoDelete($file, false);
+            }
+        }         
+    }
+    
+    /**
+     * Checks if Prime Mover log file filename format
+     * @param string $extension
+     * @param string $filename
+     * @return boolean
+     */
+    protected function isLogFile($extension = '', $filename = '')
+    {
+        $hash_to_check = strstr($filename, '_', true);         
+        return ('log' === $extension && $this->getSystemFunctions()->isShaString($hash_to_check, 256));       
+    }
+    
     /**
      * Delete master tmp file on runtime errors.
      */
@@ -556,6 +596,7 @@ class PrimeMoverErrorHandlers
     /**
      * Print error
      * @param array $error_output
+     * @codeCoverageIgnore
      */
     protected function printError($error_output = [])
     {
@@ -566,6 +607,7 @@ class PrimeMoverErrorHandlers
      * Error log
      * @param string $error_string
      * @param string $error_log_file
+     * @codeCoverageIgnore
      */
     protected function errorLog($error_string = '', $error_log_file = '')
     {        
@@ -647,6 +689,7 @@ class PrimeMoverErrorHandlers
     /**
      * Get error last
      * @return array
+     * @codeCoverageIgnore
      */
     protected function primeMoverGetErrorLast()
     {

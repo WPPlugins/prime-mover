@@ -1405,6 +1405,8 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Count all table rows
      * @param array $tables
      * @return number
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itCountsAllTableRows() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itReturnsZeroCountWhenNoTables() 
      */
     private function countAllTableRowsDb($tables = [])
     {
@@ -1424,7 +1426,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Checks if dump should be encrypted
      * @param array $ret
      * @return boolean
-     * 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itGetsTargetDbDump()
      */
     private function maybeEncryptDatabaseDump($ret = [])
     {
@@ -1442,9 +1444,9 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param array $ret
      * @param number $blogid_to_export
      * @return string
-     * 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itGetsTargetDbDump() 
      */
-    private function getTargetDumpPath($ret = [], $blogid_to_export = 0)
+    protected function getTargetDumpPath($ret = [], $blogid_to_export = 0)
     {
         $enc = '';        
         $tmp_folderpath = $ret['temp_folder_path'];
@@ -1462,7 +1464,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Clean Tables to export
      * @param number $blogid_to_export
      * @return array
-     * 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itGetTablesForExport() 
      */
     private function getTablesToExport($blogid_to_export = 0)
     {
@@ -1487,7 +1489,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itMaybeEncryptDbIfRequested() 
      * 
      */
-    private function maybeEncryptDbIfRequested($db_encryption_key = '', $ret = [])
+    protected function maybeEncryptDbIfRequested($db_encryption_key = '', $ret = [])
     {    
         if (defined('PRIME_MOVER_GEARBOX_VERSION') && isset($ret['prime_mover_encrypt_db'])
             && 'true' === $ret['prime_mover_encrypt_db'] && $db_encryption_key) {
@@ -1524,7 +1526,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Get MySQL dump - PHP parameters
      * @param array $clean_tables
      * @return array[]
-     * 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itGetsMySQLDumpPHPParameters() 
      */
     private function getMySQLDumpPHPParameters($clean_tables = [])
     {
@@ -1926,6 +1928,8 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param number $blogid_to_export
      * @return array
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itFinalizesMediaArchive()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itDoesNotFinalizeMediaIfUnauthorized()
      */
     public function finalizingMediaArchive($ret = [], $blogid_to_export = 0, $start_time = 0)
     {        

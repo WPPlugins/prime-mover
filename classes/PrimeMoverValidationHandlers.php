@@ -252,7 +252,7 @@ class PrimeMoverValidationHandlers
             return false;
         }
         $given_dir = trailingslashit(dirname($input_data));
-        $tmp_dir = get_temp_dir();
+        $tmp_dir = $this->getMultisteMigration()->getSystemInitialization()->getTmpDownloadsFolder();
         
         $tmp_dir = trailingslashit($tmp_dir);
         return ($tmp_dir === $given_dir && $this->getMultisteMigration()->getSystemFunctions()->nonCachedFileExists($input_data));

@@ -101,6 +101,7 @@ class PrimeMoverDownloadUtilities
         
         add_action('primeMoverDeleteSymlinkEvent', [$this,'doPrimeMoverDeleteSymlink']);        
         add_filter('cron_request', [$this, 'maybeEnableCronDebug'], 10, 1);
+        add_action('prime_mover_maintenance_cron_tasks', [$this, 'readOldTmpFilesAndDelete']);
     }
  
     /**
@@ -174,39 +175,48 @@ class PrimeMoverDownloadUtilities
     }
     
     /**
-     * Do delete symlink, should only be execute when doing WordPress cron.
+     * Fires Prime Mover cron task runner for maintenance reasons.
      */
     public function doPrimeMoverDeleteSymlink()
     {
         if ( ! wp_doing_cron() ) {
             return;
         }
+        do_action('prime_mover_maintenance_cron_tasks');
+    }
+    
+    /**
+     * Read old shortlinked tmp files and delete
+     * Hooked to WP Cron
+     */
+    public function readOldTmpFilesAndDelete()
+    {
         $tmp_downloads_dir = $this->getSystemInitialization()->getTmpDownloadsFolder();
         if ( ! $tmp_downloads_dir ) {
             return;
         }
-        $tmp_downloads_dir = trailingslashit($tmp_downloads_dir);    
+        $tmp_downloads_dir = trailingslashit($tmp_downloads_dir);
         $this->getSystemInitialization()->multisiteInitializeWpFilesystemApiCli(false);
         $files = list_files($tmp_downloads_dir , 100, ['index.html']);
         if ( ! is_array($files) ) {
             return;
         }
-        foreach ($files as $file) {              
+        foreach ($files as $file) {
             if ( ! is_link($file)) {
                 continue;
-            }            
-            $target = readlink($file);            
-            if ( ! $target) {
-                unlink($file);
+            }
+            $target = readlink($file);
+            if ( ! $target) {                
+                $this->getSystemFunctions()->unLink($file);
                 continue;
             }
-            if ($target && ! file_exists($target)) {
-                unlink($file);
+            if ($target && ! file_exists($target)) {                
+                $this->getSystemFunctions()->unLink($file);
                 continue;
             }
             if ($target && ((time()-filectime($file)) > PRIME_MOVER_CRON_DELETE_TMP_INTERVALS && is_link($file))) {
-                unlink($file);
-            }            
+                $this->getSystemFunctions()->unLink($file);
+            }
         } 
     }
     
@@ -705,12 +715,7 @@ class PrimeMoverDownloadUtilities
      */
     public function isShaString($string = '', $mode = 256) 
     {
-        if ( ! $string ) {
-            return false;
-        }
-        $lengths = [256 => 64, 512 => 128];
-        $length = $lengths[$mode];
-        return (bool) preg_match('/^[0-9a-f]{' . $length . '}$/i', $string);
+        return $this->getSystemFunctions()->isShaString($string, $mode);
     }
     
     /**

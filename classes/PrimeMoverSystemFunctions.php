@@ -3051,4 +3051,31 @@ class PrimeMoverSystemFunctions
         
         return $blog_title;
     }
+    
+    /**
+     * Check if sha256 string
+     * @param string $string
+     * @return boolean
+     */
+    public function isShaString($string = '', $mode = 256)
+    {
+        if ( ! $string ) {
+            return false;
+        }
+        $lengths = [256 => 64, 512 => 128];
+        $length = $lengths[$mode];
+        return (bool) preg_match('/^[0-9a-f]{' . $length . '}$/i', $string);
+    }
+    
+    /**
+     * Unlink file wrapper, not recursive.
+     * @param string $path
+     */
+    public function unLink($path = '')
+    {
+        if ( ! $path ) {
+            return;
+        }
+        unlink($path);
+    }
 }

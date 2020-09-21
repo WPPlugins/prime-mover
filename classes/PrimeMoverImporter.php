@@ -274,6 +274,8 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param array $files_array
      * @param number $start_time
      * @return void|mixed|NULL|array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itGenerateUserMetaKeysToAdjust()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itDoesNotGenerateUserMetaKeysToAdjustIfUnauthorized()
      */
     public function generateUserMetaKeysToAdjust($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -384,6 +386,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @see \Codexonics\PrimeMoverFramework\interfaces\PrimeMoverImport::multisiteOptionallyImportPluginsThemes()
      * @compatible 5.6
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itImportsPlugins()
      */
     public function multisiteOptionallyImportPluginsThemes($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -925,6 +928,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @return array
      * @compatible 5.6
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itFiltersPreComparisonPackageArray()
      */
     public function filterPreComparisonPackageArrayFunc($system_footprint_package_array = [], $ret = [], $blogid_to_import = 0)
     {
@@ -949,6 +953,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @return array
      * @compatible 5.6
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itFiltersPreComparisonTargetArray() 
      */
     public function filterPreComparisonTargetArrayFunc($system_footprint_target_site = [], $ret = [], $blogid_to_import = 0)
     {
@@ -1300,6 +1305,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * Clean up ret array
      * @param array $ret
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itImportsPlugins()
      */
     protected function cleanUpCopyDirParametersAfterCopy($ret = [])
     {
@@ -1870,8 +1876,9 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @return void
      * @compatible 5.6
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itRenameSomeOptions()
      */
-    private function renameSomeOptions($ret = [], $blogid_to_import = 0)
+    protected function renameSomeOptions($ret = [], $blogid_to_import = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -1893,8 +1900,9 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param string $table
      * @return string
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itRemovesDbPrefixFromTable() 
      */
-    private function removePrefixFromTable($prefix = '', $table = '')
+    protected function removePrefixFromTable($prefix = '', $table = '')
     {        
         if (substr($table, 0, strlen($prefix)) == $prefix) {
             $table = substr($table, strlen($prefix));
@@ -1909,8 +1917,9 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param array $ret
      * @compatible 5.6
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itExecutesRenameOptionsQuery() 
      */
-    private function executeRenameOptionsQuery($affected_options = [], $blogid_to_import = 0, $ret = [])
+    protected function executeRenameOptionsQuery($affected_options = [], $blogid_to_import = 0, $ret = [])
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -1940,7 +1949,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @compatible 5.6
      * @audited
      */
-    private function getAffectedOptionsAfterRenamePrefix($ret = [], $blogid_to_import = 0)
+    protected function getAffectedOptionsAfterRenamePrefix($ret = [], $blogid_to_import = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -2280,6 +2289,9 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @see \Codexonics\PrimeMoverFramework\interfaces\PrimeMoverImport::markTargetSiteUploadsInformation()
      * @compatible 5.6
      * @audited
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itDoesNotMarkTargetSiteUploadsInformationWhenUnAuthorized()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itReturnsErrorMarkingSiteUploadsInformation()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itMarkTargetSiteUploadsInformation() 
      */
     public function markTargetSiteUploadsInformation($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {

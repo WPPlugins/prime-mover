@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.5
 Requires PHP: 5.6
-Stable tag: 1.1.7
+Stable tag: 1.1.8
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -25,7 +25,7 @@ The simplest all-around WP migration and backup plugin. This is used for single-
 *   Cross-platform compatible (Nginx / Apache / Microsoft IIS)
 *   Debug package 
 
-https://youtu.be/xlYDcWopnTs
+https://youtu.be/QAVVXcoQU8g
 
 **PRO Features**
 
@@ -89,6 +89,12 @@ For more common questions, please read the [plugin FAQ listed in the developer s
 Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
+
+= 1.1.8 =
+
+* Fixed: Delete outdated migration logs.
+* Fixed: Deleted package in temp directory in some limited hosting configurations during restore.
+* Fixed: Performance issues on prime_mover_after_user_meta_import hook.
 
 = 1.1.7 =
 

@@ -277,8 +277,9 @@ class PrimeMoverUserUtilities
             return $ret;
         }
        
-        if ( ! empty($ret['users_import_offset']) ) {           
+        if ( ! empty($ret['users_import_offset']) ) {       
             fseek($handle, $ret['users_import_offset']);
+            unset($ret['users_import_offset']);
         }                 
         
         $users_imported = $this->getUsersImported($ret);
@@ -287,7 +288,8 @@ class PrimeMoverUserUtilities
            
             $is_user_meta_retry = false;
             $is_retry = false;
-           
+            $do_meta_loops = true;
+            
             $orig_pos = ftell($handle);
             $line = fgets($handle);
             if (false === $line) {
@@ -303,7 +305,16 @@ class PrimeMoverUserUtilities
             if (isset($ret['user_tmp_data_encrypted']) && true === $ret['user_tmp_data_encrypted']) {
                 $user_tmp_encrypted = true;
             }
-            if (!empty($ret['users_meta_import_tmp_log']) && !empty($ret['user_id_updated_under_process'])) {
+            if (isset($ret['correctotherusermetaprefixes'])) {                
+                $do_meta_loops = false;
+                $user_id_updated = $ret['user_id_updated_under_process'];
+                
+                $user_array = [];                
+                unset($ret['user_id_updated_under_process']);                
+                unset($ret['correctotherusermetaprefixes']);
+                
+            } elseif (!empty($ret['users_meta_import_tmp_log']) && !empty($ret['user_id_updated_under_process'])) {
+                
                 $user_tmp_data = $wp_filesystem->get_contents($ret['users_meta_import_tmp_log']);
                 if ($user_tmp_encrypted) {
                     $user_tmp_data = apply_filters('prime_mover_decrypt_data', $user_tmp_data);
@@ -325,12 +336,11 @@ class PrimeMoverUserUtilities
                 }
             }
  
-            if ($user_import && !$is_user_meta_retry) {               
+            if ($user_import && !$is_user_meta_retry && $do_meta_loops) {  
                 list($user_id_updated, $user_array, $source_user_id, $ret) = $this->doMainUserImport($user_array, $source_user_id, $ret, $tmp);                
                 
-            } elseif (isset($user_id_updated) && $user_id_updated && is_array($user_array)) {
-                
-                list($users_imported, $user_id_updated, $is_retry, $ret) = $this->doUserMetaImport($user_array, $user_id_updated, $users_imported, $ret, $blog_id, $start_time, $orig_pos); 
+            }  elseif (isset($user_id_updated) && $user_id_updated && is_array($user_array)) {                  
+                list($users_imported, $user_id_updated, $is_retry, $ret) = $this->doUserMetaImport($user_array, $user_id_updated, $users_imported, $ret, $blog_id, $start_time, $orig_pos, $do_meta_loops); 
             }   
             
             if ($is_retry) {
@@ -340,7 +350,7 @@ class PrimeMoverUserUtilities
             $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, __FUNCTION__);
             if ((microtime(true) - $start_time) > $retry_timeout) {                 
                 return $this->doUserImportRetry($ret, $users_imported, $handle, $retry_timeout, $blog_id);
-            }             
+            }           
         }
   
         return $this->cleanUpAfterUserImport($ret, $handle);
@@ -431,9 +441,16 @@ class PrimeMoverUserUtilities
             $user_meta_processed_count = (int)$ret['users_meta_processed_count'];            
         }
         
-        if ($user_meta_processed_count) {
+        $user_meta_prefix_processed = 0;
+        if (isset($ret['users_meta_prefix_processed_count'])) {
+            $user_meta_prefix_processed = (int)$ret['users_meta_prefix_processed_count'];
+        }        
+        
+        if ($user_meta_prefix_processed && $user_meta_processed_count) {
+            $user_import_progress = sprintf(esc_html__('%d completed. %d metas processed. %d prefixes adjusted', 'prime-mover'), $users_imported, $user_meta_processed_count, $user_meta_prefix_processed);
+        } elseif ($user_meta_processed_count) {
             $user_import_progress = sprintf(esc_html__('%d completed. %d metas processed.', 'prime-mover'), $users_imported, $user_meta_processed_count);
-        }
+        }       
         
         $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Importing users.. %s', 'prime-mover'), $user_import_progress)); 
     }
@@ -565,9 +582,10 @@ class PrimeMoverUserUtilities
      * @param number $blog_id
      * @param number $start_time
      * @param number $orig_pos
-     * @return array|number[]
+     * @param boolean $do_meta_loops
+     * @return boolean[]|number[]|number[]|boolean[]|mixed[]|NULL[]|array[]
      */
-    protected function doUserMetaImport($user_array = [], $user_id_updated = 0, $users_imported = 0, $ret = [], $blog_id = 0, $start_time = 0, $orig_pos = 0)
+    protected function doUserMetaImport($user_array = [], $user_id_updated = 0, $users_imported = 0, $ret = [], $blog_id = 0, $start_time = 0, $orig_pos = 0, $do_meta_loops = true)
     {
         $this->getUserFunctions()->getUserQueries()->maybeEnableUserImportExportTestMode(1, false);
        
@@ -577,29 +595,37 @@ class PrimeMoverUserUtilities
             unset($ret['users_meta_processed_count']);
         }
         
-        foreach($user_array as $meta_key => $meta_value) {            
-            if ($this->isUserMetaExcluded($meta_key)) {
-                continue;
+        if ($do_meta_loops) {
+            foreach($user_array as $meta_key => $meta_value) {
+                if ($this->isUserMetaExcluded($meta_key)) {
+                    continue;
+                }
+                $this->maybeTestUserMetaDelay();
+                $meta_value = maybe_unserialize(reset($meta_value));
+                update_user_meta($user_id_updated, $meta_key, $meta_value);
+                
+                unset($user_array[$meta_key]);
+                $user_meta_processed++;
+                
+                $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, __FUNCTION__);
+                if ( (microtime(true) - $start_time) > $retry_timeout) {
+                    return $this->doUserImportRetry($ret, $users_imported, null, $retry_timeout, $blog_id, $user_array, $orig_pos, $user_id_updated, $user_meta_processed);
+                }
             }
-            $this->maybeTestUserMetaDelay();
-            $meta_value = maybe_unserialize(reset($meta_value));
-            update_user_meta($user_id_updated, $meta_key, $meta_value);
-           
-            unset($user_array[$meta_key]);
-            $user_meta_processed++;
-           
-            $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, __FUNCTION__);
-            if ( (microtime(true) - $start_time) > $retry_timeout) {
-                return $this->doUserImportRetry($ret, $users_imported, null, $retry_timeout, $blog_id, $user_array, $orig_pos, $user_id_updated, $user_meta_processed);
-            } 
+            
+            if ($user_id_updated) {
+                $users_imported++;
+            }
+        }        
+        
+        $retry_params = [$orig_pos, $user_meta_processed, $user_id_updated, $users_imported];        
+        $ret = apply_filters('prime_mover_after_user_meta_import', $ret, $user_id_updated, $blog_id, $start_time, $retry_params, $do_meta_loops);         
+        $retry = false;
+        if (isset($ret['correctotherusermetaprefixes'])) {
+            $retry = true;
         }
         
-        if ($user_id_updated) {            
-            $users_imported++;            
-        }
-        
-        do_action('prime_mover_after_user_meta_import', $user_id_updated, $ret, $blog_id);  
-        return [$users_imported, $user_id_updated, false, $ret];        
+        return [$users_imported, $user_id_updated, $retry, $ret];        
     }
     
     /**
