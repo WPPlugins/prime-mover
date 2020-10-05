@@ -150,17 +150,22 @@ class PrimeMoverBackupUtilities
      * @param string $option_name
      * @return array|mixed|boolean|NULL|array
      */
-    public function getValidatedBackupsArrayInDb($option_name = '')
+    public function getValidatedBackupsArrayInDb($option_name = '', $legacy = false)
     {
         if ( ! $option_name ) {
             return [];
         }
-        $main_site = $this->getSystemInitialization()->getMainSiteBlogId();
-        $this->getSystemFunctions()->switchToBlog($main_site);
-        
-        wp_cache_delete('alloptions', 'options');
-        $backups = get_option($option_name);
-        $this->getSystemFunctions()->restoreCurrentBlog();
+
+        if ($legacy) {
+            $main_site = $this->getSystemInitialization()->getMainSiteBlogId();
+            $this->getSystemFunctions()->switchToBlog($main_site);
+            
+            wp_cache_delete('alloptions', 'options');
+            $backups = get_option($option_name);
+            $this->getSystemFunctions()->restoreCurrentBlog();
+        } else {
+            $backups = $this->getSystemFunctions()->getSiteOption($option_name, false, true, true);
+        }
         
         return $backups;
     }
@@ -182,10 +187,6 @@ class PrimeMoverBackupUtilities
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        $main_site = $this->getSystemInitialization()->getMainSiteBlogId();
-        $this->getSystemFunctions()->switchToBlog($main_site);
-        
-        wp_cache_delete('alloptions', 'options');
         $value = [];
         if (is_multisite()) {
             $value = $this->getValidatedBackupsArrayInDb($option_name);
@@ -199,11 +200,7 @@ class PrimeMoverBackupUtilities
         }
         
         $value[$blog_id][$backups_hash] = $backups_array;
-        
-        $backups = update_option($option_name, $value);
-        $this->getSystemFunctions()->restoreCurrentBlog();
-        
-        return $backups;
+        return $this->getSystemFunctions()->updateSiteOption($option_name, $value, true);
     } 
     
     /**

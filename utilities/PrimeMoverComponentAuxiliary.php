@@ -142,8 +142,8 @@ class PrimeMoverComponentAuxiliary
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        $setting_name = $this->getSystemInitialization()->getControlPanelSettingsName();
-        update_option($setting_name, $settings);
+        $setting_name = $this->getSystemInitialization()->getControlPanelSettingsName();       
+        $this->getSystemFunctions()->updateSiteOption($setting_name, $settings, true);
     }
     
     /**
@@ -158,8 +158,9 @@ class PrimeMoverComponentAuxiliary
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return false;
         }
-        $setting_name = $this->getSystemInitialization()->getControlPanelSettingsName();
-        return delete_option($setting_name);
+        
+        $setting_name = $this->getSystemInitialization()->getControlPanelSettingsName(); 
+        return $this->getSystemFunctions()->deleteSiteOption($setting_name, true);
     }
     
     /**
@@ -201,8 +202,9 @@ class PrimeMoverComponentAuxiliary
         if (is_multisite()) {
             return;
         }
-        $control_panel_settings = $this->getSystemInitialization()->getControlPanelSettingsName();
-        delete_option($control_panel_settings);
+        
+        $control_panel_settings = $this->getSystemInitialization()->getControlPanelSettingsName();  
+        $this->getSystemFunctions()->deleteSiteOption($control_panel_settings, true);
     }
     
     /**
@@ -225,7 +227,7 @@ class PrimeMoverComponentAuxiliary
         }
         
         foreach ($gearbox_packages as $option_name => $option_value) {
-            update_option($option_name, $option_value);
+            $this->getSystemFunctions()->updateSiteOption($option_name, $option_value, true);            
         }
         delete_user_meta($current_user_id, $this->getSystemInitialization()->getCurrentGearBoxPackagesMetaKey());
     }
@@ -239,8 +241,8 @@ class PrimeMoverComponentAuxiliary
      */
     public function getAllPrimeMoverSettings() 
     {
-        $setting_name = $this->getSystemInitialization()->getControlPanelSettingsName();
-        return get_option($setting_name);
+        $setting_name = $this->getSystemInitialization()->getControlPanelSettingsName();        
+        return $this->getSystemFunctions()->getSiteOption($setting_name, false, true, true);
     }
     
     /**
@@ -292,8 +294,8 @@ class PrimeMoverComponentAuxiliary
         if ( ! $sanitized_name || ! $blog_id) {
             return $ret;
         }
-        $option_name = $this->getSystemInitialization()->generateZipDownloadOptionName($sanitized_name, $blog_id);        
-        $downloadurl_params = get_option($option_name);
+        $option_name = $this->getSystemInitialization()->generateZipDownloadOptionName($sanitized_name, $blog_id);  
+        $downloadurl_params = $this->getSystemFunctions()->getSiteOption($option_name, false, true, true);        
         if ( ! $downloadurl_params ) {
             return $ret;
         }
@@ -497,8 +499,8 @@ class PrimeMoverComponentAuxiliary
         }
         
         $ret['generated_filename'] = $generatedFilename;
-        update_option($hash, $results);
-        update_option($hash . "_filename", $generatedFilename);
+        $this->getSystemFunctions()->updateSiteOption($hash, $results, true);
+        $this->getSystemFunctions()->updateSiteOption($hash . "_filename", $generatedFilename, true);
         
         return $this->generateDownloadURLForClipBoard($sanitized_name, $blog_id, true);        
     }
@@ -581,7 +583,7 @@ class PrimeMoverComponentAuxiliary
         }
         $dir = '';
         if ($override_dir) {
-            $setting = get_option($this->getSystemInitialization()->getControlPanelSettingsName());
+            $setting = $this->getSystemFunctions()->getSiteOption($this->getSystemInitialization()->getControlPanelSettingsName(), false, true, true);
             if ( ! empty($setting['basedir_backup_path']) ) {
                 $dir = $setting['basedir_backup_path'];
             }
@@ -604,7 +606,8 @@ class PrimeMoverComponentAuxiliary
         foreach ($files as $file) {
             $sanitized_name = sanitize_html_class($file);
             $option_name = $this->getSystemInitialization()->generateZipDownloadOptionName($sanitized_name, $blog_id);
-            $package_setting = get_option($option_name);
+            
+            $package_setting = $this->getSystemFunctions()->getSiteOption($option_name, false, true, true);
             if ($package_setting ) {
                 $packages[] = $option_name;
             }            
@@ -612,7 +615,7 @@ class PrimeMoverComponentAuxiliary
                 continue;
             }
             $hash = $package_setting['hash'];
-            $hash_setting = get_option($hash);            
+            $hash_setting = $this->getSystemFunctions()->getSiteOption($hash, false, true, true);            
             if ( ! $hash_setting ) {
                 continue;
             }
@@ -642,8 +645,7 @@ class PrimeMoverComponentAuxiliary
             return $encryption_status;
         }
         $option_name = $this->getSystemInitialization()->generateZipDownloadOptionName($sanitized_name, $blog_id);
-        $setting = get_option($option_name);
-        
+        $setting = $this->getSystemFunctions()->getSiteOption($option_name, false, true, true);
         if ( ! $setting || empty($setting[$db_option])) {
             return $encryption_status;
         }
@@ -685,20 +687,13 @@ class PrimeMoverComponentAuxiliary
         if ( ! $this->getSystemAuthorization()->isUserAuthorized() ) {
             return;
         }
-        $main_site_id = $this->getSystemInitialization()->getMainSiteBlogId();
-        $option_name = $this->getSystemInitialization()->getBackupSitesOptionName();
-        if ( ! $main_site_id) {
-            return;
-        }
-        $this->getSystemFunctions()->switchToBlog($main_site_id);
         
-        wp_cache_delete('alloptions', 'options');
-        $site_ids = get_option($option_name);
+        $option_name = $this->getSystemInitialization()->getBackupSitesOptionName();
+        $site_ids = $this->getSystemFunctions()->getSiteOption($option_name, false, true, true);
         if ( ! is_array($site_ids) ) {
             $site_ids = [];
         }
-        
-        $this->getSystemFunctions()->restoreCurrentBlog();        
+              
         return apply_filters('prime_mover_filter_subsites_with_backups', $site_ids);        
     }
 }

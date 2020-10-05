@@ -334,7 +334,7 @@ class PrimeMoverConfigUtilities
         }
         
         $dev_attachment_protocol = [];
-        if ( ! $this->getDoingDevPackageMigration() ) {            
+        if ( ! $this->getDoingDevPackageMigration() ) {   
             delete_option(self::AUTOADJUSTMENT_ATTACHMENT_ENABLED);
             return;
         }
@@ -364,9 +364,7 @@ class PrimeMoverConfigUtilities
         if ($devattachment_current_setting) {
             $dev_attachment_protocol['replace'] = $devattachment_current_setting['replace'];
         }
-        
-        delete_option(self::AUTOADJUSTMENT_ATTACHMENT_ENABLED);   
-        
+        delete_option(self::AUTOADJUSTMENT_ATTACHMENT_ENABLED);         
         $this->getSystemFunctions()->updateBlogOption($blogid_to_import, self::AUTOADJUSTMENT_ATTACHMENT_ENABLED, $dev_attachment_protocol);        
         $this->getSystemFunctions()->restoreCurrentBlog(); 
     }

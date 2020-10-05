@@ -2071,8 +2071,8 @@ class PrimeMoverExporter implements PrimeMoverExport
         $generatedFilename = $this->getSystemFunctions()->createFriendlyName($blogid_to_export, $results, $is_wprime);
         
         $ret['generated_filename'] = $generatedFilename;
-        update_option($hash, $results);
-        update_option($hash . "_filename", $generatedFilename);
+        $this->getSystemFunctions()->updateSiteOption($hash, $results, true);
+        $this->getSystemFunctions()->updateSiteOption($hash . "_filename", $generatedFilename, true);        
         
         do_action('prime_mover_after_generating_download_url', $results, $hash, $blogid_to_export, $export_directory_on, $ret);
         do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', $current_func, $this, true);

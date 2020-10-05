@@ -95,10 +95,12 @@ class PrimeMoverGearBoxScreenOptions
         }
         if ( ! is_network_admin()) {
             return;
-        }        
-        if ('yes' === get_option(self::SCREEN_OPTION_SETTING_MIGRATED)) {
+        }    
+        
+        if ('yes' === $this->getPrimeMover()->getSystemFunctions()->getSiteOption(self::SCREEN_OPTION_SETTING_MIGRATED, false, true, true)) {
             return;
         }
+        
         $setting = [];   
         $user_id = get_current_user_id();
         $show_sites = get_user_option('multisite_migration_show_sites_with_backups');
@@ -117,13 +119,15 @@ class PrimeMoverGearBoxScreenOptions
         
         $this->getPrimeMover()->getSystemFunctions()->switchToBlog($main_site_id);
         wp_cache_delete('alloptions', 'options');
+        
         $site_ids = get_option('multisite_migration_backup_sites');             
         if ($site_ids) {
-            update_option($option_name, $site_ids);
+            $this->getPrimeMover()->getSystemFunctions()->updateSiteOption($option_name, $site_ids, true);
+            
             delete_option('multisite_migration_backup_sites');
         }
-        $this->getPrimeMover()->getSystemFunctions()->restoreCurrentBlog();     
-        update_option(self::SCREEN_OPTION_SETTING_MIGRATED, 'yes');
+        $this->getPrimeMover()->getSystemFunctions()->restoreCurrentBlog();        
+        $this->getPrimeMover()->getSystemFunctions()->updateSiteOption(self::SCREEN_OPTION_SETTING_MIGRATED, 'yes', true);
     }
     
     /**

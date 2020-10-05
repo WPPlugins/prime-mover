@@ -39,6 +39,7 @@ class PrimeMoverStreamFilters extends php_user_filter
      * @param string $consumed
      * @param $closing
      * @return int
+     * @codeCoverageIgnore
      */
     public function filter($in, $out, &$consumed, $closing)
     {
@@ -61,6 +62,7 @@ class PrimeMoverStreamFilters extends php_user_filter
     /**
      * Return filter name
      * @return string
+     * @codeCoverageIgnore
      */
     public static function getFilterName()
     {
@@ -70,6 +72,7 @@ class PrimeMoverStreamFilters extends php_user_filter
     /**
      * Register this class as a stream filter
      * @return boolean
+     * @codeCoverageIgnore
      */
     public function register()
     {
@@ -90,6 +93,7 @@ class PrimeMoverStreamFilters extends php_user_filter
      * @param string $fromCharset
      * @param string $toCharset
      * @return string
+     * @codeCoverageIgnore
      */
     public function getStreamFilter($path)
     {

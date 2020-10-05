@@ -51,6 +51,7 @@ class DupxUpdateEngine
 	 *  @param string $report   The report error array of all error types
 	 *
 	 *  @return string Writes the results of the update engine tables to the log
+	 *  @codeCoverageIgnore
 	 */
 	public static function logErrors($report)
 	{
@@ -84,7 +85,7 @@ class DupxUpdateEngine
 	 *  Used to report on all log stats into the installer-txt.log
 	 *
 	 *  @param string $report   The report stats array of all error types
-	 *
+	 *  @codeCoverageIgnore
 	 *  @return string Writes the results of the update engine tables to the log
 	 */
 	public static function logStats($report)
@@ -105,7 +106,7 @@ class DupxUpdateEngine
 
 	/**
 	 * Returns only the text type columns of a table ignoring all numeric types
-	 *
+	 * @codeCoverageIgnore
 	 * @param obj    $dbh       A valid database link handle
 	 * @param string $table     A valid table name
 	 *
@@ -151,7 +152,7 @@ class DupxUpdateEngine
 
 	/**
 	 * Begins the processing for replace logic
-	 *
+	 * @codeCoverageIgnore
 	 * @param mysql  $dbh			The db connection object
 	 * @param array  $list			Key value pair of 'search' and 'replace' arrays
 	 * @param array  $tables		The tables we want to look at
@@ -363,7 +364,7 @@ class DupxUpdateEngine
 	/**
 	 * Take a serialized array and unserialized it replacing elements and
 	 * unserializing any subordinate arrays and performing the replace.
-	 *
+	 * @codeCoverageIgnore
 	 * @param string $from       String we're looking to replace.
 	 * @param string $to         What we want it to be replaced with
 	 * @param array  $data       Used to pass any subordinate arrays back to in.
@@ -429,7 +430,7 @@ class DupxUpdateEngine
 	 * Test if a string in properly serialized
 	 *
 	 * @param string $data  Any string type
-	 *
+	 * @codeCoverageIgnore
 	 * @return bool Is the string a serialized string
 	 */
 	public static function isSerialized($data)
@@ -442,7 +443,7 @@ class DupxUpdateEngine
 	 *  Fixes the string length of a string object that has been serialized but the length is broken
 	 *
 	 *  @param string $data	The string ojbect to recalculate the size on.
-	 *
+	 *  @codeCoverageIgnore
 	 *  @return string  A serialized string that fixes and string length types
 	 */
 	public static function fixSerialString($data)
@@ -471,6 +472,7 @@ class DupxUpdateEngine
 	}
 
 	/**
+	 *  @codeCoverageIgnore
 	 *  The call back method call from via fixSerialString
 	 */
 	private static function fixStringCallback($matches)

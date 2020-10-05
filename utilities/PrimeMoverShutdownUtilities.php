@@ -71,6 +71,7 @@ class PrimeMoverShutdownUtilities
         }
         $error_hash_option = $this->getSystemInitialization()->getErrorHashOption();
         $log_option = $error_hash_option . $blog_id;
+        
         delete_option($log_option);
     }
     
@@ -101,6 +102,7 @@ class PrimeMoverShutdownUtilities
         if ( ! $blog_id ) {
             return false;
         }
+        
         return get_option( $hash_option . $blog_id ); 
     }
     

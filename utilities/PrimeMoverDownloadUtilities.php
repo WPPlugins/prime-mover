@@ -267,7 +267,7 @@ class PrimeMoverDownloadUtilities
             $option_value['include_users'] = $ret['include_users'];
         }
         
-        update_option($option_name, $option_value);
+        $this->getSystemFunctions()->updateSiteOption($option_name, $option_value, true);
     }
     
     /**
@@ -324,8 +324,10 @@ class PrimeMoverDownloadUtilities
         if ($remote_url_request && $proceed) {
             do_action('prime_mover_log_processed_events', 'Stream download request authenticated using authorization headers', $blog_id, 'export', 'streamDownload', $this);
         }
-        $download_path = get_option($hash);
-        $download_filename = get_option($hash . "_filename", '');
+        
+        $download_path = $this->getSystemFunctions()->getSiteOption($hash, false, true, true);
+        $download_filename = $this->getSystemFunctions()->getSiteOption($hash . "_filename", '', true, true);
+        
         if ( ! $download_path ) {
             return;
         }
@@ -594,7 +596,7 @@ class PrimeMoverDownloadUtilities
         } 
         $this->renderDownloadHelper($header_location_method, $readfile_method, $linkurl, $download_path, $offset, $blog_id, $resumable_method);        
         if ( ! $remote_url_request ) {
-            delete_option($params['prime_mover_export_hash'] . "_filename");
+            $this->getSystemFunctions()->deleteSiteOption($params['prime_mover_export_hash'] . "_filename", true);
             do_action('prime_mover_log_processed_events', 'Deleted download path and option', $blog_id, 'export', 'streamDownloadHelper', $this);
         }
     }

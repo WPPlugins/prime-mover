@@ -44,6 +44,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     /**
      * Get backup menu sort validation
      * @return string[]|string[][]|array[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itReturnsPrimeMoverBackupMenuSort()
      */
     public function returnPrimeMoverBackupMenuSort()
     {
@@ -174,6 +175,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      * 
      * {@inheritDoc}
      * @see WP_List_Table::no_items()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itShowsNoItems()
      */
     public function no_items() {
         _e( 'No packages found.' );
@@ -183,6 +185,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      * 
      * {@inheritDoc}
      * @see WP_List_Table::column_default()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itReturnsDefaultColumn() 
      */
     public function column_default($item, $column_name)
     {
@@ -196,47 +199,76 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      * COLUMN DEFINITIONS*
      * ********************
      */    
-    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itReturnsPackageNameColumn() 
+     */
     public function column_package_name($item)
     {        
         return $item['package_name'];
     }  
     
+    /**
+     * 
+     * @codeCoverageIgnore
+     * @return number
+     */
     public function column_blog_id($item)
     {
         return $this->getBlogId();
     } 
     
+    /**
+     * 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itReturnsPackageSiteTitleColumn()
+     */
     public function column_site_title($item)
     {
         return $item['site_title'];
     }
     
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itReturnsPackageSitePackageType()
+     */
     public function column_package_type($item) 
     {
         return $item['package_type'];
     }    
     
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itGetsColumnPackageMode()
+     */
     public function column_package_mode($item) 
     {
         return $item['package_mode'];
     }
     
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itGetsColumnDateCreated() 
+     */
     public function column_date_created($item) 
     {
         return $item['date_created'];
     }
     
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itGetsColumnPackageSize() 
+     */
     public function column_package_size($item) 
     {
         return $item['package_size'];
     }    
     
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itGetsColumnRestoreBackup() 
+     */
     public function column_restore_backup($item) 
     {
         return $item['restore_backup'];
     }
   
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itGetsColumnUsers()
+     */
     public function column_include_users($item)
     {
         if (isset($item['include_users'])) {
@@ -246,6 +278,9 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         }        
     }
     
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itGetsMigrateColumns() 
+     */
     public function column_migrate($item)
     {        
         return $this->getMigrateSiteBackup($item);
@@ -529,6 +564,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     /**
      * Get blog ID
      * @return number
+     * @codeCoverageIgnore
      */
     public function getBlogId()
     {

@@ -1031,8 +1031,9 @@ class PrimeMoverExportUtilities
         if ( ! $blog_id || ! $sanitized_name ) {
             return $export_mode;
         }
-        $option_name = $this->getExporter()->getSystemInitialization()->generateZipDownloadOptionName($sanitized_name, $blog_id);
-        $setting = get_option($option_name);
+        
+        $option_name = $this->getExporter()->getSystemInitialization()->generateZipDownloadOptionName($sanitized_name, $blog_id);        
+        $setting = $this->getExporter()->getSystemFunctions()->getSiteOption($option_name, false, true, true);        
         
         if ( ! $setting || empty($setting['export_option'])) {
             return $export_mode;

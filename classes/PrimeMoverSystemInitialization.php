@@ -382,7 +382,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     }
     
     /**
-     * Get option ame for Prime Mover validated backups
+     * Get option name for Prime Mover validated backups
      * @return string
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsPrimeMoverValidatedBackupsOption() 
      */

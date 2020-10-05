@@ -61,6 +61,7 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
      * @param number $start_time
      * @param array $ret
      * @return void|number|string|array
+     * @codeCoverageIgnore
      */
     public static function load($dbh, $list = [], $tables = [], $fullsearch = false, PrimeMoverImporter $importer = null, $excluded_columns = [], $start_time = 0, $ret = [])
     {
@@ -315,6 +316,7 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
      * @param number $elapsed
      * @param number $current_row
      * @return array
+     * @codeCoverageIgnore
      */
     private static function doRetrySearchReplace($page = 0, $pages = 0, $tables = [], $key = 0, PrimeMoverImporter $importer, $ret = [], $total_rows_processed = 0, $elapsed = 0, $current_row = 0)
     {        
@@ -360,6 +362,7 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
     
     /**
      * Test search delay
+     * @codeCoverageIgnore
      */
     private static function testSearchDelay()
     {
@@ -375,6 +378,7 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
      * @param array $list
      * @param array $tables
      * @param string $text
+     * @codeCoverageIgnore
      */
     private static function logSearchReplaceHeader(PrimeMoverImporter $importer, $ret = [], $list = [], $tables = [], $text = '')
     {        
@@ -391,6 +395,7 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
      * @param array $ret
      * @param PrimeMoverImporter $importer
      * @return array
+     * @codeCoverageIgnore
      */
     protected static function markSearchReplaceComplete($ret = [], PrimeMoverImporter $importer) {
         $ret['srch_rplc_completed'] = true;        

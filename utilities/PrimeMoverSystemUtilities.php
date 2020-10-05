@@ -84,15 +84,15 @@ class PrimeMoverSystemUtilities
             return;
         }
         $option_name = $this->getSystemFunctions()->getSystemInitialization()->generateZipDownloadOptionName(sanitize_html_class(basename($filepath)), $blog_id);
-        $option_value = get_option($option_name);
+        $option_value = $this->getSystemFunctions()->getSiteOption($option_name, false, true, true);
         if ( ! $option_value || ! isset($option_value['hash'])) {
             return;
         }
         
         $hash = $option_value['hash'];
-        delete_option($hash);
-        delete_option($option_name);
-        delete_option($hash . '_filename');
+        $this->getSystemFunctions()->deleteSiteOption($hash, true);
+        $this->getSystemFunctions()->deleteSiteOption($option_name, true);
+        $this->getSystemFunctions()->deleteSiteOption($hash . '_filename', true);
     }
     
     /**

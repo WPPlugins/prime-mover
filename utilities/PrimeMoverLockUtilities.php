@@ -26,6 +26,7 @@ class PrimeMoverLockUtilities
      * Open lock file
      * @param string $lock_file
      * @return boolean|resource handle
+     * @codeCoverageIgnore
      */
     public function openLockFile($lock_file = '', $render_absolute = true)
     {
@@ -46,6 +47,7 @@ class PrimeMoverLockUtilities
      * Create lock file using native PHP flock
      * @param $fp
      * @return boolean
+     * @codeCoverageIgnore
      */
     public function createProcessLockFile($fp)
     {
@@ -54,6 +56,7 @@ class PrimeMoverLockUtilities
     
     /**
      * Unlock file after processing
+     * @codeCoverageIgnore
      */
     public function unLockFile($fp)
     {
@@ -63,6 +66,7 @@ class PrimeMoverLockUtilities
     /**
      * Close dropbox lock
      * @param $fp
+     * @codeCoverageIgnore
      */
     public function closeLock($fp)
     {

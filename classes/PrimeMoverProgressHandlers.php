@@ -405,7 +405,7 @@ class PrimeMoverProgressHandlers
         $activated_plugins = $this->getSystemFunctions()->getActivatedPlugins();
         $corecomponents = $this->getSystemInitialization()->getCoreComponents();
         
-        $thirdparty_plugins = array_diff($activated_plugins, $corecomponents);        
+        $thirdparty_plugins = array_diff($activated_plugins, $corecomponents);      
         update_option(self::SINGLESITE_PLUGINS, $thirdparty_plugins);
         
         if ( empty($thirdparty_plugins) ) {

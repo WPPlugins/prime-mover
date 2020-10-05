@@ -1835,8 +1835,8 @@ class PrimeMoverSystemFunctions
             $this->maybeForceDeleteOptionCaches($option, $force_delete_cache, true);
             return get_site_option($option, $default, $use_cache);
         } else {
-            $this->maybeForceDeleteOptionCaches($option, $force_delete_cache, false);            
-            return get_option($option);
+            $this->maybeForceDeleteOptionCaches($option, $force_delete_cache, false);   
+            return get_option($option, $default);
         }
         $this->addPluginManager();
     }
@@ -1844,25 +1844,52 @@ class PrimeMoverSystemFunctions
     /**
      * Single-site compatible update site option 
      * @param string $key
-     * @param mixed $value
+     * @param $value
+     * @param boolean $force_delete_cache
+     * @return boolean
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itUpdatesSiteOptionWhenMultisite()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itUpdatesSiteOptionWhenSingleSite()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotUpdatesSiteOptionWhenUnauthorized() 
      */
     public function updateSiteOption($key = '', $value, $force_delete_cache = false) 
     {
+        $ret = false;
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            return $ret;
         }
         $this->removePluginManager();
         if (is_multisite()) {
             $this->maybeForceDeleteOptionCaches($key, $force_delete_cache, true);
-            update_site_option($key, $value);
+            $ret = update_site_option($key, $value);
         } else {
             $this->maybeForceDeleteOptionCaches($key, $force_delete_cache, false);
-            update_option($key, $value);
+            $ret = update_option($key, $value);
         }
         $this->addPluginManager();
+        return $ret;
+    }
+    
+    /**
+     * Single-site compatible delete site option
+     * @param string $key
+     * @param boolean $force_delete_cache
+     */
+    public function deleteSiteOption($key = '', $force_delete_cache = false)
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        $ret = false;
+        $this->removePluginManager();
+        if (is_multisite()) {
+            $this->maybeForceDeleteOptionCaches($key, $force_delete_cache, true);
+            $ret = delete_site_option($key);
+        } else {
+            $this->maybeForceDeleteOptionCaches($key, $force_delete_cache, false);
+            $ret = delete_option($key);
+        }
+        $this->addPluginManager();     
+        return $ret;
     }
     
     /**
@@ -2190,7 +2217,6 @@ class PrimeMoverSystemFunctions
         $active_plugins_option = 'active_plugins';
         $active_plugins = [];
         $this->switchToBlog($blog_id);
-        
         $deactivated_plugins = delete_option($active_plugins_option);     
         
         if (is_multisite()) {                        
@@ -2209,10 +2235,8 @@ class PrimeMoverSystemFunctions
         }
               
         do_action('prime_mover_before_only_activated', $blog_id);
-        
         update_option($active_plugins_option, $active_plugins);
-        $this->restoreCurrentBlog();
-        
+        $this->restoreCurrentBlog();        
 
         return $deactivated_plugins;
     }
@@ -2474,7 +2498,7 @@ class PrimeMoverSystemFunctions
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsFalseIfNotPrimeMoverDownloadUrl()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfPrimeMoverDownloadZipUrl()
      */
-    public function isPrimeMoverDownloadZipURLFormat($url = '')
+    public function isPrimeMoverDownloadZipURLFormat($url = '', $return_params = false)
     {
         $parsed = wp_parse_url($url);
         if ( ! $parsed || ! isset($parsed['query'])) {
@@ -2485,6 +2509,9 @@ class PrimeMoverSystemFunctions
         if (empty($query_array['prime_mover_export_hash']) || empty($query_array['prime_mover_blogid'])) {
             return false;
         }
+        if ($return_params) {
+            return ['hash' => $query_array['prime_mover_export_hash'], 'blog_id' => $query_array['prime_mover_blogid']];
+        }        
         return true;
     }
     
@@ -2662,15 +2689,10 @@ class PrimeMoverSystemFunctions
         if ( ! $this->getSystemAuthorization()->isUserAuthorized() ) {
             return;
         }
-        $main_site_id = $this->getSystemInitialization()->getMainSiteBlogId();
-        $option_name = $this->getSystemInitialization()->getBackupSitesOptionName();
-        if ( ! $main_site_id) {
-            return;
-        }
-        $this->switchToBlog($main_site_id);
-        $update = false;
-        wp_cache_delete('alloptions', 'options');
-        $site_ids = get_option($option_name);
+        $option_name = $this->getSystemInitialization()->getBackupSitesOptionName();        
+        $update = false;        
+        
+        $site_ids = $this->getSiteOption($option_name, false, true, true);
         if ( ! is_array($site_ids) ) {
             $site_ids = [];
         }
@@ -2686,9 +2708,9 @@ class PrimeMoverSystemFunctions
             $site_ids[] = $blog_id;
         }
         if ($update) {
-            update_option($option_name, $site_ids);
+            $this->updateSiteOption($option_name, $site_ids, true);
         }
-        $this->restoreCurrentBlog();
+        
         if ('get' === $mode) {
             return $site_ids;
         }

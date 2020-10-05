@@ -295,7 +295,7 @@ class PrimeMoverSystemCheckUtilities
             return $ret;
         }
         
-        $this->getSystemFunctions()->switchToBlog($blog_id);
+        $this->getSystemFunctions()->switchToBlog($blog_id);        
         $siteurl = get_option( 'siteurl' );
         if ( ! $siteurl ) {
             return $ret;

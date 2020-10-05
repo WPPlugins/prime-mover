@@ -27,7 +27,10 @@ class PrimeMoverCompatibility
 {     
     private $prime_mover;
     private $import_utilities;
+    private $backup_utilities;
+    private $screen_options;
     
+    const PRIMEMOVER_SETTINGS_MIGRATED = 'prime_mover_settings_migrated';
     /**
      * Construct
      * @param PrimeMover $prime_mover
@@ -37,6 +40,26 @@ class PrimeMoverCompatibility
     {
         $this->prime_mover = $prime_mover;
         $this->import_utilities = $utilities['import_utilities'];
+        $this->backup_utilities = $utilities['backup_utilities'];
+        $this->screen_options = $utilities['screen_options'];
+    }
+    
+    /**
+     * Get screen options object
+     * @return array
+     */
+    public function getScreenOptions()
+    {
+        return $this->screen_options;
+    }
+    
+    /**
+     * Get backup utilities
+     * @return array
+     */
+    public function getBackupUtilities()
+    {
+        return $this->backup_utilities;
     }
     
     /**
@@ -92,7 +115,126 @@ class PrimeMoverCompatibility
         
         add_filter( 'prime_mover_filter_sql_data', [$this, 'rootsPersonaFixedColumnn'], 10, 2);
         add_filter( 'prime_mover_filter_sql_data', [$this, 'legacyMySQLCollateAdjustment'], 15, 2);
+        add_action( 'wp_loaded', [$this, 'maybeMigratePrimeMoverSettings'],1);
     } 
+    
+    /**
+     * Maybe migrate Prime Mover network settings to site meta table
+     * Instead of using the main site options table
+     * This is in preparation for main site export/import support
+     * @since 1.1.9
+     */
+    public function maybeMigratePrimeMoverSettings()
+    {
+        if ( ! $this->getPrimeMover()->getSystemAuthorization()->isUserAuthorized() ) {
+            return;
+        }
+        if ( ! is_multisite() ) {
+            return;
+        }
+        if ( ! is_network_admin()) {
+            return;
+        }
+        if ('yes' === $this->getSystemFunctions()->getSiteOption(self::PRIMEMOVER_SETTINGS_MIGRATED, false, true, true)) {
+            return;
+        }        
+        $backups = $this->getBackupUtilities()->getValidatedBackupsArrayInDb($this->getSystemInitialization()->getPrimeMoverMenuBackupsOption(), true);
+        if (!is_array($backups)) {
+            return;
+        }       
+        $backupoptions_to_migrate = $this->retrievedBackupFileOptionsToMigrate($backups);
+        $this->moveBackupOptionsToSiteMeta($backupoptions_to_migrate);       
+        $main_options = $this->mainPrimeMoverOptions();
+        
+        $this->mainOptionToSiteMetaOptionHelper($main_options);     
+        $this->getSystemFunctions()->updateSiteOption(self::PRIMEMOVER_SETTINGS_MIGRATED, 'yes', true);        
+    }
+    
+    /**
+     * Main Prime Mover options
+     * @return string[]
+     */
+    protected function mainPrimeMoverOptions()
+    {
+        $screen_options = $this->getScreenOptions();
+        $screen_options_constant = $screen_options::SCREEN_OPTION_SETTING_MIGRATED;
+        
+        return [
+            $this->getSystemInitialization()->getControlPanelSettingsName(),
+            $this->getSystemInitialization()->getBackupSitesOptionName(),
+            $this->getSystemInitialization()->getPrimeMoverMenuBackupsOption(),
+            $screen_options_constant,
+            $this->getSystemInitialization()->getPrimeMoverValidatedBackupsOption()                        
+        ];
+    }
+    /**
+     * 
+     * @param array $backup_options
+     */
+    protected function moveBackupOptionsToSiteMeta($backup_options = [])
+    {
+        foreach ($backup_options as $package_name => $hashes) {
+            list($hash, $hash_file) = $hashes;
+            $linearized = [];
+            
+            $linearized = [$package_name, $hash, $hash_file];            
+            $this->mainOptionToSiteMetaOptionHelper($linearized);
+        }
+    }
+    
+    /**
+     * Helper method for moving settings
+     * @param array $linearized
+     */
+    protected function mainOptionToSiteMetaOptionHelper($linearized = [])
+    {
+        $main_site_id = $this->getSystemInitialization()->getMainSiteBlogId();
+        $this->getSystemFunctions()->switchToBlog($main_site_id);
+        
+        foreach($linearized as $option_name) {
+            $orig_value = get_option($option_name);
+            if (false === $orig_value) {
+                delete_option($option_name);
+                continue;
+            }           
+            $this->getSystemFunctions()->updateSiteOption($option_name, $orig_value, true);
+            delete_option($option_name);
+        }
+        $this->getSystemFunctions()->restoreCurrentBlog();   
+    }
+    
+    /**
+     * Retrieved backup file options
+     * @param array $backups
+     */
+    protected function retrievedBackupFileOptionsToMigrate($backups = [])
+    {
+        $simplified = [];
+        foreach ($backups as $blog_id => $sites) {
+            foreach ($sites as $backups) {
+                foreach ($backups as $backup_meta) {
+                    $package_option_name = '';
+                    if (!empty($backup_meta['sanitized_package_name'])) {
+                        $sanitized_name = $backup_meta['sanitized_package_name'];
+                        $package_option_name = $this->getSystemInitialization()->generateZipDownloadOptionName($sanitized_name, $blog_id);                         
+                    }
+                    $hash = '';
+                    $query_parts = [];
+                    if (!empty($backup_meta['download_url'])) {
+                        $query_parts = $this->getSystemFunctions()->isPrimeMoverDownloadZipURLFormat($backup_meta['download_url'], true);
+                    }
+                    if (isset($query_parts['hash'])) {
+                        $hash = $query_parts['hash'];
+                    }
+                    if ($hash) {
+                        $simplified[$package_option_name] = [$hash, $hash . "_filename"];
+                    }                    
+                }
+            }
+        }
+        
+        return $simplified;
+    }
     
     /**
      * Adjust collate on legacy MySQL versions.
@@ -249,6 +391,7 @@ class PrimeMoverCompatibility
         if (doing_action('prime_mover_export')) {
             return;
         }        
+        
         $site_url = get_option('siteurl');
         $parsed = wp_parse_url($site_url);
         if (empty($parsed['scheme'])) {
