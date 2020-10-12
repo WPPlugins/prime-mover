@@ -1548,21 +1548,30 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     public function getUserIp()
     {
         $ip = '';
-        if (defined('PRIME_MOVER_DOING_SHELL_ARCHIVE') && 
-            PRIME_MOVER_DOING_SHELL_ARCHIVE && 
-            "cli" === php_sapi_name() && 
+        if (defined('PRIME_MOVER_DOING_SHELL_ARCHIVE') &&
+            PRIME_MOVER_DOING_SHELL_ARCHIVE &&
+            "cli" === php_sapi_name() &&
             defined('PRIME_MOVER_COPY_MEDIA_SHELL_USER_IP') &&
             PRIME_MOVER_COPY_MEDIA_SHELL_USER_IP) {
                 return PRIME_MOVER_COPY_MEDIA_SHELL_USER_IP;
-        }
-        if (! empty($_SERVER['HTTP_CLIENT_IP'])) {
-            $ip = $_SERVER['HTTP_CLIENT_IP'];
-        } elseif (! empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
-        } else {
-            $ip = $_SERVER['REMOTE_ADDR'];
-        }
-        return $ip;
+            }
+            if (! empty($_SERVER['HTTP_CLIENT_IP'])) {
+                $ip = $_SERVER['HTTP_CLIENT_IP'];
+            } elseif (! empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
+                $ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
+            } else {
+                $ip = $_SERVER['REMOTE_ADDR'];
+            }
+            
+            if (!$ip || !is_string($ip)) {
+                return $ip;
+            }
+            $exploded = explode(",", $ip);
+            if (is_array($exploded) && !empty($exploded[0])) {
+                $ip = trim($exploded[0]);
+            }
+            
+            return $ip;
     }
     
     /**
