@@ -228,7 +228,7 @@ class PrimeMoverSystemCheckUtilities
      * @param array $ret
      * @compatible 5.6
      */
-    public function replaceLegacyBaseUrls( array $replaceables, array $ret) 
+    public function replaceLegacyBaseUrls( array $replaceables, array $ret)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return $replaceables;
@@ -244,13 +244,32 @@ class PrimeMoverSystemCheckUtilities
         }
         
         $reference_index = array_search("wpupload_url",array_keys($replaceables));
+        $search_part = $ret['imported_package_footprint']['legacy_upload_information_url'];
+        $scheme_search = parse_url($search_part, PHP_URL_SCHEME);
+        $origin_scheme = '';
+        if ( ! empty( $ret['imported_package_footprint']['scheme'] ) ) {
+            $origin_scheme = $ret['imported_package_footprint']['scheme'];
+        }
+        
+        $mixed_part = '';
+        if ('https://' === $origin_scheme && 'http' === $scheme_search) {
+            $mixed_part = str_replace('http://', 'https://', $search_part);
+        }
         
         $offset = $reference_index + 1;
-        $replaceables = array_slice($replaceables, 0, $offset, true) +
-        array('legacybase_url' => array( 'search' => $ret['imported_package_footprint']['legacy_upload_information_url'], 'replace' => $replaceables['wpupload_url']['replace'] ) ) +
-        array_slice($replaceables, $offset, NULL, true);
         
-        return $replaceables;        
+        if ($mixed_part) {
+            $replaceables = array_slice($replaceables, 0, $offset, true) +
+            array('legacybase_url' => array( 'search' => $search_part, 'replace' => $replaceables['wpupload_url']['replace'] ) ) +
+            array('legacybase_mixed_url' => array( 'search' => $mixed_part, 'replace' => $replaceables['wpupload_url']['replace'] ) ) +
+            array_slice($replaceables, $offset, NULL, true);
+        } else {
+            $replaceables = array_slice($replaceables, 0, $offset, true) +
+            array('legacybase_url' => array( 'search' => $search_part, 'replace' => $replaceables['wpupload_url']['replace'] ) ) +
+            array_slice($replaceables, $offset, NULL, true);
+        }
+        
+        return $replaceables;
     }
     
      /**

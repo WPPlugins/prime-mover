@@ -2,6 +2,12 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.1.8 =
+
+* Fixed: Delete outdated migration logs.
+* Fixed: Deleted package in temp directory in some limited hosting configurations during restore.
+* Fixed: Performance issues on prime_mover_after_user_meta_import hook.
+
 = 1.1.7 =
 
 * Fixed: Missing requisite for PDO MySQL PHP extension.

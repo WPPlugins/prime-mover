@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.5
 Requires PHP: 5.6
-Stable tag: 1.2.0
+Stable tag: 1.2.1
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -95,6 +95,12 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.2.1 =
+
+* Fixed: Runtime fatal errors during restore caused by corrupted files inside WPRIME package.
+* Fixed: Search and replace URL issues in legacy multisites.
+* Fixed: Refreshed Elementor cache when migrating sites that uses Elementor plugin.
+
 = 1.2.0 =
 
 * Fixed: Incompatibility with changing process IDs due to forwarded proxy server addresses.
@@ -105,11 +111,5 @@ Update now to get all the latest bug fixes, improvements and features!
 
 * Fixed: Moved all multisite-level options to network site meta table.
 * Fixed: Updated Youtube introduction video to Prime Mover.
-
-= 1.1.8 =
-
-* Fixed: Delete outdated migration logs.
-* Fixed: Deleted package in temp directory in some limited hosting configurations during restore.
-* Fixed: Performance issues on prime_mover_after_user_meta_import hook.
 
 See the previous changelogs in changelog.txt

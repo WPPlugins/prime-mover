@@ -56,7 +56,7 @@
         "source": {
             "type": "git",
             "url": "https://github.com/codex-m/php-archive",
-            "reference": "10562f2b29020dee7254d76ee4bf7613f785f253"
+            "reference": "e77f43adedc880f6ef08ae10265a3387519047c3"
         },
         "require": {
             "php": ">=5.4"
@@ -71,7 +71,7 @@
             "ext-iconv": "Used for proper filename encode handling",
             "ext-mbstring": "Can be used alternatively for handling filename encoding"
         },
-        "time": "2020-08-04T06:44:11+00:00",
+        "time": "2020-10-21T07:32:04+00:00",
         "type": "library",
         "installation-source": "source",
         "autoload": {

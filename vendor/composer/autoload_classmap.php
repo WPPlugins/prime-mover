@@ -35,6 +35,7 @@ return array(
     'Codexonics\\PrimeMoverFramework\\cli\\PrimeMoverCLIArchive' => $baseDir . '/cli/PrimeMoverCLIArchive.php',
     'Codexonics\\PrimeMoverFramework\\cli\\PrimeMoverCLIShellArchiver' => $baseDir . '/cli/PrimeMoverCLIShellArchiver.php',
     'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverCompatibility' => $baseDir . '/compatibility/PrimeMoverCompatibility.php',
+    'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverElementorCompat' => $baseDir . '/compatibility/PrimeMoverElementorCompat.php',
     'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverBackupManagement' => $baseDir . '/engines/prime-mover-panel/helpers/PrimeMoverBackupManagement.php',
     'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverCustomExportDirectory' => $baseDir . '/engines/prime-mover-panel/helpers/PrimeMoverCustomExportDirectory.php',
     'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverDownloadAuthentication' => $baseDir . '/engines/prime-mover-panel/helpers/PrimeMoverDownloadAuthentication.php',
