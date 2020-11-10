@@ -414,6 +414,7 @@ class PrimeMoverUserFunctions
      * @param string $given_db_prefix
      * @param number $blog_id
      * @return array
+     * @mainsitesupport_affected
      */
     public function getAffectedUserMetaGivenPrefix($given_db_prefix = '', $blog_id = 0)
     {
@@ -424,14 +425,38 @@ class PrimeMoverUserFunctions
         if ( ! $given_db_prefix ) {
             $given_db_prefix = $this->getSystemFunctions()->getDbPrefixOfSite($blog_id);
         }
-                
-        global $wpdb;        
         
-        $target_prefix = $wpdb->esc_like($given_db_prefix ) . '%';
-        $db_prefix = $wpdb->get_blog_prefix(1);
-        $db_search = "SELECT DISTINCT meta_key FROM {$db_prefix}usermeta where meta_key LIKE %s";        
-        $user_meta_keys = $wpdb->get_results($wpdb->prepare($db_search, $target_prefix), ARRAY_A);
-                
+        global $wpdb;      
+        $escaped_like = $wpdb->esc_like($given_db_prefix);
+        $target_prefix = $escaped_like . '%';
+        
+        /**
+         * EMERSON EXPERIMENT
+         * INSTEAD OF USING 1, PLEASE EXACTLY USE THE MAIN SITE id
+         */
+        $main_site_id = 1;
+        if (is_multisite()) {
+            $main_site_id = $this->getSystemInitialization()->getMainSiteBlogId();
+        }        
+        $db_prefix = $wpdb->get_blog_prefix($main_site_id);
+        
+        /**
+         * EMERSON EXPERIMENT,
+         * THE ORIGINAL QUERY ONLY APPLIES TO SUBSITES AND SINGLE SITES
+         * 
+         * IN THE MAIN SITE, THE ORIGINAL QUERY WILL RETURN ALL AFFECTED META KEYS THAT IS MASSIVE!!!
+         */      
+        if ($this->getSystemFunctions()->isMultisiteMainSite($blog_id)) {
+            $regex = $escaped_like . '[0-9]+';
+            $db_search = "SELECT DISTINCT meta_key FROM {$db_prefix}usermeta where meta_key LIKE %s AND meta_key NOT REGEXP %s";
+            $prepared = $wpdb->prepare($db_search, $target_prefix, $regex);
+            $user_meta_keys = $wpdb->get_results($prepared, ARRAY_A);
+            
+        } else {           
+            $db_search = "SELECT DISTINCT meta_key FROM {$db_prefix}usermeta where meta_key LIKE %s";
+            $user_meta_keys = $wpdb->get_results($wpdb->prepare($db_search, $target_prefix), ARRAY_A);            
+        }        
+        
         if (empty($user_meta_keys)) {
             return [];
         }

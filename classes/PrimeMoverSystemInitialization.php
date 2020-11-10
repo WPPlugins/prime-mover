@@ -686,6 +686,9 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * @return number
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itStreamsErrorLog() 
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itReturnsOneAsMainSiteIdIfSingleSite()
+     * @mainsitesupport_affected
+     * In multisite, the main site might not be using 1 as the blog ID
+     * Rely on the function to get the correct value.
      */
     public function getMainSiteBlogId()
     {
@@ -1310,21 +1313,6 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     }
     
     /**
-     * Get tables for replacement
-     * @return array|string[]|NULL[]
-     * @compatible 5.6
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsTableForReplacement()
-     */
-    public function getTablesforReplacement()
-    {
-        global $wpdb;
-        $all_tables	= [];
-        $specific_site_prefix	= str_replace('_', '\_', $wpdb->prefix);
-        $all_tables = $wpdb->get_col("SHOW TABLES LIKE '{$specific_site_prefix}%'");
-        return apply_filters('prime_mover_tables_for_replacement', $all_tables);
-    }
-    
-    /**
      * Sets temporary import package path
      * @param string $unzipped_directory
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsTemporaryImportPackagePathFromGetter()
@@ -1865,6 +1853,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * @return string
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsRandomDbPrefix()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsRandomPrefixFromActiveFilter()
+     * @mainsitesupport_affected
      */
     public function getRandomPrefix()
     {
@@ -2236,11 +2225,21 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getCoreWpTables($blog_id = 0)
     {
-        global $wpdb;
-        if (is_multisite() && $blog_id) {
-            return $wpdb->tables('blog', true, $blog_id);
-        } else {
-            return $wpdb->tables();
+        $schema = '';
+        if (!function_exists('wp_get_db_schema')) {
+            require_once ABSPATH . 'wp-admin/includes/schema.php';
         }
+        
+        if (is_multisite() && $blog_id) {
+            $schema = wp_get_db_schema('blog', $blog_id);
+        } else {
+            $schema = wp_get_db_schema('all');
+        }
+        
+        return array_map(function($item) {
+            return trim(strstr(trim($item, 'CREATE TABLE'), '(', true));
+        },  array_filter(preg_split('/\r\n|\r|\n/', $schema), function($el) {
+            return false !== stripos($el, 'CREATE TABLE');
+        }));
     }
 }

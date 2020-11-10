@@ -2,6 +2,11 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.1.9 =
+
+* Fixed: Moved all multisite-level options to network site meta table.
+* Fixed: Updated Youtube introduction video to Prime Mover.
+
 = 1.1.8 =
 
 * Fixed: Delete outdated migration logs.

@@ -375,6 +375,7 @@ class PrimeMoverBackupMenus
      */
     protected function getAddNewBackupMarkup($blog_id = 0)
     {
+        $enabled = false;
         $blog_id = (int) $blog_id;
         if (is_multisite() && ! $blog_id ) {
  
@@ -389,14 +390,19 @@ class PrimeMoverBackupMenus
             $class = "page-title-action button disabled prime-mover-autoexport-disabled";
             
         } else {
-            
+            $enabled = true;
             $note = esc_html__('Click to create new backup for this site.', 'prime-mover');
             $url = $this->getCreateExportUrl($blog_id);
             $class = "page-title-action";
             
         }
         
-        return '<a title="' . $note . '" href="' . $url . '" class="' . $class . '">' . esc_html__('Create new package', 'prime-mover') . '</a>';
+        $link_text = esc_html__('Create new package', 'prime-mover');
+        $addnewbackup_button = [$note, $url, $class, $link_text];        
+        $original_button_markup = $addnewbackup_button;
+        list($note, $url, $class, $link_text) = apply_filters('prime_mover_addnew_backupmenu', $addnewbackup_button, $blog_id, $enabled, $original_button_markup);
+        
+        return '<a title="' . $note . '" href="' . $url . '" class="' . $class . '">' . $link_text . '</a>';
     }
     
     /**

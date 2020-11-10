@@ -777,6 +777,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             'multisite_blogid_to_export' => FILTER_SANITIZE_NUMBER_INT,
             'multisite_export_options' => FILTER_SANITIZE_STRING,
             'prime_mover_export_targetid' => FILTER_SANITIZE_NUMBER_INT,
+            'prime_mover_export_type' => FILTER_SANITIZE_STRING,
             'prime_mover_next_export_method' => FILTER_SANITIZE_STRING,
             'prime_mover_current_export_method' => FILTER_SANITIZE_STRING
         ]);
@@ -820,7 +821,9 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             if (! empty($export_ajax_input['prime_mover_export_targetid'])) {
                 $export_options_array['prime_mover_export_targetid'] = $export_ajax_input['prime_mover_export_targetid'];
             }
-            
+            if (! empty($export_ajax_input['prime_mover_export_type'])) {
+                $export_options_array['prime_mover_export_type'] = $export_ajax_input['prime_mover_export_type'];
+            }
             @set_time_limit(0);
             $processor_array = apply_filters('prime_mover_export_processor_array', $export_options_array, $blogid_to_export, $export_ajax_input);
 

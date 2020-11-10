@@ -126,6 +126,74 @@ class PrimeMoverComponentAuxiliary
         
         add_action('prime_mover_before_db_processing', [$this, 'backupGearBoxPackages'], 15);
         add_action('prime_mover_after_db_processing', [$this, 'restoreGearBoxPackages'], 15);
+        
+        add_filter('prime_mover_restore_backup_parameters_menu', [$this, 'noMainSiteSupportByDefault'], 10, 4);
+        add_filter('prime_mover_addnew_backupmenu', [$this, 'disableExportButtonMenuMainSite'], 10, 4);
+    }
+    
+    /**
+     * Disable export button on main site by default
+     * @param array $addnewbackup_button
+     * @param number $blog_id
+     * @param boolean $enabled
+     * @param array $original_button_markup
+     * @return boolean $enabled
+     */
+    public function disableExportButtonMenuMainSite($addnewbackup_button = [], $blog_id = 0, $enabled = false, $original_button_markup = [])
+    {
+        if (!$blog_id || empty($addnewbackup_button) || empty($original_button_markup)) {
+            return $addnewbackup_button;
+        }
+        
+        if ($this->getSystemFunctions()->isMultisiteMainSite($blog_id) && $enabled) {
+            list($note, $url, $class, $link_text) = $addnewbackup_button;
+            $note = esc_html__('Exporting main site is a PRO feature. Please upgrade to use this feature.', 'prime-mover');
+            $url = esc_url(network_admin_url( 'admin.php?page=migration-panel-settings-pricing'));
+            $link_text = esc_html__('Upgrade to PRO', 'prime-mover');
+            
+            $addnewbackup_button = [$note, $url, $class, $link_text];  
+        }
+        
+        
+        return $addnewbackup_button;
+    }
+    
+    /**
+     * No main site support by default
+     * @param array $new_parameters
+     * @param array $original_parameters
+     * @param number $blog_id
+     * @param boolean $link_active
+     * @return array
+     * @mainsitesupport_affected
+     */
+    public function noMainSiteSupportByDefault($new_parameters = [], $original_parameters = [], $blog_id = 0, $link_active = false)
+    {
+        if (!$blog_id || empty($new_parameters)) {
+            return $new_parameters;
+        }
+        
+        /**
+         * EMERSON EXPERIMENT
+         * ON FREE VERSION, MAKE SURE WE DISPLAY UPGRADE TO PRO BY DEFAULT IF ITS A MAIN SITE
+         */
+        if ($this->getSystemFunctions()->isMultisiteMainSite($blog_id) && $link_active) {
+            /**
+             * This is a main site of multisite.
+             */
+            $url = esc_url(network_admin_url( 'admin.php?page=migration-panel-settings-pricing'));
+            
+            /**
+             * Put the parameters to each variable
+             */
+            $link_text = esc_html__('Upgrade to PRO', 'prime-mover');
+            $note = esc_html__('Restoring main site is a PRO feature. Please upgrade to use this feature.', 'prime-mover');
+            $class = 'button';
+            
+            $new_parameters = [$url, $class, $note, $link_text];            
+        }
+        
+        return $new_parameters;        
     }
     
     /**
@@ -532,6 +600,7 @@ class PrimeMoverComponentAuxiliary
      * Backup gearbox packages before dB processing
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itBackupsGearBoxPackages()
      * @moved
+     * @mainsitesupport_affected
      */
     public function backupGearBoxPackages()
     {

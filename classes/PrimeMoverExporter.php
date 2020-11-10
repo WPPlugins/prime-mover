@@ -72,7 +72,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param number $blogid_to_export
      * @param number $start_time
      * @return []
-     * @audited
+     * @mainsite_compatible
      */
     public function maybeInitializeUserTaxonomy($ret = [], $blogid_to_export = 0, $start_time = 0)
     {
@@ -103,6 +103,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param number $start_time
      * @return void|mixed|NULL|array
      * @audited
+     * @mainsite_compatible
      */
     public function generateUserMetaKeysToAdjust($ret = [], $blogid_to_export = 0, $start_time = 0)
     {
@@ -134,7 +135,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param number $blogid_to_export
      * @param number $start_time
      * @return void|mixed|NULL|array
-     * @audited
+     * @mainsite_compatible
      */
     public function maybeAddUsersExportFileToArchive($ret = [], $blogid_to_export = 0, $start_time = 0)
     {
@@ -170,7 +171,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param number $blogid_to_export
      * @param number $start_time
      * @return void|mixed|NULL|array
-     * @audited
+     * @mainsite_compatible
      */
     public function exportUsers($ret = [], $blogid_to_export = 0, $start_time = 0)
     {
@@ -323,6 +324,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param number $blogid_to_export
      * @param number $start_time
      * @return []
+     * @mainsite_compatible
      */
     public function generateThemesFilesList($ret = [], $blogid_to_export = 0, $start_time = 0)
     {
@@ -429,7 +431,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param number $blogid_to_export
      * @param number $start_time
      * @return void|mixed|NULL|array|array|string|mixed|NULL
-     * @audited
+     * @mainsite_compatible
      */
     public function maybeExportThemes($ret = [], $blogid_to_export = 0, $start_time = 0)
     {
@@ -512,7 +514,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param number $blogid_to_export
      * @param number $start_time
      * @return void|mixed|NULL|array
-     * @audited
+     * @mainsite_compatible
      */
     public function generatePluginFilesList($ret = [], $blogid_to_export = 0, $start_time = 0)
     {
@@ -577,7 +579,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param number $blogid_to_export
      * @return void|
      * @compatible 5.6
-     * @audited
+     * @@mainsite_compatible
      */
     public function optionallyExportPluginsThemes($ret = [], $blogid_to_export = 0, $start_time = 0)
     {       
@@ -718,7 +720,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * {@inheritDoc}
      * @see PrimeMoverExport::createTempfolderForThisSiteExport()
      * @compatible 5.6
-     * @audited
+     * @mainsite_compatible
      * 
      */
     public function createTempfolderForThisSiteExport($ret = [], $blogid_to_export = 0, $start_time = 0)
@@ -814,7 +816,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Handle random db prefix change
      * @param array $ret
      * @return boolean
-     * 
+     * @mainsitesupport_affected
      */
     private function handleRandomdBPrefix($ret = [], $blogid_to_export = 0)
     {
@@ -828,13 +830,22 @@ class PrimeMoverExporter implements PrimeMoverExport
         if ($export_target_id > 0 && $is_target_set) {
             $randomize_db_prefix = true;
         }
+        
         $this->getSystemInitialization()->setRandomizeDbPrefix($randomize_db_prefix);
         $random_string = wp_generate_password( 7, false, false );
         $updated_prefix = $random_string . '_';
-        
-        if (is_multisite()) {
-            $updated_prefix = $updated_prefix . $blogid_to_export . '_';
+                
+        if (is_multisite() && !$this->getSystemFunctions()->isMultisiteMainSite($blogid_to_export)) {               
+                /**
+                 * EMERSON EXPERIMENT
+                 * @todo Watch out for main site exports!!!  This might not be true!
+                 * THIS SHOULD ONLY BE APPLICABLE TO MULTISITE SUBSITE
+                 *  AS THE MAIN SITE MIGHT NOT BE USING BLOG ID ITS PREFIX
+                 */
+                $updated_prefix = $updated_prefix . $blogid_to_export . '_';                
+                        
         }
+        
         $updated_prefix = strtolower($updated_prefix);
         $this->getSystemInitialization()->setRandomDbPrefix($updated_prefix);
         
@@ -852,6 +863,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itDoesNotDumpWhenNotAuthorized()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itReturnsErrorWhenExporterDetectsError()
      * @audited
+     * @mainsite_compatible
      * 
      */
     public function dumpDbForExport($ret = [], $blogid_to_export = 0, $start_time = 0)
@@ -878,7 +890,7 @@ class PrimeMoverExporter implements PrimeMoverExport
         $encrypt = $ret['enable_db_encryption'];
         
         $target_path = $this->getTargetDumpPath($ret, apply_filters('prime_mover_filter_blogid_to_export', $blogid_to_export, $ret));
-        $clean_tables = $this->getTablesToExport($blogid_to_export);
+        $clean_tables = apply_filters('prime_mover_tables_to_export', $this->getTablesToExport($blogid_to_export), $blogid_to_export, $ret);
         
         if (empty($clean_tables)) {
             $ret['error'] = esc_html__('Unable to dump database, please check that your database is not empty or these tables exists.', 'prime-mover');
@@ -933,6 +945,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param string $current_func
      * @param string $target_path
      * @return array|number
+     * @mainsitesupport_affected
      */
     protected function doAfterDbProcessingRet($ret = [], $clean_tables = [], $blogid_to_export = 0, $current_func = '', $target_path = '')
     {
@@ -1471,14 +1484,24 @@ class PrimeMoverExporter implements PrimeMoverExport
         $this->getSystemFunctions()->switchToBlog($blogid_to_export);
         
         global $wpdb;
-        $target_prefix = $wpdb->prefix;        
+        $target_prefix = $wpdb->prefix;
+        $escaped_like = $wpdb->esc_like($target_prefix);
+        $target_prefix = $escaped_like . '%';        
         
-        $target_prefix = $wpdb->esc_like($target_prefix) . '%';
+        if ($this->getSystemFunctions()->isMultisiteMainSite($blogid_to_export)) {              
+            $regex = $escaped_like . '[0-9]+';
+            $table_name = DB_NAME;            
+            $db_search = $this->getSystemFunctions()->getMultisiteMainSiteTableQuery($table_name);
+            
+            $prepared = $wpdb->prepare($db_search, $target_prefix, $regex);            
+            $tables_to_export = $wpdb->get_results($prepared, ARRAY_N);           
+            
+        } else {                        
+            $db_search = "SHOW TABLES LIKE %s";
+            $tables_to_export = $wpdb->get_results($wpdb->prepare($db_search, $target_prefix), ARRAY_N);            
+        }        
+        
         $this->getSystemFunctions()->restoreCurrentBlog();
-        
-        $db_search = "SHOW TABLES LIKE %s";        
-        $tables_to_export = $wpdb->get_results($wpdb->prepare($db_search, $target_prefix), ARRAY_N);
-        
         return $this->getSystemFunctions()->cleanDbTablesForExporting($tables_to_export, $blogid_to_export, $wpdb, 'export');     
     }
     
@@ -1587,6 +1610,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param number $start_time
      * @return void|mixed|NULL|array|boolean
      * @audited
+     * @mainsite_compatible
      */
     public function zipDbDump($ret = [], $blogid_to_export = 0, $start_time = 0)
     {        
@@ -1648,6 +1672,8 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param number $start_time
      * @return array|array
      * @audited
+     * @mainsitesupport_affected
+     * @mainsite_compatible
      */
     public function generateMediaFilesList($ret = [], $blogid_to_export = 0, $start_time = 0)
     {          
@@ -1683,7 +1709,7 @@ class PrimeMoverExporter implements PrimeMoverExport
         }
         
         $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Generating export files list..', 'prime-mover'), 'export' );        
-        $ret = $this->getIterators()->generateFilesListGivenDir($blogsdir_exported_blog, $ret);         
+        $ret = $this->getIterators()->generateFilesListGivenDir($blogsdir_exported_blog, $ret, apply_filters('prime_mover_excluded_media_folders', [], $blogid_to_export, $blogsdir_exported_blog, $ret));         
         $ret = $this->getSystemFunctions()->doMemoryLogs($ret, $current_func, 'export', $blogid_to_export);  
         
         return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, $next_func, $current_func);
@@ -1695,6 +1721,8 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @see PrimeMoverExport::copyMediaFiles()
      * @compatible 5.6
      * @audited
+     * @mainsitesupport_affected
+     * @mainsite_compatible
      * 
      */
     public function copyMediaFiles($ret = [], $blogid_to_export = 0, $start_time = 0)
@@ -1736,7 +1764,7 @@ class PrimeMoverExporter implements PrimeMoverExport
         $download_tmp_slug = $this->getSystemInitialization()->getTmpDownloadsFolderSlug();
         $skip = [$exportdir_slug, $importdir_slug, $download_tmp_slug];
         
-        if (is_multisite()) {
+        if (is_multisite() && !$this->getSystemFunctions()->isMultisiteMainSite($blogid_to_export)) {
             $skip = [];
         }        
         $skip = apply_filters('prime_mover_excluded_filesfolders_export', $skip, $ret, $blogid_to_export);          
@@ -1840,6 +1868,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @see PrimeMoverExport::generateExportFootprintConfig()
      * @compatible 5.6
      * @audited
+     * @mainsite_compatible
      */
     public function generateExportFootprintConfig($ret = [], $blogid_to_export = 0, $start_time = 0)
     {        
@@ -1927,7 +1956,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param array $ret
      * @param number $blogid_to_export
      * @return array
-     * @audited
+     * @mainsite_compatible
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itFinalizesMediaArchive()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itDoesNotFinalizeMediaIfUnauthorized()
      */
@@ -1951,7 +1980,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * {@inheritDoc}
      * @see PrimeMoverExport::zippedFolder()
      * @compatible 5.6
-     * @audited
+     * @mainsite_compatible
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itZipsFolder() 
      */
     public function zippedFolder($ret = [], $blogid_to_export = 0, $start_time = 0)
@@ -1977,7 +2006,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * {@inheritDoc}
      * @see PrimeMoverExport::deleteTemporaryFolder()
      * @compatible 5.6
-     * @audited
+     * @mainsite_compatible
      */
     public function deleteTemporaryFolder($ret = [], $blogid_to_export = 0, $start_time = 0)
     {        
@@ -2023,7 +2052,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itDoesNotGenerateDownloadURLNotAuthorized()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itGeneratesDownloadURLWhenExportDirectoryOn()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itGeneratesDownloadUrlWhenExportDirectoryOff()
-     * @audited
+     * @mainsite_compatible
      */
     public function generateDownloadUrl($ret = [], $blogid_to_export = 0, $start_time = 0)
     {        

@@ -91,8 +91,37 @@ class PrimeMoverSystemCheckUtilities
         add_action('prime_mover_after_actual_import', [$this, 'maybeDeactivateSomePlugins'], 10, 2);
         add_filter('prime_mover_retry_timeout_seconds', [$this, 'cliRestartFallBackTimeout'], 10, 2);
         add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setEnvironment'], 70, 1 );
+        
+        add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setClientSidePackageMismatchParams'], 99, 1 );
     }
 
+    /**
+     * Client side package mismatch error texts
+     * Applies to both FREE and PRO versions.
+     * @param array $args
+     */
+    public function setClientSidePackageMismatchParams(array $args)
+    {        
+        $args['prime_mover_package_mismatch_generic'] = esc_js(__('Wrong import site package! Please check that the import zip package is correct for this site.', 'prime-mover'));
+        $args['prime_mover_package_mismatch_undefined_blogid'] = esc_js(__('Undefined blog ID. Please try clearing browser cache and try again.', 'prime-mover'));
+        
+        $args['prime_mover_package_mismatch_subsite_mismatch'] = esc_js(__('You are restoring a package with incorrect blog ID to a target subsite.', 'prime-mover'));
+        $args['prime_mover_package_mismatch_singlesite_mismatch'] = esc_js(__('It looks like you are restoring a multisite package to a single site installation.', 'prime-mover'));
+        
+        $args['prime_mover_package_mismatch_export_type'] = esc_js(__('It looks like you are restoring a {{SOURCE_PACKAGE_TYPE}} package to a {{TARGET_PACKAGE_TYPE}} installation.'), 'prime-mover');
+        
+        $args['prime_mover_mainsite_id'] = 1;
+        if (is_multisite()) {
+            $args['prime_mover_mainsite_id'] = $this->getSystemInitialization()->getMainSiteBlogId();
+        }
+        
+        $args['prime_mover_package_mismatch_mainsite'] = esc_js(__('It looks like you are restoring a single site package to a main site installation.', 'prime-mover'));
+        $args['prime_mover_package_mismatch_heading'] = esc_js(__('Package mismatch error!', 'prime-mover'));
+        $args['prime_mover_package_error_heading'] = esc_js(__('Error!', 'prime-mover'));
+        
+        return $args;
+    }
+    
     /**
      * Set Prime Mover environment
      * @param array $args

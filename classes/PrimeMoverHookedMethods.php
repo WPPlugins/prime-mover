@@ -126,25 +126,78 @@ class PrimeMoverHookedMethods
     }
     
     /**
-     * Maybe load export section check
+     * Checks if columns matched
+     * @param string $mode
      * @param string $column_name
      * @param number $blog_id
      * @return boolean
      */
-    private function maybeLoadMigrationSection($column_name = '', $blog_id = 0, $mode = 'export')
+    private function isColumnsMatched($mode = 'export', $column_name = '', $blog_id = 0)
     {
         $columns = ['export' => 'multisite_export_column', 'import' => 'multisite_import_column'];
         if ( ! isset($columns[$mode] ) ) {
             return false;
         }
         $column_check = $columns[$mode];
-        if (is_multisite() && ($column_check === $column_name) && ($blog_id > 0) && ($blog_id != 1)) {
-            return true;
+        
+        /**
+         * AT THIS POINT, everyTHING IS MULTISITE
+         */
+        if ($column_check !== $column_name || !$blog_id) {
+            /**
+             * Column name does not match, so as blog ID is not defined
+             * we return false here
+             */
+            return false;
         }
+        return true;
+    }
+    
+    /**
+     * Maybe load export section check
+     * @param string $column_name
+     * @param number $blog_id
+     * @return boolean
+     * @mainsitesupport_affected
+     */
+    private function maybeLoadMigrationSection($column_name = '', $blog_id = 0, $mode = 'export')
+    {
+        /**
+         * EMERSON EXPERIMENT
+         */
         if ( ! is_multisite() ) {
+            /**
+             * SINGLE SITE , ALWAYS RETURN TRUE!
+             * NOTHING TO BE PROCESSED FURTHER
+             */
             return true;
         }
-        return false;
+        
+        if (!$this->isColumnsMatched($mode, $column_name, $blog_id)) {
+            return false;
+        }
+        
+        /**
+         * AT THIS POINT IT PASSES ALL BASIC MULTISITE CHECKS
+         * WE NEED TO CHECK IF WE ARE ON A MAIN SITE OR NOT
+         * IF ITS NOT ON A MAIN SITE
+         * SIMPLY RETURN TRUE THAT'S ALL THAT IS NEEDED
+         * 
+         */
+        if (!$this->getSystemFunctions()->isMultisiteMainSite($blog_id)) {
+            /**
+             * NOT A MAIN SITE, SIMPLY RETURN TRUE
+             */
+            return true;
+        }
+        
+        /**
+         * AT THIS POINT, WE ARE ON A MULTISITE MAIN SITE!
+         * RETURN FALSE BY DEFAULTS
+         * 
+         */
+        
+        return apply_filters('prime_mover_maybe_load_migration_section', false, $blog_id);
     }
     
     /**
@@ -154,6 +207,7 @@ class PrimeMoverHookedMethods
      * @compatible 5.6
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itOutputsPrimeMoverExportSection()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itDoesNotOutputExportSectionNotOnExportColumn()
+     * @mainsitesupport_affected
      */
     public function primeMoverExportSection($column_name = '', $blog_id = 0)
     {
@@ -163,7 +217,7 @@ class PrimeMoverHookedMethods
         if ( ! is_multisite() && ! $blog_id ) {
             $blog_id = 1;
         }
-
+        $rendered = false;
         /**
          * Only proceed if export folder created
          */
@@ -171,6 +225,7 @@ class PrimeMoverHookedMethods
             $button_text = $this->generateExportButtonText($blog_id);
             $blog_id	= intval($blog_id);
             if ($this->maybeLoadMigrationSection($column_name, $blog_id)) {
+                $rendered = true;
                 $blogaddress_by_id	= $this->getBlogAddress($blog_id);
                 $tooltip_button = sprintf(esc_html__('Export %s with blog ID: %d', 'prime-mover'), $blogaddress_by_id, $blog_id);
                 if ( ! is_multisite() ) {
@@ -190,6 +245,17 @@ class PrimeMoverHookedMethods
 			</p>
 			<?php do_action('prime_mover_do_after_export_button', $blog_id); ?>
 			<?php
+            }
+            if (!$rendered && $this->getSystemFunctions()->isMultisiteMainSite($blog_id) && $this->isColumnsMatched('export', $column_name, $blog_id)) {
+                /**
+                 * EMERSON EXPERIMENT
+                 * WE ARE ON MAIN SITE AT MULTISITE AND THE DEFAULT MARKUP NOT RENDERED, MUST BE USING FREE VERSION!
+                 * ADD THE BAIT MARKUP
+                 */
+                $upgrade_url = network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
+            ?>	
+		    <a title="<?php echo esc_attr__('Upgrade to PRO to create backup or export the main site.', 'prime-mover'); ?>" href="<?php echo esc_url($upgrade_url);?>" class="button"><?php esc_html_e( 'Upgrade to PRO', 'prime-mover' ); ?></a>			
+			<?php                          
             }
         }
     }
@@ -216,6 +282,7 @@ class PrimeMoverHookedMethods
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itOutputsPrimeMoverImportSection()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itDoesNotOutputImportSectionIfNotImportColumn()
      * @compatible 5.6
+     * @mainsitesupport_affected
      */
     public function primeMoverImportSection($column_name = '', $blog_id = 0)
     {
@@ -225,10 +292,12 @@ class PrimeMoverHookedMethods
         if ( ! is_multisite() && ! $blog_id ) {
             $blog_id = 1;
         }
+        $rendered = false;
         if (true === $this->getSystemChecks()->primeMoverEssentialRequisites()) {
             $blog_id	= intval($blog_id);
             if ($this->maybeLoadMigrationSection($column_name, $blog_id, 'import')) {
-                ?>
+                $rendered = true;
+            ?>
             <?php do_action('prime_mover_do_before_import_button', $blog_id); ?>
 	    	<?php do_action('prime_mover_render_import_button', $blog_id ); ?> 
 	    	<p class="prime_mover_import_progress_span_p" id="js-prime_mover_import_progress_span_p_<?php echo esc_attr($blog_id); ?>">
@@ -237,6 +306,17 @@ class PrimeMoverHookedMethods
 	    	</p>
 	    	<?php do_action('prime_mover_do_after_import_button', $blog_id); ?>		    
 	<?php
+            }
+            if (!$rendered && $this->getSystemFunctions()->isMultisiteMainSite($blog_id) && $this->isColumnsMatched('import', $column_name, $blog_id)) {
+                /**
+                 * EMERSON EXPERIMENT
+                 * WE ARE ON MAIN SITE AT MULTISITE AND THE DEFAULT MARKUP NOT RENDERED, MUST BE USING FREE VERSION!
+                 * ADD THE BAIT MARKUP
+                 */
+                $upgrade_url = network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
+                ?>
+		        <a title="<?php echo esc_attr__('Upgrade to PRO to migrate or restore the main site.', 'prime-mover'); ?>" href="<?php echo esc_url($upgrade_url);?>" class="button"><?php esc_html_e( 'Upgrade to PRO', 'prime-mover' ); ?></a>			
+			<?php                          
             }
         }
     }

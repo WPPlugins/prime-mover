@@ -208,7 +208,6 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     }  
     
     /**
-     * 
      * @codeCoverageIgnore
      * @return number
      */
@@ -218,7 +217,6 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     } 
     
     /**
-     * 
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itReturnsPackageSiteTitleColumn()
      */
     public function column_site_title($item)
@@ -598,10 +596,15 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     /**
      * Maybe mark site with backups in multisite
      * @param number $blog_id
+     * EMERSON EXPERIMENT
+     * This should only be applied to multisite
+     * Since 1.2.0 its psossible to have 1 as the blog ID in multisite (which could be the main site)
+     * Remove this check
+     * @mainsitesupport_affected
      */
     protected function maybeMarkSiteWithBackups($blog_id = 0)
     {
-        if ( ! is_multisite() || 1 === $blog_id || ! $blog_id ) {
+        if ( ! is_multisite() || ! $blog_id ) {
             return;    
         }
         
@@ -614,6 +617,11 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      * @param number $blog_id
      * @param string $current_validated_backup_hash
      * @return []
+     * @mainsitesupport_affected
+     * EMERSON EXPERIMENT
+     * Here the export target ID is saved on the archive itself in the tar config (Since WPRIME)
+     * Note that if exporting target ID is 1 does not only single site since 1.2.0
+     * Since this could be a main site export coming from a multisite and to a multisite installation.
      */
     protected function formatDataForListTableDisplay($backups = [], $blog_id = 0, $current_backup_hash = '')
     {        
@@ -670,7 +678,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
                 $target_blog_id = (int)$this->getImportUtilities()->getRealBlogIDFromZipPackage(null, 0, $backup_meta['filepath']);
             }            
             
-            $package_type = $this->getPackageType($target_blog_id);
+            $package_type = $this->getPackageType($target_blog_id, $tar_config);
             $backup_array['package_type'] = $package_type;
             $can_decrypt_package = $this->getOpenSSLUtilities()->maybeCanDecryptPackage($backup_meta['filepath'], $blog_id, $tar_config, $tar_mode, $encryption_status);
             $backup_array['restore_backup'] = $this->getRestoreUrlMarkup($blog_id, $sanitized_name, $package_type, $target_blog_id, $backup_meta['filepath'], $encryption_status, $can_decrypt_package);
@@ -763,15 +771,16 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         $link_text = esc_html__('Restore package', 'prime-mover');
         $url = "#";
         $class = "button disabled js-prime-mover-restore-icon prime-mover-menu-button";
+        $link_active = false;
         
         if (!is_multisite() && 'single-site' === $package_type && false === apply_filters('prime_mover_is_loggedin_customer', false)) {            
-            list($url, $class, $note, $link_text) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath, $encryption_status);
+            list($url, $class, $note, $link_text, $link_active) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath, $encryption_status);
             
         } elseif (!is_multisite() && 'multisite' === $package_type) {           
             $note = sprintf(esc_html__('You cannot restore a %s package to a %s configuration.', 'prime-mover'), $package_type, $this->getCurrentSiteType());
             
         } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id === $blog_id && false === apply_filters('prime_mover_is_loggedin_customer', false)) {            
-            list($url, $class, $note, $link_text) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath, $encryption_status);
+            list($url, $class, $note, $link_text, $link_active) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath, $encryption_status);
             
         } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id !== $blog_id ) {            
             $note = sprintf(esc_html__('You cannot restore a multisite package with blog ID of %d to a subsite with blog ID of %d', 'prime-mover'), $target_blog_id, $blog_id);                        
@@ -780,7 +789,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             $note = sprintf(esc_html__('Subsite with blog ID: %d does not exist, please create the site first.', 'prime-mover'), $blog_id);                       
         
         } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id === $blog_id && false === apply_filters('prime_mover_multisite_blog_is_licensed', false, $blog_id)) {  
-            list($url, $class, $note, $link_text) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath, $encryption_status);
+            list($url, $class, $note, $link_text, $link_active) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath, $encryption_status);
             
         } elseif ($this->maybeEnableRestoreLink($package_type)) {   
             $enable_restore_link = true;
@@ -792,11 +801,21 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             $note = sprintf(esc_html__('You cannot restore a %s package to a %s configuration.', 'prime-mover'), $package_type, $this->getCurrentSiteType());                    
         }
         
+        if ($enable_restore_link) {
+            $link_active = true;
+        }
         if (!$can_decrypt_package && $enable_restore_link) {            
             $note = esc_html__('Unable to read encrypted package. A correct decryption key is required to restore this package.', 'prime-mover');
             $class = "button disabled js-prime-mover-restore-icon prime-mover-menu-button";
             $url = "#";
+            $link_active = false;
         }
+        
+        $original = [$url, $class, $note, $link_text];
+        $final = $original;
+        
+        list($url, $class, $note, $link_text) = apply_filters('prime_mover_restore_backup_parameters_menu', $final, $original, $blog_id, $link_active, $target_blog_id, 
+            $can_decrypt_package, $enable_restore_link);        
         
         return '<a ' . 'title="' . esc_attr($note) . '" class="' . esc_attr($class) . '" href="' . $url . '">' . $link_text . '</a>';        
     }
@@ -814,14 +833,26 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         $class = "button prime-mover-menu-button js-prime-mover-restore-icon js-prime-mover-restore-free-backups";
         $note = esc_html__('Use migration tools to upload package from Desktop. Use this button to restore backup within this site.', 'prime-mover');
         $link_text = esc_html__('Restore package', 'prime-mover'); 
+        $link_active = true;
         
-        if ('true' === $encryption_status) {               
+        if ('true' === $encryption_status) { 
+            /**
+             * EMERSON EXPERIMENT
+             * When user is on Free version
+             * Instead of showing deactivated link
+             * Show upgrade link to increase sales conversions!
+             * 
+             * This should work for both multisite and single site installations!
+             * 
+             */
             $note = esc_html__('Restoring encrypted package is a PRO feature. Please upgrade to restore this package.', 'prime-mover');
-            $class = "button disabled js-prime-mover-restore-icon prime-mover-menu-button";
-            $url = "#";
+            $class = "button";
+            $url = $this->getSystemInitialization()->getUpgradeUrl();
+            $link_text = esc_html__('Upgrade to PRO', 'prime-mover');
+            $link_active = false;
         }
         
-        return [$url, $class, $note, $link_text];        
+        return [$url, $class, $note, $link_text, $link_active];        
     }
     
     /**
@@ -847,14 +878,23 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     }
     
     /**
-     * Get package type
-     * @param array $zipmeta
-     * @param boolean $multisite
+     * EMERSON EXPERIMENT
+     * Since 1.2.0 its possible to have a blog ID of 1 in multisite and that is the main site.
+     * @mainsitesupport_affected
      * @param number $blog_id
+     * @param array $tar_config
      * @return string
-     */
-    protected function getPackageType($blog_id = 0)
+     * 
+     * This needs to be translatable so it will be translated on the table list table for backups.
+     */    
+    protected function getPackageType($blog_id = 0, $tar_config = [])
     {
+        if (!empty($tar_config['prime_mover_export_type'])) {
+            return $tar_config['prime_mover_export_type'];
+        }
+        /**
+         * EVERY THING BELOW IS FOR BACKWARD COMPATIBILITY ONLY
+         */
         if (1 === $blog_id ) {
             return 'single-site';   
         } 

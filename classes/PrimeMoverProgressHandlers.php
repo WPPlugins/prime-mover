@@ -577,6 +577,7 @@ class PrimeMoverProgressHandlers
     
     /**
      * On public facing pages, return 503 maintenance mode at the official start of restoration.
+     * @mainsitesupport_affected
      */
     public function publicMaintenanceDuringRestore()
     {

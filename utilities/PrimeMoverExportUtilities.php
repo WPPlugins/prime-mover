@@ -846,6 +846,7 @@ class PrimeMoverExportUtilities
      * Markup for export dialog
      * @param int $blog_id
      * @compatible 5.6
+     * @mainsitesupport_affected
      */
     public function exportDialog($blog_id = 0)
     {
@@ -931,7 +932,7 @@ class PrimeMoverExportUtilities
     		            <p>
         				    <input id="js-prime-mover-export-targetid-<?php echo esc_attr($blog_id); ?>" autocomplete="off" type="text" name="prime-mover-export-targetid" value="">
         	                <span title="<?php 
-					        esc_attr_e( 'Multisite target blog ID should be an integer greater than 1', 'prime-mover' ); ?>" 
+					        esc_attr_e( 'Multisite target blog ID should be an integer greater than 0', 'prime-mover' ); ?>" 
     		  		        class="prime-mover-export-option-info">&#9432;</span>    		  		        			    
     				    </p>
     				    <p class="prime-mover-enter-multisite-id"><?php echo esc_html__('Enter multisite target blog ID (integers only)', 'prime-mover'); ?>.</p>

@@ -1263,6 +1263,7 @@ class PrimeMoverImportUtilities
      * @param boolean $multisite (Returns TRUE if this site is a MULTISITE otherwise FALSE)
      * @param number $blog_id (Server site blog ID, Returns 1 if single-site OTHERWISE, its a number greater than 1 in multisite)
      * @return string
+     * @mainsitesupport_affected
      */
     public function isZipShouldBeDisabled($zipmeta = [], $multisite = true, $blog_id = 0)
     {
@@ -1313,6 +1314,10 @@ class PrimeMoverImportUtilities
      * @param boolean $multisite
      * @param number $blog_id
      * @return boolean
+     * @mainsitesupport_affected
+     * EMERSON EXPERIMENT
+     * Since 1.2.0, its possible to have target BLog ID 1 in multisite configuration
+     * It is because of the main site export/import support.
      */
     protected function isWprimeShouldBeDisabled($tar_config = [], $multisite = true, $blog_id = 0)
     {        
@@ -1321,9 +1326,36 @@ class PrimeMoverImportUtilities
         $disabled = false;
         $single_site = false;
         
-        if (1 === $blog_package_id) {
+        if (!empty($tar_config['prime_mover_export_type']) && 'single-site' === $tar_config['prime_mover_export_type']) {
+            
+            /**
+             * EMERSON EXPERIMENT
+             * CONFIRMED TO BE SINGLE SITE BASED ON PACKAGE EXPORT TYPE
+             */
+            /**
+             * TAR CONFIG OUTPUT POSSIBLE VALUES
+             * single-site
+             * multisite
+             */
             $single_site = true;
+        } 
+        
+        if (!empty($tar_config['prime_mover_export_type']) && 'multisite' === $tar_config['prime_mover_export_type']) {
+            
+            /**
+             * CONFIRMED TO BE MULTISITE BASED ON PACKAGE EXPORT TYPE CHECK
+             */
+            $single_site = false;
         }
+        
+        if (!isset($tar_config['prime_mover_export_type']) && 1 === $blog_package_id) {
+            /**
+             * PACKAGE TYPE DOES NOT EXIST, MUST BE AN OLD PACKAGE (PRE 1.2.0 PACKAGE)
+             * HOWEVER BLOG PACKAGE ID IS 1, SO IT SHOULD BE SINGLE SITE!
+             */
+            $single_site = true;
+        }       
+        
         if ($single_site && $multisite) {   
             $disabled = true;
         }
@@ -1340,13 +1372,31 @@ class PrimeMoverImportUtilities
     }
     
     /**
+     * @mainsitesupport_affected
      * Analyze package type
      * @param string $disabled
      * @param number $package_blog_id (the blog ID coming from the WPRIME or zip package)
+     * @param string $disabled
+     * @param number $package_blog_id
+     * @param array $tar_config
      * @return string
+     * EMERSON EXPERIMENT
+     * Since 1.2.0, its possible to have target BLog ID 1 in multisite configuration
+     * It is because of the main site export/import support.
      */
-    public function getPackageType($disabled = '', $package_blog_id = 0)
+    public function getPackageType($disabled = '', $package_blog_id = 0, $tar_config = [])
     {
+        if (!empty($tar_config['prime_mover_export_type'])) {
+            /**
+             * POSSIBLE VALUES
+             * single-site
+             * multisite
+             */
+            return $tar_config['prime_mover_export_type'];
+        }
+        /**
+         * THE REST BELOW ARE FOR BACKWARD COMPATIBILITY
+         */
         $package_blog_id = (int)$package_blog_id;
         $package_type = '';
         if ('disabled' === $disabled) {

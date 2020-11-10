@@ -147,6 +147,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param array $files_array
      * @param number $start_time
      * @return void|mixed|NULL|array
+     * @mainsite_compatible
      */
     public function maybeUpdateUserTaxonomy($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -182,6 +183,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param array $files_array
      * @param number $start_time
      * @return void|mixed|NULL|array
+     * @mainsite_compatible
      */
     public function updatePostAuthors($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -224,6 +226,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param array $files_array
      * @param number $start_time
      * @return void|mixed|NULL|array
+     * @mainsite_compatible
      */
     public function generateUserEquivalence($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -268,6 +271,7 @@ class PrimeMoverImporter implements PrimeMoverImport
     }
     
     /**
+     * @mainsite_compatible
      * Generate user meta keys to adjust on import
      * @param array $ret
      * @param number $blogid_to_import
@@ -294,6 +298,7 @@ class PrimeMoverImporter implements PrimeMoverImport
     
     /**
      * Import users
+     * @mainsite_compatible
      * @param array $ret
      * @param number $blogid_to_import
      * @param array $files_array
@@ -333,6 +338,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param array $files_array
      * @param number $start_time
      * @return void|mixed|NULL|array
+     * @mainsite_compatible
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itReturnsNullIfUnauthorizedToRestoreTheme()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itReturnsErrorDuringThemeRestore()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itMovesToNextProcessIfPluginsSet()
@@ -387,6 +393,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @compatible 5.6
      * @audited
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itImportsPlugins()
+     * @mainsite_compatible
      */
     public function multisiteOptionallyImportPluginsThemes($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -475,7 +482,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * {@inheritDoc}
      * @see PrimeMoverImport::moveImportedFilesToUploads()
      * @compatible 5.6
-     * @audited
+     * @mainsite_compatible
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itMovesImportedFilesToUploads()
      */
     public function moveImportedFilesToUploads($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
@@ -524,7 +531,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * {@inheritDoc}
      * @see PrimeMoverImport::unzipImportedZipPackageMigration()
      * @compatible 5.6
-     * @audited
+     * @mainsite_compatible
      */
     public function unzipImportedZipPackageMigration($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {        
@@ -794,7 +801,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * {@inheritDoc}
      * @see PrimeMoverImport::validateImportedSiteVsPackage()
      * @compatible 5.6
-     * @audited
+     * @mainsite_compatible
      */
     public function validateImportedSiteVsPackage($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -850,7 +857,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * {@inheritDoc}
      * @see PrimeMoverImport::compareSystemFootprintImport()
      * @compatible 5.6
-     * @audited
+     * @mainsite_compatible
      */
     public function compareSystemFootprintImport($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -977,6 +984,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param array $files_array
      * @param number $start_time
      * @return array
+     * @mainsite_compatible
      */
     public function extractZipPackage($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -1127,6 +1135,8 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @see PrimeMoverImport::updateTargetMediaFilesWithNew()
      * @compatible 5.6
      * @audited
+     * @mainsitesupport_affected
+     * @mainsite_compatible
      */
     public function updateTargetMediaFilesWithNew($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -1160,14 +1170,9 @@ class PrimeMoverImporter implements PrimeMoverImport
         
         if ($copying_done) {            
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $next_func, $current_func);
-        }
-        
-        $copying_has_started = false;
-        $copied = 0;
-        
-        if (!empty($ret['copydir_processed'])) {
-            
-            $copying_has_started = true;
+        }        
+        $copied = 0;        
+        if (!empty($ret['copydir_processed'])) {            
             $copied = $ret['copydir_processed'];
         }        
       
@@ -1197,22 +1202,35 @@ class PrimeMoverImporter implements PrimeMoverImport
             return $ret;
         }
         
-        do_action('prime_mover_before_actual_import', $ret, $blogid_to_import, $files_array);        
-
-        if ( is_multisite() && ! $copying_has_started) {
+        do_action('prime_mover_before_actual_import', $ret, $blogid_to_import, $files_array); 
+        
+        /**
+         * EMERSON EXPERIMENT
+         * WARNING! WARNING!
+         * ON MAIN SITE RESTORE, DO NOT DELETE AS THIS WILL COMPLETELY WIPE OUT THE UPLOADS DIRECTORY
+         * ACTUALLY TO BE SAFE WE SHOULD NEVER DELETE THESE THINGS
+         */
+        /**
+        if (is_multisite() && !$copying_has_started && !$this->getSystemFunctions()->isMultisiteMainSite($blogid_to_import)) {
             $del_result	= $wp_filesystem->delete($media_path, true);
             if (false === $del_result) {
                 $ret['error'] = esc_html__('Error deleting media directory. Please check for permissions.', 'prime-mover');
                 return $ret;
             }
         }
+        */
+        
         $target	= '';
         if (wp_mkdir_p($media_path)) {
             $target	= $media_path;
         }
         $exportdir_slug = $this->getSystemInitialization()->getMultisiteExportFolderSlug();
         $skip = [$exportdir_slug];
-        if (is_multisite()) {
+        if (is_multisite() && !$this->getSystemFunctions()->isMultisiteMainSite($blogid_to_import)) {
+            /**
+             * EMERSON EXPERIMENT
+             * ACTUALLY THIS SHOULD ONLY BE IMPLEMENTED ON A SUBSITE
+             */
             $skip = [];
         }
         if ( ! $wp_filesystem->exists($source) ) {
@@ -1330,6 +1348,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param array $files_array
      * @param number $start_time
      * @return array
+     * @mainsite_compatible
      */
     public function dropCustomTables($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -1359,7 +1378,7 @@ class PrimeMoverImporter implements PrimeMoverImport
             
         } else {
             $this->getSystemFunctions()->switchToBlog($blogid_to_import);
-            $alltables = $this->getSystemInitialization()->getTablesforReplacement();
+            $alltables = $this->getSystemFunctions()->getTablesforReplacement($blogid_to_import);
             $this->getSystemFunctions()->restoreCurrentBlog();
         }
 
@@ -1423,7 +1442,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverImporter::itDoesNotImportWhenNotAuthorized()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverImporter::itDoesNotImportWhenItHasDiffs()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverImporter::itDoesNotImportDbWhenItHasErrors()
-     * @audited
+     * @mainsite_compatible
      */
     public function importDb($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {        
@@ -1765,7 +1784,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * {@inheritDoc}
      * @see \Codexonics\PrimeMoverFramework\interfaces\PrimeMoverImport::activatePluginsIfNotActivated()
      * @compatible 5.6
-     * @audited
+     * @mainsite_compatible
      */
     public function activatePluginsIfNotActivated($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -2009,7 +2028,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * {@inheritDoc}
      * @see PrimeMoverImport::renameDbPrefix()
      * @compatible 5.6
-     * @audited
+     * @mainsite_compatible
      */
     public function renameDbPrefix($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {
@@ -2072,6 +2091,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @param number $blogid_to_import
      * @param array $files_array
      * @param number $start_time
+     * @mainsite_compatible
      */
     public function countTableRows($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {        
@@ -2128,7 +2148,7 @@ class PrimeMoverImporter implements PrimeMoverImport
             $table_rows_count = $ret['count_tablerows_ongoing_count'];
             
         } else {            
-            $all_tables = $this->getSystemInitialization()->getTablesforReplacement();
+            $all_tables = $this->getSystemFunctions()->getTablesforReplacement($blogid_to_import);
             $ret['main_search_replace_tables'] = $all_tables; 
             $table_rows_count = [];
         }        
@@ -2191,7 +2211,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * {@inheritDoc}
      * @see PrimeMoverImport::searchAndReplace()
      * @compatible 5.6
-     * @audited
+     * @mainsite_compatible
      */
     public function searchAndReplace($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {        
@@ -2288,7 +2308,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * {@inheritDoc}
      * @see \Codexonics\PrimeMoverFramework\interfaces\PrimeMoverImport::markTargetSiteUploadsInformation()
      * @compatible 5.6
-     * @audited
+     * @mainsite_compatible
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itDoesNotMarkTargetSiteUploadsInformationWhenUnAuthorized()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itReturnsErrorMarkingSiteUploadsInformation()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itMarkTargetSiteUploadsInformation() 
@@ -2341,6 +2361,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @see \Codexonics\PrimeMoverFramework\interfaces\PrimeMoverImport::restoreCurrentUploadsInformation()
      * @compatible 5.6
      * @audited
+     * @mainsite_compatible
      */
     public function restoreCurrentUploadsInformation($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
     {

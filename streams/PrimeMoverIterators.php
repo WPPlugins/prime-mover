@@ -85,14 +85,16 @@ class PrimeMoverIterators extends SplHeap
         }
     }
     
-    /**
+     /**
      * Generate files list given a directory
      * Then write to a temporary file, directories first then files.
      * @param string $dir
      * @param array $ret
+     * @param array $excluded_dirs
      * @return array
+     * @mainsitesupport_affected
      */
-    public function generateFilesListGivenDir($dir = '', $ret = [])
+    public function generateFilesListGivenDir($dir = '', $ret = [], $excluded_dirs = [])
     {
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             $ret['error'] = sprintf(esc_html__('Unauthorized to generate files list in directory: %s. Please check credentials.', 'prime-mover'), $dir);
@@ -112,7 +114,7 @@ class PrimeMoverIterators extends SplHeap
         
         /** @var Type $index_dir directory index*/
         /** @var Type $index_file file index*/
-        list($dir_spl, $files_spl, $index_dir, $index_file) = $this->listFolderFiles($dir, $dir_spl, $files_spl, 0, 0);
+        list($dir_spl, $files_spl, $index_dir, $index_file) = $this->listFolderFiles($dir, $dir_spl, $files_spl, 0, 0, $excluded_dirs);
         
         if (empty($ret['total_media_files'])) {
             $files_count = 0;
@@ -150,16 +152,37 @@ class PrimeMoverIterators extends SplHeap
     }
         
     /**
+     * Returns TRUE if the directory should be excluded otherwise FALSE
+     * @param array $excluded_dirs
+     * @param string $dir
+     * @return boolean
+     */
+    private function maybeExcludeDir($excluded_dirs = [], $dir = '')
+    {
+        /**
+         * EMERSON EXPERIMENT
+         * excluded dir paths are normalized paths and NO trailing slash!
+         * 
+         * BEFORE comparison or checking, make sure input value is the same format.
+         * Any $dir that should be checked should be passed and confirmed to exist with is_dir() check.
+         */
+        $dir = untrailingslashit(wp_normalize_path($dir));
+        return in_array($dir, $excluded_dirs, true);
+    }
+    
+    /**
      * List folder files using recursive scandir and SPLFixedArrays for best performance.
      * @param string $dir
      * @param SplFixedArray $dir_spl
      * @param SplFixedArray $files_spl
      * @param number $index_dir
      * @param number $index_file
-     * @return SplFixedArray[]|number[]|number[]|SplFixedArray[]|SplFixedArray[][]|number[][]|SplFixedArray[][][]|number[][][]
+     * @param array $excluded_dirs
+     * @mainsitesupport_affected
+     * @return SplFixedArray[]
      */
-    protected function listFolderFiles($dir = '', SplFixedArray $dir_spl, SplFixedArray $files_spl, $index_dir = 0, $index_file = 0){
-        if (is_dir($dir)) {
+    protected function listFolderFiles($dir = '', SplFixedArray $dir_spl, SplFixedArray $files_spl, $index_dir = 0, $index_file = 0, $excluded_dirs = []){
+        if (is_dir($dir) && !$this->maybeExcludeDir($excluded_dirs, $dir)) {
             $ffs = scandir($dir);
             
             unset($ffs[array_search('.', $ffs, true)]);
@@ -170,14 +193,14 @@ class PrimeMoverIterators extends SplHeap
             }
             foreach($ffs as $ff){
                 $filepath = realpath($dir . DIRECTORY_SEPARATOR . $ff);
-                if(is_dir($filepath)) {
+                if(is_dir($filepath) && !$this->maybeExcludeDir($excluded_dirs, $filepath)) {
                     
                     $index_dir++;
                     $normalized_dir = wp_normalize_path($filepath);
                     $dir_spl = $this->getSystemFunctions()->addNewElement($dir_spl, $index_dir, $normalized_dir);
-                    list($dir_spl, $files_spl, $index_dir, $index_file) = $this->listFolderFiles($filepath, $dir_spl, $files_spl, $index_dir, $index_file);
+                    list($dir_spl, $files_spl, $index_dir, $index_file) = $this->listFolderFiles($filepath, $dir_spl, $files_spl, $index_dir, $index_file, $excluded_dirs);
                     
-                } else {
+                } elseif (is_file($filepath)) {
                     $index_file++;
                     $normalized_file = wp_normalize_path($filepath);
                     $files_spl = $this->getSystemFunctions()->addNewElement($files_spl, $index_file, $normalized_file);

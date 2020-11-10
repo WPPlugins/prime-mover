@@ -566,6 +566,7 @@ class PrimeMoverUserQueries
      * Maybe initialize user taxonomies
      * @param number $blogid_to_export
      * @param array $ret
+     * @mainsitesupport_affected
      */
     public function maybeInitializeUserTaxonomies($blogid_to_export = 0, $ret = [])
     {
@@ -575,11 +576,21 @@ class PrimeMoverUserQueries
         $blog_id = 0;
         if (isset($ret['prime_mover_export_targetid']) ) {
             $blog_id = $ret['prime_mover_export_targetid'];
-        }
+        }        
         $blog_id = (int)$blog_id;
-        if (1 === $blog_id) {
+        
+        /**
+         * EMERSON EXPERIMENT,
+         * ASSUMING BLOG ID IS TO 1 AND THEN SAYING ITS A SINGLE SITE IS NOT ANYMORE ACCURATE SINCE VERSION 1.2.0
+         * SINCE IT CAN ALSO MEAN ITS FOR A MAIN SITE WHICH IS A MULTISITE!
+         */                    
+        if (!empty($ret['prime_mover_export_type']) && 'single-site' === $this->getSystemFunctions()->generalizeExportTypeBasedOnGiven($ret)) {
+            /**
+             * export type is set & single-site, bail out
+             */
             return;
-        }
+        } 
+        
         $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Initializing taxonomy..', 'prime-mover'), 'export' );
         if (is_multisite()) {
             $cookies = [];

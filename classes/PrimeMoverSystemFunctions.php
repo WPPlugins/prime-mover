@@ -78,6 +78,7 @@ class PrimeMoverSystemFunctions
      * Has WPRIME extension
      * @param string $filename
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfHasTarExtension() 
      */
     public function hasTarExtension($filename = '')
     {
@@ -1551,6 +1552,7 @@ class PrimeMoverSystemFunctions
      * @param \wpdb $wpdb
      * @param string $mode
      * @return void|array|mixed[]
+     * @mainsitesupport_affected
      */
     public function cleanDbTablesForExporting($inputs = [], $blog_id = 0, \wpdb $wpdb, $mode = 'export')
     {
@@ -1563,7 +1565,11 @@ class PrimeMoverSystemFunctions
         $multisite = false;
         $separator = '';
         
-        if (is_multisite()) {
+        if (is_multisite() && !$this->isMultisiteMainSite($blog_id)) {
+            /**
+             * THIS RULE IS ONLY FOR SUBSITES!
+             * MAIN SITE EXCLUDED
+             */
             $multisite = true;            
             $separator = '_';
         } 
@@ -1571,10 +1577,25 @@ class PrimeMoverSystemFunctions
         if ('export' === $mode ) {
             $db_prefix = $wpdb->prefix;
             $match_prefix = $db_prefix;
+            
+            /**
+             * EMERSON EXPERIMENT
+             * SINCE 1.2.0 WE ALLOW EXPORT OF MULTISITE MAIN SITE.
+             * AS USUAL WE EXCLUDE USER META AND USERS TABLE OF THE MAIN SITE
+             * OTHERWISE IT WILL EXPORT ALL USERS IN THE MULTISITE!!!
+             */
+            
             if ($multisite) {
+                /**
+                 * This should exclude MAIN SITE!!!
+                 */
                 $match_prefix = $db_prefix . $blog_id;
             }
             
+            /**
+             * THIS MATCH FOR IS FOR LIKE
+             * wp_4_users and wp_4_usermeta WHICH ARE LEFT BEHIND FROM OTHER PREVIOUS MIGRATIONS
+             */
             $users_table = $match_prefix . $separator . 'users';
             $usermeta_table = $match_prefix . $separator . 'usermeta';
             $excluded = [$users_table, $usermeta_table];
@@ -2627,6 +2648,7 @@ class PrimeMoverSystemFunctions
      * Initialize site export directory
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itInitializesSiteExportDirectoryInMultisite()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itInitializesSiteExportDirectoryInSingleSite() 
+     * @mainsitesupport_detected
      */
     public function initializeSiteExportDirectory()
     {
@@ -3099,5 +3121,97 @@ class PrimeMoverSystemFunctions
             return;
         }
         unlink($path);
+    }
+    
+    /**
+     * It checks if multisite main site
+     * @param number $blog_id
+     * @return boolean
+     */
+    public function isMultisiteMainSite($blog_id = 0)
+    {
+        if (!$blog_id || !is_multisite() ) {
+            return false;
+        }
+        $blog_id = (int)$blog_id;
+        $main_site_blog_id = (int)$this->getSystemInitialization()->getMainSiteBlogId();
+        
+        return ($blog_id === $main_site_blog_id);       
+    }
+    
+    /**
+     * Generalize export type
+     * @param mixed $export_type
+     * @return string
+     * Possible values, non-translatable: single-site / multisite
+     */
+    public function generalizeExportTypeBasedOnGiven($export_type)
+    {
+        /**
+         *EMERSON EXPERIMENT
+         *USUALLY IF $export_type is an ARRAY
+         *It's a ret structured array.
+         *
+         */
+        if (is_array($export_type) && !empty($export_type['prime_mover_export_type'])) {
+            $export_type = $export_type['prime_mover_export_type'];
+        }
+        if ('single-site-export' === $export_type) {
+            return 'single-site';            
+        } else {
+            return 'multisite';
+        }
+    }
+    
+    /**
+     * Get tables for replacement
+     * @mainsitesupport_affected
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsTableForReplacement()
+     * @param number $blog_id
+     * @return mixed|NULL|array
+     */
+    public function getTablesforReplacement($blog_id = 0)
+    {        
+        global $wpdb;
+        $all_tables	= [];
+        
+        if ($this->isMultisiteMainSite($blog_id)) {
+            /**
+             * EMERSON EXPERIMENT
+             * This is for main site in multisite restore
+             */
+            
+            $target_prefix = $wpdb->prefix;
+            $escaped_like = $wpdb->esc_like($target_prefix);
+            $target_prefix = $escaped_like . '%';
+            
+            $regex = $escaped_like . '[0-9]+';
+            $table_name = DB_NAME;
+            $db_search = $this->getMultisiteMainSiteTableQuery($table_name);
+            
+            $prepared = $wpdb->prepare($db_search, $target_prefix, $regex);
+            $all_tables = $wpdb->get_col($prepared);
+            
+        } else {
+            /**
+             * EMERSON EXPERIMENT
+             * This is either for single site restore OR multisite subsites
+             */
+            
+            $specific_site_prefix	= str_replace('_', '\_', $wpdb->prefix);
+            $all_tables = $wpdb->get_col("SHOW TABLES LIKE '{$specific_site_prefix}%'");
+        }
+        
+        return apply_filters('prime_mover_tables_for_replacement', $all_tables, $blog_id);
+    }
+    
+    /**
+     * Multisite Main site Table Query
+     * @param string $db
+     * @return string
+     */
+    public function getMultisiteMainSiteTableQuery($db = '')
+    {
+        return "SHOW TABLES FROM `{$db}` WHERE `Tables_in_{$db}` LIKE %s AND `Tables_in_{$db}` NOT REGEXP %s";
     }
 }

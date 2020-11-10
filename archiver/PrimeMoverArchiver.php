@@ -396,6 +396,7 @@ class PrimeMoverArchiver
      * @param array $ret
      * @param number $blogid_to_export
      * @return array
+     * @mainsitesupport_affected
      */
     public function addTarPackageConfiguration($ret = [], $blogid_to_export = 0)
     {
@@ -434,11 +435,18 @@ class PrimeMoverArchiver
         if (isset($ret['prime_mover_export_targetid'])) {
             $config['prime_mover_export_targetid'] = $ret['prime_mover_export_targetid'];
         }
+        if (!empty($ret['prime_mover_export_type'])) {
+            /**
+             * EMERSON EXPERIMENT
+             * POSSIBLE VALUES: single-site / multisite
+             */
+            $config['prime_mover_export_type'] = $this->getSystemChecks()->getSystemFunctions()->generalizeExportTypeBasedOnGiven($ret['prime_mover_export_type']);
+        }
         $config['prime_mover_encrypted_signature'] = '';
         if (true === $ret['enable_db_encryption']) {
             $config['prime_mover_encrypted_signature'] = $this->getOpenSSLUtilities()->generateEncryptedSignatureString($ret, $blogid_to_export);
         }
-        if (count($config) !== 7) {
+        if (count($config) < 7) {
             $ret['error'] = esc_html__('Corrupted package configuration. Aborting.', 'prime-mover');
             return $ret;
         }

@@ -16,6 +16,7 @@ return array(
     'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverGearBoxDeleteTemp' => $baseDir . '/engines/prime-mover-gearbox/app/PrimeMoverGearBoxDeleteTemp.php',
     'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverGearBoxExport' => $baseDir . '/engines/prime-mover-gearbox/app/PrimeMoverGearBoxExport.php',
     'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverGearBoxImport' => $baseDir . '/engines/prime-mover-gearbox/app/PrimeMoverGearBoxImport.php',
+    'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverMultisiteMainSite' => $baseDir . '/engines/prime-mover-flywheel/app/PrimeMoverMultisiteMainSite.php',
     'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverReset' => $baseDir . '/engines/prime-mover-panel/app/PrimeMoverReset.php',
     'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverSettings' => $baseDir . '/engines/prime-mover-panel/app/PrimeMoverSettings.php',
     'Codexonics\\PrimeMoverFramework\\archiver\\PrimeMoverArchiver' => $baseDir . '/archiver/PrimeMoverArchiver.php',
