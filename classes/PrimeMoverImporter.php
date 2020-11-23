@@ -359,25 +359,20 @@ class PrimeMoverImporter implements PrimeMoverImport
         }            
         
         if (!empty($ret['plugins_to_copy'])) {
-            return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $next_func, $current_func); 
-            
+            return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $next_func, $current_func);             
         }
         
-        $this->getSystemFunctions()->switchToBlog($blogid_to_import);
-        
-        $this->getSystemFunctions()->maybeForceDeleteOptionCaches('template', true, false);
-        $this->getSystemFunctions()->maybeForceDeleteOptionCaches('stylesheet', true, false);
-       
-        delete_option('template');
-        delete_option('stylesheet');
-        
-        $this->getSystemFunctions()->restoreCurrentBlog();
-        
+        $this->getSystemChecks()->deactivateThemeOnSpecificSite($blogid_to_import);
+        $ret = apply_filters('prime_mover_before_theme_restore', $ret, $blogid_to_import);
         $ret = apply_filters('prime_mover_import_themes', $ret, $blogid_to_import, $start_time); 
+        
         if (!empty($ret['copy_themes_done'])) {
+            
             $ret = $this->cleanUpCopyDirParametersAfterCopy($ret);
             do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', $current_func, $this, true);
+            
             $ret = $this->getSystemFunctions()->doMemoryLogs($ret, $current_func, 'import', $blogid_to_import);  
+            $ret = apply_filters('prime_mover_after_theme_restore', $ret, $blogid_to_import);
             
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $next_func, $current_func);
             
@@ -1204,22 +1199,6 @@ class PrimeMoverImporter implements PrimeMoverImport
         
         do_action('prime_mover_before_actual_import', $ret, $blogid_to_import, $files_array); 
         
-        /**
-         * EMERSON EXPERIMENT
-         * WARNING! WARNING!
-         * ON MAIN SITE RESTORE, DO NOT DELETE AS THIS WILL COMPLETELY WIPE OUT THE UPLOADS DIRECTORY
-         * ACTUALLY TO BE SAFE WE SHOULD NEVER DELETE THESE THINGS
-         */
-        /**
-        if (is_multisite() && !$copying_has_started && !$this->getSystemFunctions()->isMultisiteMainSite($blogid_to_import)) {
-            $del_result	= $wp_filesystem->delete($media_path, true);
-            if (false === $del_result) {
-                $ret['error'] = esc_html__('Error deleting media directory. Please check for permissions.', 'prime-mover');
-                return $ret;
-            }
-        }
-        */
-        
         $target	= '';
         if (wp_mkdir_p($media_path)) {
             $target	= $media_path;
@@ -1227,10 +1206,6 @@ class PrimeMoverImporter implements PrimeMoverImport
         $exportdir_slug = $this->getSystemInitialization()->getMultisiteExportFolderSlug();
         $skip = [$exportdir_slug];
         if (is_multisite() && !$this->getSystemFunctions()->isMultisiteMainSite($blogid_to_import)) {
-            /**
-             * EMERSON EXPERIMENT
-             * ACTUALLY THIS SHOULD ONLY BE IMPLEMENTED ON A SUBSITE
-             */
             $skip = [];
         }
         if ( ! $wp_filesystem->exists($source) ) {

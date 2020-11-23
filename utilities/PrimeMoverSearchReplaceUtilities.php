@@ -11,7 +11,7 @@ namespace Codexonics\PrimeMoverFramework\utilities;
  * source code.
  */
 
-use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization;
+use Codexonics\PrimeMoverFramework\classes\PrimeMover;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -24,16 +24,24 @@ if (! defined('ABSPATH')) {
  */
 class PrimeMoverSearchReplaceUtilities
 {
-    private $system_initialization;
+    private $prime_mover;
     
-
     /**
      * Constructor
-     * @param PrimeMoverSystemInitialization $system_initialization
+     * @param PrimeMover $prime_mover
      */
-    public function __construct(PrimeMoverSystemInitialization $system_initialization)
+    public function __construct(PrimeMover $prime_mover)
     {
-        $this->system_initialization = $system_initialization;
+        $this->prime_mover = $prime_mover;
+    }
+    
+    /**
+     * Get Prime Mover
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMover
+     */
+    public function getPrimeMover()
+    {
+        return $this->prime_mover;
     }
     
     /**
@@ -42,18 +50,34 @@ class PrimeMoverSearchReplaceUtilities
      */
     public function getSystemAuthorization()
     {
-        return $this->getSystemInitialization()->getSystemAuthorization();
+        return $this->getPrimeMover()->getSystemAuthorization();
     }
  
     /**
-     *
      * Get System Initialization
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization
-     * @compatible 5.6
      */
     public function getSystemInitialization()
     {
-        return $this->system_initialization;
+        return $this->getPrimeMover()->getSystemInitialization();
+    }
+    
+    /**
+     * Get system check utilities
+     * @return \Codexonics\PrimeMoverFramework\utilities\PrimeMoverSystemCheckUtilities
+     */
+    public function getSystemCheckUtilities()
+    {
+        return $this->getPrimeMover()->getSystemChecks()->getSystemCheckUtilities();    
+    }
+    
+    /**
+     * Get system functions
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions
+     */
+    public function getSystemFunctions()
+    {
+        return $this->getPrimeMover()->getSystemFunctions();
     }
     
     /**
@@ -69,7 +93,69 @@ class PrimeMoverSearchReplaceUtilities
         
         add_filter('prime_mover_filter_export_footprint', [$this, 'addAlternativeUploadInfoToSystemFootprint'], 1000, 1);
         add_filter('prime_mover_filter_upload_phrase', [$this, 'maybeAdjustForMixedContent'], 1, 4);
+        
+        add_filter('prime_mover_filter_upload_phrase', [$this, 'adjustLegacyRootSearchReplace'], 999, 5);
     }
+    
+    /**
+     * Adjust legacy root URLs search and replace edge case
+     * @param array $upload_phrase
+     * @param array $ret
+     * @param array $replaceables
+     * @param array $basic_parameters
+     * @param number $blog_id
+     * @return array
+     */
+    public function adjustLegacyRootSearchReplace($upload_phrase = [], $ret = [], $replaceables = [], $basic_parameters = [], $blog_id = 0)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized() || !$blog_id ) {
+            return $upload_phrase;
+        }
+        
+        if (!is_multisite()) {
+            return $upload_phrase;            
+        }
+       
+        if (!$this->getSystemCheckUtilities()->isLegacyMultisiteBaseURL($blog_id)) { 
+            return $upload_phrase; 
+        }
+        
+        if ($this->getSystemFunctions()->isMultisiteMainSite($blog_id)) {
+            return $upload_phrase;
+        }     
+       
+        if (empty($upload_phrase['wpupload_url']['search']) || empty($upload_phrase['wpupload_url']['replace']) ) {
+            return $upload_phrase;
+        }
+       
+        if (parse_url($upload_phrase['wpupload_url']['search'], PHP_URL_HOST) !== parse_url($upload_phrase['wpupload_url']['replace'], PHP_URL_HOST)) {
+            return $upload_phrase;            
+        }
+       
+        if (empty($ret['origin_site_url']) || empty($ret['target_site_url'])) {
+            return $upload_phrase;
+        }
+        
+        $search = $ret['origin_site_url'];
+        $replace = $ret['target_site_url'];
+        $subject = $replace;        
+        $test = str_replace($search, $replace, $subject);
+        if ($test === $replace) {
+            return $upload_phrase;
+        }
+        
+        $prev_one = $upload_phrase['wpupload_url']['replace'];
+        $upload_phrase['wpupload_url']['replace'] = str_replace($subject, $search, $prev_one);         
+        
+        $prev_two = '';
+        if (!empty($upload_phrase['wpupload_url_mixed_content']['replace'])) {
+            $prev_two = $upload_phrase['wpupload_url_mixed_content']['replace'];
+            $upload_phrase['wpupload_url_mixed_content']['replace'] = str_replace($subject, $search, $prev_two);
+        }
+        
+        return $upload_phrase;
+    }
+    
  
     /**
      * Adjust for mixed content URLs
@@ -263,5 +349,4 @@ class PrimeMoverSearchReplaceUtilities
         
         return $replaceables;
     }
-
 }

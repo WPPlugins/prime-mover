@@ -577,17 +577,8 @@ class PrimeMoverUserQueries
         if (isset($ret['prime_mover_export_targetid']) ) {
             $blog_id = $ret['prime_mover_export_targetid'];
         }        
-        $blog_id = (int)$blog_id;
-        
-        /**
-         * EMERSON EXPERIMENT,
-         * ASSUMING BLOG ID IS TO 1 AND THEN SAYING ITS A SINGLE SITE IS NOT ANYMORE ACCURATE SINCE VERSION 1.2.0
-         * SINCE IT CAN ALSO MEAN ITS FOR A MAIN SITE WHICH IS A MULTISITE!
-         */                    
+        $blog_id = (int)$blog_id;                    
         if (!empty($ret['prime_mover_export_type']) && 'single-site' === $this->getSystemFunctions()->generalizeExportTypeBasedOnGiven($ret)) {
-            /**
-             * export type is set & single-site, bail out
-             */
             return;
         } 
         

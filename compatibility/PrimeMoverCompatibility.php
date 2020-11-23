@@ -45,6 +45,15 @@ class PrimeMoverCompatibility
     }
     
     /**
+     * Get system checks
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemChecks
+     */
+    public function getSystemChecks()
+    {
+        return $this->getPrimeMover()->getSystemChecks();
+    }
+    
+    /**
      * Get screen options object
      * @return array
      */
@@ -99,6 +108,15 @@ class PrimeMoverCompatibility
     }
     
     /**
+     * Get progress handlers
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverProgressHandlers
+     */
+    public function getProgressHandlers()
+    {
+        return $this->getPrimeMover()->getHookedMethods()->getProgressHandlers();
+    }
+    
+    /**
      * Initialize hooks
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCompatibility::itAddsInitHooks()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCompatibility::itChecksIfHooksAreOutdated()
@@ -113,10 +131,266 @@ class PrimeMoverCompatibility
         add_filter('prime_mover_footprint_keys', [$this, 'primeMoverGenerateFootPrintKeys'], 99999, 2);
         add_filter('prime_mover_validate_site_footprint_data', [$this, 'primeMoverGenerateFootprintConfiguration'], 99999, 2);
         
-        add_filter( 'prime_mover_filter_sql_data', [$this, 'rootsPersonaFixedColumnn'], 10, 2);
-        add_filter( 'prime_mover_filter_sql_data', [$this, 'legacyMySQLCollateAdjustment'], 15, 2);
-        add_action( 'wp_loaded', [$this, 'maybeMigratePrimeMoverSettings'],1);
+        add_filter('prime_mover_filter_sql_data', [$this, 'rootsPersonaFixedColumnn'], 10, 2);
+        add_filter('prime_mover_filter_sql_data', [$this, 'legacyMySQLCollateAdjustment'], 15, 2);
+        add_action('wp_loaded', [$this, 'maybeMigratePrimeMoverSettings'],1);
+        
+        add_filter('prime_mover_before_copying_plugin', [$this, 'deactivatePluginBeforeRestore'], 10, 2);
+        add_filter('prime_mover_after_copying_plugin', [$this, 'reactivatePluginAfterRestore'], 10, 5);
+        
+        add_filter('prime_mover_before_theme_restore', [$this, 'maybeDeactivateThemeOnMainSite'], 10, 2);
+        add_filter('prime_mover_after_theme_restore', [$this, 'maybeRestoreThemeOnMainSite'], 10, 1);
+        
+        add_filter('prime_mover_before_theme_restore', [$this, 'maybePutMainSiteToMaintenance'], 99, 1);
+        add_filter('prime_mover_after_theme_restore', [$this, 'maybeRemoveMainSiteMaintenance'], 99, 1);
     } 
+    
+    /**
+     * Maybe remove maintenance
+     * @param array $ret
+     * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCompatibility::itRemovesMainSiteMaintenance() 
+     */
+    public function maybeRemoveMainSiteMaintenance($ret = [])
+    {        
+        if (!is_multisite() || !isset($ret['mainsite_maintenance_mode_enabled'])) {
+            return $ret;
+        }
+        
+        if (true === $ret['mainsite_maintenance_mode_enabled']) {
+            $mainsite_id = $this->getSystemInitialization()->getMainSiteBlogId();
+            $this->getProgressHandlers()->deleteMaintenanceOption($mainsite_id);
+            unset($ret['mainsite_maintenance_mode_enabled']);
+        }
+        
+        return $ret;        
+    }
+    
+    /**
+     * Maybe put main site to maintenance
+     * @param array $ret
+     * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCompatibility::itPutMainSiteMaintenance()
+     */
+    public function maybePutMainSiteToMaintenance($ret = [])
+    {
+        if (!is_multisite() || empty($ret['mainsite_deactivated_template']) || empty($ret['mainsite_deactivated_stylesheet'])) {
+            return $ret;
+        }
+       
+        $mainsite_id = $this->getSystemInitialization()->getMainSiteBlogId();
+        $this->getProgressHandlers()->putPublicSiteToMaintenance($mainsite_id);
+        
+        return $ret;
+    }
+    
+    /**
+     * Maybe deactivate theme on main site
+     * So it cannot cause fatal errors when theme is restored on subsite
+     * @param array $ret
+     * @param number $blog_id
+     * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCompatibility::itDeactivatesThemeOnMainSite()
+     */
+    public function maybeDeactivateThemeOnMainSite($ret = [], $blog_id = 0)
+    {
+        if (!is_multisite() || !$blog_id || empty($ret)) {
+            return $ret;
+        }
+        
+        $processed = 0;
+        if (!empty($ret['copydir_processed'])) {
+            $processed = (int)$ret['copydir_processed'];
+        }
+        if ($processed) {
+            return $ret;
+        }
+        
+        $source_template = '';
+        if (!empty($ret['imported_package_footprint']['template'])) {
+            $source_template = key($ret['imported_package_footprint']['template']);
+        }
+        
+        $source_stysheet = '';
+        if (!empty($ret['imported_package_footprint']['stylesheet'])) {
+            $source_stysheet = key($ret['imported_package_footprint']['stylesheet']);
+        }
+        
+        if (!$source_template) {
+            return $ret;
+        }
+        
+        if ($this->getSystemFunctions()->isMultisiteMainSite($blog_id)) {
+            return $ret;
+        }
+        
+        $mainsite_id = $this->getSystemInitialization()->getMainSiteBlogId();
+        if (!$mainsite_id) {
+            return $ret;
+        }
+        
+        list($mainsite_template, $mainsite_stylesheet) = $this->getSystemChecks()->getThemeOnSpecificSite($mainsite_id);
+        if (!$mainsite_template || !$mainsite_stylesheet) {
+            return $ret;
+        }
+        
+        $deactivate = false;
+        if ($mainsite_template === $source_template || $source_stysheet === $mainsite_stylesheet) {
+            $deactivate = true;
+        }
+        if (!$deactivate) {
+            return $ret;
+        }        
+        
+        do_action('prime_mover_log_processed_events', "DEACTIVATE MAIN SITE THEME BECAUSE IT CAN CONFLICT WITH RESTORE", $blog_id, 'import', __FUNCTION__, $this);       
+        $this->getSystemChecks()->deactivateThemeOnSpecificSite($mainsite_id);
+       
+        $ret['mainsite_deactivated_template'] = $mainsite_template;
+        $ret['mainsite_deactivated_stylesheet'] = $mainsite_stylesheet;
+        
+        return $ret;
+    }
+    
+    /**
+     * Maybe restore theme on main site
+     * @param array $ret
+     * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCompatibility::itMaybeRestoreThemeOnMainSite()
+     */
+    public function maybeRestoreThemeOnMainSite($ret = [])
+    {
+        if (!is_multisite()) {
+            return $ret;
+        }
+        
+        if (empty($ret['mainsite_deactivated_template']) || empty($ret['mainsite_deactivated_stylesheet'])) {
+            return $ret;
+        }
+        
+        $mainsite_id = $this->getSystemInitialization()->getMainSiteBlogId();
+        $template = $ret['mainsite_deactivated_template'];
+        $stylesheet = $ret['mainsite_deactivated_stylesheet'];     
+        
+        $this->getSystemChecks()->updateThemeOnSpecificSite($mainsite_id, $template, $stylesheet);
+        
+        unset($ret['mainsite_deactivated_template']);
+        unset($ret['mainsite_deactivated_stylesheet']);
+       
+        $ret['mainsite_maintenance_mode_enabled'] = true;
+        return $ret;
+    }
+    
+    /**
+     * Reactivate plugins after being restored
+     * @param array $import_data
+     * @param string $plugin
+     * @param number $blog_id
+     * @param array $plugins
+     * @param string $plugin_path_target
+     * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCompatibility::itReactivatesPluginAfterRestore() 
+     */
+    public function reactivatePluginAfterRestore($import_data = [], $plugin = '', $blog_id = 0, $plugins = [], $plugin_path_target = '')
+    {
+        if (!is_multisite() || !$plugin_path_target) {
+            return $import_data;
+        }
+        
+        if (empty($import_data['deactivated_plugin'])) {
+            return $import_data;
+        }
+       
+        $plugin = $import_data['deactivated_plugin']['plugin'];        
+        if (!$plugin) {
+            return $import_data;
+        }
+        
+        $network_activated = $import_data['deactivated_plugin']['network']; 
+        $mainsite_activated = $import_data['deactivated_plugin']['mainsite'];        
+        $main_site_id = $this->getSystemInitialization()->getMainSiteBlogId();        
+        $activated = false;               
+        
+        if ($mainsite_activated) {
+            
+            $this->getSystemFunctions()->switchToBlog($main_site_id);
+            $this->addUpdatedPluginHeadersToCache($plugin_path_target, $plugin);             
+            activate_plugins($plugin, '', $network_activated, true);            
+            
+            $this->getSystemFunctions()->restoreCurrentBlog();            
+            $activated = true;
+        }
+        
+        if ($activated) {
+            unset($import_data['deactivated_plugin']);
+        }
+        
+        return $import_data;
+    }
+    
+    /**
+     * Add updated plugin headers to cache to make sure this plugin is detected on plugin activation
+     * See https://developer.wordpress.org/reference/functions/activate_plugin/#more-information
+     * @param string $plugin_path_target
+     * @param string $plugin
+     */
+    protected function addUpdatedPluginHeadersToCache($plugin_path_target = '', $plugin = '')
+    {
+        $absolute_path = trailingslashit(wp_normalize_path($plugin_path_target)) . basename($plugin);
+        $new_plugin = get_plugin_data($absolute_path);
+        
+        $cache_plugins = wp_cache_get('plugins', 'plugins');
+        if (is_array($cache_plugins) && !isset($cache_plugins[$plugin])) {            
+            $cache_plugins[''][$plugin] = $new_plugin;
+            wp_cache_set( 'plugins', $cache_plugins, 'plugins' );
+        }
+    }
+    
+    /**
+     * Deactivate plugin before restore
+     * So it cannot cause fatal error when its activated
+     * while restoration is ongoing
+     * @param array $import_data
+     * @param string $plugin
+     */
+    public function deactivatePluginBeforeRestore($import_data = [], $plugin = '')
+    {
+        if (!is_multisite() || !$plugin) {
+            return $import_data;
+        }
+        
+        $network_active = false;
+        $plugin_active = false;
+        
+        if (is_plugin_active_for_network($plugin)) {
+            $network_active = true;
+            $plugin_active = true;
+        }
+       
+        $mainsite_id = $this->getSystemInitialization()->getMainSiteBlogId();
+        $this->getSystemFunctions()->switchToBlog($mainsite_id);
+     
+        if (is_plugin_active($plugin)) {
+            $plugin_active = true;
+        }
+        
+        $this->getSystemFunctions()->restoreCurrentBlog();
+        $network_deactivate = false;
+        $deactivate_called = false;
+        if ($network_active) {
+            $network_deactivate = null;
+        }
+        if ($plugin_active) {
+            deactivate_plugins($plugin, true, $network_deactivate);
+            $deactivate_called = true;
+        }        
+        
+        if (!$deactivate_called) {
+            return $import_data;
+        }
+       
+        $import_data['deactivated_plugin'] = ['plugin' => $plugin, 'network' => $network_active, 'mainsite' => $plugin_active];
+        return $import_data;        
+    }
     
     /**
      * Maybe migrate Prime Mover network settings to site meta table

@@ -813,7 +813,8 @@ class PrimeMoverImportUtilities
             }
             
             $this->getImporter()->getSystemFunctions()->enableMaintenanceDuringImport();
-            if ( ! $processed && ! $cli_retry ) {
+            if ( ! $processed && ! $cli_retry ) {               
+                $import_data = apply_filters('prime_mover_before_copying_plugin', $import_data, $plugin, $blog_id, $plugins, $plugin_path_target);
                 $this->getImporter()->getSystemFunctions()->primeMoverDoDelete($plugin_path_target);
             }
             
@@ -846,7 +847,8 @@ class PrimeMoverImportUtilities
                 list($plugins, $count) = $this->countAndUnsetPlugins($plugins, $count, $k);                
             }
             
-            $this->endLogAndDisableMaintenance($copy_directory_result, $blog_id);            
+            $this->endLogAndDisableMaintenance($copy_directory_result, $blog_id);  
+            $import_data = apply_filters('prime_mover_after_copying_plugin', $import_data, $plugin, $blog_id, $plugins, $plugin_path_target);
         }  
         if (false === $shell_mode) {
             return ['non_shell_plugins' => $plugins, 'non_shell_import_data' => $import_data];
@@ -1315,7 +1317,6 @@ class PrimeMoverImportUtilities
      * @param number $blog_id
      * @return boolean
      * @mainsitesupport_affected
-     * EMERSON EXPERIMENT
      * Since 1.2.0, its possible to have target BLog ID 1 in multisite configuration
      * It is because of the main site export/import support.
      */
@@ -1327,32 +1328,14 @@ class PrimeMoverImportUtilities
         $single_site = false;
         
         if (!empty($tar_config['prime_mover_export_type']) && 'single-site' === $tar_config['prime_mover_export_type']) {
-            
-            /**
-             * EMERSON EXPERIMENT
-             * CONFIRMED TO BE SINGLE SITE BASED ON PACKAGE EXPORT TYPE
-             */
-            /**
-             * TAR CONFIG OUTPUT POSSIBLE VALUES
-             * single-site
-             * multisite
-             */
             $single_site = true;
         } 
         
         if (!empty($tar_config['prime_mover_export_type']) && 'multisite' === $tar_config['prime_mover_export_type']) {
-            
-            /**
-             * CONFIRMED TO BE MULTISITE BASED ON PACKAGE EXPORT TYPE CHECK
-             */
             $single_site = false;
         }
         
         if (!isset($tar_config['prime_mover_export_type']) && 1 === $blog_package_id) {
-            /**
-             * PACKAGE TYPE DOES NOT EXIST, MUST BE AN OLD PACKAGE (PRE 1.2.0 PACKAGE)
-             * HOWEVER BLOG PACKAGE ID IS 1, SO IT SHOULD BE SINGLE SITE!
-             */
             $single_site = true;
         }       
         
@@ -1380,23 +1363,15 @@ class PrimeMoverImportUtilities
      * @param number $package_blog_id
      * @param array $tar_config
      * @return string
-     * EMERSON EXPERIMENT
      * Since 1.2.0, its possible to have target BLog ID 1 in multisite configuration
      * It is because of the main site export/import support.
      */
     public function getPackageType($disabled = '', $package_blog_id = 0, $tar_config = [])
     {
         if (!empty($tar_config['prime_mover_export_type'])) {
-            /**
-             * POSSIBLE VALUES
-             * single-site
-             * multisite
-             */
             return $tar_config['prime_mover_export_type'];
         }
-        /**
-         * THE REST BELOW ARE FOR BACKWARD COMPATIBILITY
-         */
+        
         $package_blog_id = (int)$package_blog_id;
         $package_type = '';
         if ('disabled' === $disabled) {

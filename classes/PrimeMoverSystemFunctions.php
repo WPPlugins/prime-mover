@@ -329,7 +329,7 @@ class PrimeMoverSystemFunctions
             $source_site_upload_path
         ];
         
-        $upload_phrase = apply_filters('prime_mover_filter_upload_phrase', $upload_phrase, $ret, $replaceables, $basic_parameters);
+        $upload_phrase = apply_filters('prime_mover_filter_upload_phrase', $upload_phrase, $ret, $replaceables, $basic_parameters, $blog_id);
         $replaceables = $upload_phrase + $replaceables;        
         return $replaceables;
     }
@@ -436,10 +436,10 @@ class PrimeMoverSystemFunctions
 
             $offset = array_search($target_key, array_keys($replaceables)) + 1;
             $replaceables = array_slice($replaceables, 0, $offset, true) +
-            array( 'scheme_replace' => array(
-                'search'  	 => $source_scheme,
-                'replace'		 => $target_site_scheme
-            ) ) +
+            ['scheme_replace' => [
+                'search' => $source_scheme,
+                'replace' => $target_site_scheme
+            ]] +
             array_slice($replaceables, $offset, null, true) ;
         }
         
@@ -788,10 +788,10 @@ class PrimeMoverSystemFunctions
                      */
                     $target_plugin_version	= $target_plugins[ $source_plugin_name ];
                     if ($target_plugin_version !== $source_version) {
-                        $pluginsDifference[ $source_plugin_name ]	= array(
+                        $pluginsDifference[ $source_plugin_name ]	= [
                                 'source' => $source_version,
                                 'target' => $target_plugin_version
-                        );
+                        ];
                     }
                 } else {
                     /**
@@ -799,10 +799,10 @@ class PrimeMoverSystemFunctions
                      */
                     $status = apply_filters('multsite_migration_targetplugin_status', '', $source_plugin_name, $source_version);
                     if ($status) {
-                        $pluginsDifference[ $source_plugin_name ]	= array(
+                        $pluginsDifference[ $source_plugin_name ] = [
                             'source' => $source_version,
                             'target' => $status
-                        );
+                        ];
                     }
                 }
             }
@@ -862,18 +862,18 @@ class PrimeMoverSystemFunctions
         }
         
         //Source array
-        $source_array	= array(
+        $source_array	= [
                 'template'			=> $source_template,
                 'stylesheet'		=> $source_stylesheet,
                 'is_using_child'	=> $source_using_child
-        );
+        ];
         
         //Target array
-        $target_array	= array(
+        $target_array	= [
                 'template'			=> $target_template,
                 'stylesheet'		=> $target_stylesheet,
                 'is_using_child'	=> $target_using_child
-        );
+        ];
 
         //Compare source and target array
         if ($source_array !== $target_array) {
@@ -886,12 +886,12 @@ class PrimeMoverSystemFunctions
             $target_parent_theme			= key($target_template);
             $target_parent_theme_version	= reset($target_template);
             
-            $themeDifference['parent']	= array(
+            $themeDifference['parent']	= [
                     'source_parent'		=> $source_parent_theme,
                     'source_version'	=> $source_parent_version,
                     'target_parent'		=> $target_parent_theme,
                     'target_version'	=> $target_parent_theme_version
-            );
+            ];
             
             //Compose output
             //Child
@@ -900,12 +900,12 @@ class PrimeMoverSystemFunctions
             $target_child_theme			= key($target_stylesheet);
             $target_child_theme_version	= reset($target_stylesheet);
                 
-            $themeDifference['child']	= array(
+            $themeDifference['child']	= [
                     'source_child'		=> $source_child_theme,
                     'source_version'	=> $source_child_version,
                     'target_child'		=> $target_child_theme,
                     'target_version'	=> $target_child_theme_version
-            );
+            ];
             
             //Using child themes
             $themeDifference['using_child_theme']['source'] = $source_using_child;
@@ -1566,10 +1566,6 @@ class PrimeMoverSystemFunctions
         $separator = '';
         
         if (is_multisite() && !$this->isMultisiteMainSite($blog_id)) {
-            /**
-             * THIS RULE IS ONLY FOR SUBSITES!
-             * MAIN SITE EXCLUDED
-             */
             $multisite = true;            
             $separator = '_';
         } 
@@ -1578,24 +1574,10 @@ class PrimeMoverSystemFunctions
             $db_prefix = $wpdb->prefix;
             $match_prefix = $db_prefix;
             
-            /**
-             * EMERSON EXPERIMENT
-             * SINCE 1.2.0 WE ALLOW EXPORT OF MULTISITE MAIN SITE.
-             * AS USUAL WE EXCLUDE USER META AND USERS TABLE OF THE MAIN SITE
-             * OTHERWISE IT WILL EXPORT ALL USERS IN THE MULTISITE!!!
-             */
-            
             if ($multisite) {
-                /**
-                 * This should exclude MAIN SITE!!!
-                 */
                 $match_prefix = $db_prefix . $blog_id;
             }
             
-            /**
-             * THIS MATCH FOR IS FOR LIKE
-             * wp_4_users and wp_4_usermeta WHICH ARE LEFT BEHIND FROM OTHER PREVIOUS MIGRATIONS
-             */
             $users_table = $match_prefix . $separator . 'users';
             $usermeta_table = $match_prefix . $separator . 'usermeta';
             $excluded = [$users_table, $usermeta_table];
@@ -1707,7 +1689,7 @@ class PrimeMoverSystemFunctions
         if (is_file($input)) {
             return $this->sha256File($input);
         } elseif (is_dir($input ) ) {
-            $files = array();
+            $files = [];
             $dir = dir($input);
             while (false !== ($file = $dir->read())) {
                 if ($file != '.' and $file != '..') {
@@ -3147,12 +3129,6 @@ class PrimeMoverSystemFunctions
      */
     public function generalizeExportTypeBasedOnGiven($export_type)
     {
-        /**
-         *EMERSON EXPERIMENT
-         *USUALLY IF $export_type is an ARRAY
-         *It's a ret structured array.
-         *
-         */
         if (is_array($export_type) && !empty($export_type['prime_mover_export_type'])) {
             $export_type = $export_type['prime_mover_export_type'];
         }
@@ -3175,12 +3151,7 @@ class PrimeMoverSystemFunctions
         global $wpdb;
         $all_tables	= [];
         
-        if ($this->isMultisiteMainSite($blog_id)) {
-            /**
-             * EMERSON EXPERIMENT
-             * This is for main site in multisite restore
-             */
-            
+        if ($this->isMultisiteMainSite($blog_id)) {            
             $target_prefix = $wpdb->prefix;
             $escaped_like = $wpdb->esc_like($target_prefix);
             $target_prefix = $escaped_like . '%';
@@ -3192,12 +3163,7 @@ class PrimeMoverSystemFunctions
             $prepared = $wpdb->prepare($db_search, $target_prefix, $regex);
             $all_tables = $wpdb->get_col($prepared);
             
-        } else {
-            /**
-             * EMERSON EXPERIMENT
-             * This is either for single site restore OR multisite subsites
-             */
-            
+        } else {           
             $specific_site_prefix	= str_replace('_', '\_', $wpdb->prefix);
             $all_tables = $wpdb->get_col("SHOW TABLES LIKE '{$specific_site_prefix}%'");
         }

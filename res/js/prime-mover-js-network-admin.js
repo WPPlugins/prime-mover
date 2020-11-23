@@ -352,69 +352,24 @@
 			 * Note that uploadspeed is in kb/s
 			 */
 			calculateChunkSizeBasedOnUploadSpeed: function(uploadspeed) {
-				/**
-				 * OK first we need to determine the upload max limits imposed by the server
-				 * This is in bytes
-				 */
 				var maximum_slice = Number( prime_mover_js_ajax_renderer.prime_mover_slice_size );
-
-				/**
-				 * Then we set theoretical 16MB as optimal maximum possible chunk size that is universally accepted to work in all conditions.
-				 * We need to convert this to pure bytes
-				 */
 				var theoretical_max = 16 * 1024 * 1024;
-
-
-				/**
-				 * Then we set practical max by default be equal to max limits imposed by server
-				 */
 				var practical_max = maximum_slice;
-
-				/**
-				 * We compare our theoretical max with the server actual limits
-				 * If theoretical max is below maximum slice, theoretical max became the practical max
-				 */
 				if (theoretical_max < maximum_slice) {
 					practical_max = theoretical_max;
 				}
 
-				/**
-				 * Then we check if upload speed test data is available
-				 */
-				if ( ! uploadspeed ) {
-					/**
-					 * No data available, we revert to slowest possible chunk size to be safe
-					 */	     			
+				if ( ! uploadspeed ) {	     			
 					return 98304;
 				}
 
-				/**
-				 * Ideal chunk size is somewhat equal to uploadspeed x 15
-				 * It takes 15 seconds to upload each chunk to the server
-				 * This makes the upload progress more responsive while creating fewer requests to server.
-				 * And less prone to timeouts, network connection errors or server overloading issues
-				 * Since it takes less time to upload each chunk based on user connection speed.
-				 * We need this converted to bytes
-				 */
 				uploadspeed = Number(uploadspeed);
 				var ideal_chunk_based_on_uploadspeed = uploadspeed * 15 * 1024;
 
-
-				/**
-				 * Now we compare this ideal chunk size with the practical max
-				 * If ideal chunk size is less than practical_max
-				 * ideal chunk size becomes the practical max since the value is realistically possible
-				 * Otherwise if ideal chunk size exceeds practical max it can cause problems.
-				 * We revert to the original default practical max.
-				 */
 				if (ideal_chunk_based_on_uploadspeed < practical_max) {
 					practical_max = ideal_chunk_based_on_uploadspeed;
 				}
 
-				/**
-				 * Finally we are done with calculations
-				 * We return the practical_max chunk size.
-				 */
 				return practical_max;
 
 			},
@@ -957,11 +912,8 @@
 			doExport: function() {
 				var export_column = '.js-prime-mover-sites-page';
 				$(export_column).on('click','input.js-prime_mover_exportbutton', function(){ 
-					/**
-					 * Here we have an export click event
-					 */					
-					var blog_id = $(this).attr("data-multisiteblogid");		
-
+									
+					var blog_id = $(this).attr("data-multisiteblogid");
 					$( "#js-prime-mover-export-dialog-confirm-" + blog_id ).dialog({
 						resizable: false,
 						height: "auto",
@@ -1058,9 +1010,7 @@
 				PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Doing boot actions..', mode, 'doBootActions');
 				PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, args, mode, 'doBootActions');
 				if ('import_restorepath' in args && args.import_restorepath) { 
-					/**
-					 * Gearbox within server restoration
-					 */
+					
 					PrimeMoverCoreJsObject.lockDownButtons(blog_id, true);
 					var restore_path = args.import_restorepath;
 					PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Restore path: ' + restore_path, mode, 'doBootActions');
@@ -1068,14 +1018,10 @@
 					PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Gearbox called and user confirms warning, firing import handler.', 'import', 'doBootActions');
 					PrimeMoverCoreJsObject.import_handler( blog_id, restore_path );  			
 				} else if (args instanceof FormData) {
-					/**
-					 * Diff processing
-					 */
+					
 					this.doDiffPostAjax(mode, blog_id, args);   			
 				} else if ('import_package_upload' in args) {
-					/**
-					 * Core restore support (upload)
-					 */
+					
 					PrimeMoverCoreJsObject.lockDownButtons(blog_id, true);
 					var the_import_package = args.import_package_upload;
 					PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Core import package upload triggered after boot.', 'import', 'doBootActions');
@@ -1083,17 +1029,13 @@
 
 					PrimeMoverCoreJsObject.user_confirms_import_to_proceed( blog_id, the_import_package );
 				} else if ('prime_mover_export_nonce' in args) {
-					/**
-					 * Core export support
-					 */
+					
 					PrimeMoverCoreJsObject.lockDownButtons(blog_id, true);
 					PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Core export support requested after boot', 'export', 'doBootActions');
 					PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, args, 'import', 'doBootActions');
 					PrimeMoverCoreJsObject.doExporterAjax(blog_id, args);
 				} else if ('import_package_url' in args) {
-					/**
-					 * Restore from remote URL gearbox support
-					 */
+					
 					PrimeMoverCoreJsObject.lockDownButtons(blog_id, true);
 					PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Gearbox restore from remote URL requested after boot', 'export', 'doBootActions');
 					PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, args, 'import', 'doBootActions');
@@ -1706,34 +1648,17 @@
 				var targetid = 0;
 				var export_type = this.getExportType(blog_id);	
 				PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Analyzed export type: ' + export_type, 'export', 'prime_mover_get_targetexport_id');
-				/**
-				 * EMERSON EXPERIMENT
-				 * TAKE NOTE THAT IT'S NOW POSSIBLE TO HAVE AN TARGET EXPORT ID OF 1 IN A MULTISITE EXPORT!!!
-				 * IF ITS A SINGLE SITE ITS 1 AUTOMATICALLY
-				 * HOWEVER IN A MULTISITE THERE IS A POSSIBILITY OF HAVING 1 AS VALUE
-				 */
+				
 				if ('single-site-export' === export_type) {
-					/**
-					 * SINGLE SITE AUTOMATICALLY RETURNS 1
-					 */
 					PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Single site export triggered', 'export', 'prime_mover_get_targetexport_id');
 					return 1;
 				}				
 				if ('multisite-export' === export_type) {
-					/**
-					 * ITS A MULTISITE EXPORT
-					 */
 					multisite_export = true;
 				}
 				if ('multisitebackup-export' === export_type) {
-					/**
-					 * ITS A MULTISITE SUBSITE BACKUP EXPORT TYPE, RETURN THE PASSED ID. THIS COULD BE 1 IN CASE MAKING BACKUPS OF MULTISITE MAIN SITE
-					 */
 					return blog_id;
 				} else if (multisite_export) {
-					/**
-					 * ITS A MULTISITE EXPORT, RETRIEVED THE TARGET BLOG ID, THIS COULD BE 1 IN CASE THE TARGET SITE IS A MULTISITE MAIN SITE.
-					 */
 					PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Multisite export triggered', 'export', 'prime_mover_get_targetexport_id');
 					var value = $("#js-prime-mover-export-targetid-" + blog_id).val();
 					PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Multisite export retrieved target ID: ' + value, 'export', 'prime_mover_get_targetexport_id');
@@ -1775,11 +1700,6 @@
 				var user_export = this.prime_mover_set_userexport_option(blog_id);
 				var dropbox_upload = this.prime_mover_set_dropbox_option(blog_id);
 				var targetexport_id = this.prime_mover_get_targetexport_id(blog_id);					
-				
-				/**
-				 * EMERSON EXPERIMENT
-				 * @since 1.2.0 ADD EXPORT TYPE AS AUTHORITATIVE WAY TO DETERMINING THE TARGET PACKAGES
-				 */
 				var export_type = this.getExportType(blog_id);
 				
 				$('#js-multisite_export_span_'+ blog_id ).html(html_ajax_loader );					
@@ -2122,10 +2042,6 @@
 			 * User confirms to proceed to the import
 			 */
 			user_confirms_import_to_proceed: function( blog_id, the_import_package ) {
-
-				/**
-				 * Overcome upload max size server limitation by uploading "slices of package" instead of a huge one.
-				 */
 				PrimeMoverCoreJsObject.processFile( the_import_package, blog_id);   		
 			},
 			/**
@@ -2408,25 +2324,15 @@
 							var missing_chunk = myObj_prime_mover_upload_status.missing_chunk;                    	                    
 							PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, 'Processing missing chunk found: ' + missing_chunk, 'import', 'send');
 
-							/**
-							 * Diagnostics and data definition.
-							 */
 							var filesize_under_process = file.size;
 							var filename_test = file.name;	                    
 							var chunks = PrimeMoverCoreJsObject.compute_canonical_total_chunks( filesize_under_process, sliceSize );	                    
 
-							/**
-							 * Re-slice again the missing chunk
-							 * Given the chunk, get its original start and end
-							 */
 							var uploadfootprint = PrimeMoverCoreJsObject[uploadId];
 							var missing_chunk_start = uploadfootprint[missing_chunk].slice_start;
+							
 							var missing_chunk_end = uploadfootprint[missing_chunk].slice_end;
-							var piece_missing_chunk = PrimeMoverCoreJsObject.slice(file, missing_chunk_start, missing_chunk_end );
-
-							/**
-							 * Re-upload the missing chunk back to server
-							 */	                    
+							var piece_missing_chunk = PrimeMoverCoreJsObject.slice(file, missing_chunk_start, missing_chunk_end );	                    
 							var missing_chunk_to_fix = missing_chunk;	                    	                    
 
 							PrimeMoverCoreJsObject.outputMissingChunkDebugLog( missing_chunk, filesize_under_process, filename_test, sliceSize, chunks, missing_chunk_start, missing_chunk_end );
@@ -2935,9 +2841,6 @@
 			 * Do diff post ajax on import
 			 */
 			doDiffPostAjax: function(mode, blog_id, args, retry_times, import_processing_times) {
-				/**
-				 * Diff processing
-				 */
 				if (typeof(retry_times) === 'undefined') {
 					retry_times = 0;
 				} 

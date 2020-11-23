@@ -836,14 +836,7 @@ class PrimeMoverExporter implements PrimeMoverExport
         $updated_prefix = $random_string . '_';
                 
         if (is_multisite() && !$this->getSystemFunctions()->isMultisiteMainSite($blogid_to_export)) {               
-                /**
-                 * EMERSON EXPERIMENT
-                 * @todo Watch out for main site exports!!!  This might not be true!
-                 * THIS SHOULD ONLY BE APPLICABLE TO MULTISITE SUBSITE
-                 *  AS THE MAIN SITE MIGHT NOT BE USING BLOG ID ITS PREFIX
-                 */
-                $updated_prefix = $updated_prefix . $blogid_to_export . '_';                
-                        
+                $updated_prefix = $updated_prefix . $blogid_to_export . '_'; 
         }
         
         $updated_prefix = strtolower($updated_prefix);

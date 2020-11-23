@@ -231,7 +231,6 @@ class PrimeMoverBackupUtilities
      * @param number $blog_id
      * @return boolean
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupUtilities::itChecksIfBlogIdIsUsable()
-     * EMERSON EXPERIMENT
      * @mainsitesupport_affected
      * 
      * Since 1.2.0, its possible to have blog ID of 1 and that is on a multisite main site.
@@ -240,32 +239,19 @@ class PrimeMoverBackupUtilities
     public function blogIsUsable($blog_id = 0)
     {
         if ( ! $blog_id ) {
-            /**
-             * Not set , obviously return false
-             */
             return false;
         }
         
         $blog_id = (int)$blog_id;
        
         if ( ! is_multisite() && 1 === $blog_id) {
-            /**
-             * Is not a multisite, this is a single site!
-             * This is only usable if the blog ID is also 1 !!!
-             */
             return true;
         }
         
         if (is_multisite() && $blog_id && get_blogaddress_by_id($blog_id)) {
-            /**
-             * This is a multisite and blog ID is greater than 1, and blog address is associated with the blog ID (including main site).
-             */
             return true;
         }
         
-        /**
-         * Everything else , not usable.
-         */
         return false;
     }
     

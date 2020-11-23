@@ -159,13 +159,6 @@ class PrimeMoverIterators extends SplHeap
      */
     private function maybeExcludeDir($excluded_dirs = [], $dir = '')
     {
-        /**
-         * EMERSON EXPERIMENT
-         * excluded dir paths are normalized paths and NO trailing slash!
-         * 
-         * BEFORE comparison or checking, make sure input value is the same format.
-         * Any $dir that should be checked should be passed and confirmed to exist with is_dir() check.
-         */
         $dir = untrailingslashit(wp_normalize_path($dir));
         return in_array($dir, $excluded_dirs, true);
     }

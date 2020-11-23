@@ -307,7 +307,7 @@ class PrimeMoverSystemCheckUtilities
      * @return boolean
      * @compatible 5.6
      */
-    public function isLegacyMultisiteBaseURL( $blog_id = 0) 
+    public function isLegacyMultisiteBaseURL($blog_id = 0) 
     {
         $legacy = false;
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {

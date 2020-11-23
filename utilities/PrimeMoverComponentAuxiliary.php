@@ -173,20 +173,10 @@ class PrimeMoverComponentAuxiliary
             return $new_parameters;
         }
         
-        /**
-         * EMERSON EXPERIMENT
-         * ON FREE VERSION, MAKE SURE WE DISPLAY UPGRADE TO PRO BY DEFAULT IF ITS A MAIN SITE
-         */
         if ($this->getSystemFunctions()->isMultisiteMainSite($blog_id) && $link_active) {
-            /**
-             * This is a main site of multisite.
-             */
-            $url = esc_url(network_admin_url( 'admin.php?page=migration-panel-settings-pricing'));
-            
-            /**
-             * Put the parameters to each variable
-             */
+            $url = esc_url(network_admin_url( 'admin.php?page=migration-panel-settings-pricing'));            
             $link_text = esc_html__('Upgrade to PRO', 'prime-mover');
+            
             $note = esc_html__('Restoring main site is a PRO feature. Please upgrade to use this feature.', 'prime-mover');
             $class = 'button';
             

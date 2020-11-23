@@ -1179,4 +1179,76 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
             do_action('prime_mover_log_processed_events', $load, $blog_id, $mode, 'computePerformanceStats', $this);
         }
     }
+    
+    /**
+     * Deactivate theme on specific site
+     * @param number $blog_id
+     */
+    public function deactivateThemeOnSpecificSite($blog_id = 0)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        if (!$blog_id) {
+            return;
+        }
+        $this->getSystemFunctions()->switchToBlog($blog_id);
+        
+        $this->getSystemFunctions()->maybeForceDeleteOptionCaches('template', true, false);
+        $this->getSystemFunctions()->maybeForceDeleteOptionCaches('stylesheet', true, false);
+        
+        delete_option('template');
+        delete_option('stylesheet');
+        
+        $this->getSystemFunctions()->restoreCurrentBlog();
+    }
+    
+    /**
+     * Get theme on specific site
+     * @param number $blog_id
+     * @return mixed[]|boolean[]|NULL[]|array[]
+     */
+    public function getThemeOnSpecificSite($blog_id = 0)
+    {
+        if (!$blog_id) {
+            return ['', ''];
+        }
+        $this->getSystemFunctions()->switchToBlog($blog_id);
+        
+        $this->getSystemFunctions()->maybeForceDeleteOptionCaches('template', true, false);
+        $this->getSystemFunctions()->maybeForceDeleteOptionCaches('stylesheet', true, false);
+        
+        $mainsite_template = get_option('template');
+        $mainsite_stylesheet = get_option('stylesheet');
+        
+        $this->getSystemFunctions()->restoreCurrentBlog();
+        
+        return [$mainsite_template, $mainsite_stylesheet];
+    }
+    
+    /**
+     * Set theme on specific site 
+     * Low level way since we don't need to execute 3rd party hooks as restore is ongoing.
+     * @param number $blog_id
+     * @param string $template
+     * @param string $stylesheet
+     */
+    public function updateThemeOnSpecificSite($blog_id = 0, $template = '', $stylesheet = '')
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        if (!$blog_id || !$template || !$stylesheet) {
+            return;
+        }
+        $this->getSystemFunctions()->switchToBlog($blog_id);
+        
+        $this->getSystemFunctions()->maybeForceDeleteOptionCaches('template', true, false);
+        $this->getSystemFunctions()->maybeForceDeleteOptionCaches('stylesheet', true, false);
+        
+        update_option('template', $template);
+        update_option('stylesheet', $stylesheet);
+        
+        $this->getSystemFunctions()->restoreCurrentBlog();
+    }
 }

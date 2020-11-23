@@ -3,9 +3,9 @@ Contributors: codexonics, freemius
 Donate link: https://codexonics.com
 Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backup, database backup, migration
 Requires at least: 4.9.8
-Tested up to: 5.5
+Tested up to: 5.6
 Requires PHP: 5.6
-Stable tag: 1.2.2
+Stable tag: 1.2.3
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -34,6 +34,7 @@ https://youtu.be/QAVVXcoQU8g
 
 *   Save tons of time during migration with the direct site to site package transfer.
 *   Move the backup location outside WordPress public directory for better security.
+*   Migrate or backup WordPress multisite main site.
 *   Encrypt WordPress database in backups for maximum data privacy.
 *   Encrypt WordPress upload files inside backup for better security.
 *   Encrypt plugin and theme files inside the backup/package for protection.
@@ -65,7 +66,7 @@ https://youtu.be/QAVVXcoQU8g
 	
 * The free version has no restriction on package size, number of websites, mode of migration (single-site or multisite will work). We don't put that kind of limitation.
 * The free version supports full WordPress multisite migration.
-* It can backup WordPress multisite sub-sites or migrate multisite (the main site not supported).
+* It can backup WordPress multisite sub-sites or migrate multisite.
 * No need to delete your WordPress installation, create/delete the database, and all other technical stuff. It will save you a lot of time.
 * This is not hosting-dependent. Prime Mover is designed to work with any hosting companies you want to work with.
 * The free version has full multisite migration functionality. This feature is usually missing in most migration plugins free version.
@@ -76,7 +77,6 @@ https://youtu.be/QAVVXcoQU8g
 * No need to worry about PHP configuration and server settings. Compatible with most default PHP server settings even in limited shared hosting. 
 * Prime Mover works with modern PHP versions 5.6 to 7.4
 * The code is following PHP-fig coding standards (standard PHP coding guidelines).
-* One of the [lowest code risk among migration plugins](https://coderisk.com/wp/plugin/prime-mover) - simply secure to use.
 * You don't need to worry about setting up users or changing user passwords after migration. It does not overwrite existing site users after migration.
 
 For more common questions, please read the [plugin FAQ listed in the developer site](https://codexonics.com/prime_mover/prime-mover/faq/).
@@ -95,6 +95,14 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.2.3 =
+
+* Fixed: Legacy main site search replace issues.
+* Fixed: Runtime error during plugin restore in multisite for some site configurations.
+* Fixed: Broken main site query for database names using hypens.
+* Fixed: Runtime error during theme restoration in multisite (for some configurations).
+* Fixed: Compatibility with WordPress 5.6
+
 = 1.2.2 =
 
 * Fixed: Outdated Freemius SDK Library.
@@ -106,11 +114,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Runtime fatal errors during restore caused by corrupted files inside WPRIME package.
 * Fixed: Search and replace URL issues in legacy multisites.
 * Fixed: Refreshed Elementor cache when migrating sites that uses Elementor plugin.
-
-= 1.2.0 =
-
-* Fixed: Incompatibility with changing process IDs due to forwarded proxy server addresses.
-* Fixed: Large readme.txt and splitted changelog to changelog.txt.
-* Fixed: Marketing improvement for the plugin.
 
 See the previous changelogs in changelog.txt

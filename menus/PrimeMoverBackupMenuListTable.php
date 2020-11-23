@@ -385,10 +385,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         if ( ! is_multisite() ) {
             unset($columns['blog_id'] );
         }
-        if ( false === apply_filters('prime_mover_is_loggedin_customer', false)) {
-            /**
-             * FREE USER !
-             */    
+        if ( false === apply_filters('prime_mover_is_loggedin_customer', false)) {    
             unset($columns['migrate'] );
         }
         return $columns;
@@ -596,10 +593,6 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     /**
      * Maybe mark site with backups in multisite
      * @param number $blog_id
-     * EMERSON EXPERIMENT
-     * This should only be applied to multisite
-     * Since 1.2.0 its psossible to have 1 as the blog ID in multisite (which could be the main site)
-     * Remove this check
      * @mainsitesupport_affected
      */
     protected function maybeMarkSiteWithBackups($blog_id = 0)
@@ -618,10 +611,6 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      * @param string $current_validated_backup_hash
      * @return []
      * @mainsitesupport_affected
-     * EMERSON EXPERIMENT
-     * Here the export target ID is saved on the archive itself in the tar config (Since WPRIME)
-     * Note that if exporting target ID is 1 does not only single site since 1.2.0
-     * Since this could be a main site export coming from a multisite and to a multisite installation.
      */
     protected function formatDataForListTableDisplay($backups = [], $blog_id = 0, $current_backup_hash = '')
     {        
@@ -836,15 +825,6 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         $link_active = true;
         
         if ('true' === $encryption_status) { 
-            /**
-             * EMERSON EXPERIMENT
-             * When user is on Free version
-             * Instead of showing deactivated link
-             * Show upgrade link to increase sales conversions!
-             * 
-             * This should work for both multisite and single site installations!
-             * 
-             */
             $note = esc_html__('Restoring encrypted package is a PRO feature. Please upgrade to restore this package.', 'prime-mover');
             $class = "button";
             $url = $this->getSystemInitialization()->getUpgradeUrl();
@@ -878,8 +858,6 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     }
     
     /**
-     * EMERSON EXPERIMENT
-     * Since 1.2.0 its possible to have a blog ID of 1 in multisite and that is the main site.
      * @mainsitesupport_affected
      * @param number $blog_id
      * @param array $tar_config
@@ -892,9 +870,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         if (!empty($tar_config['prime_mover_export_type'])) {
             return $tar_config['prime_mover_export_type'];
         }
-        /**
-         * EVERY THING BELOW IS FOR BACKWARD COMPATIBILITY ONLY
-         */
+        
         if (1 === $blog_id ) {
             return 'single-site';   
         } 

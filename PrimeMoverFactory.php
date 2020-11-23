@@ -197,7 +197,7 @@ class PrimeMoverFactory
         $download_utilities = new PrimeMoverDownloadUtilities($resume_download_stream);
         $download_utilities->initHooks();         
         
-        $search_utilities = new PrimeMoverSearchReplaceUtilities($system_initialization);
+        $search_utilities = new PrimeMoverSearchReplaceUtilities($prime_mover);
         $search_utilities->initHooks();       
         
         $backup_utilities = new PrimeMoverBackupUtilities($prime_mover);

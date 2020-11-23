@@ -436,10 +436,6 @@ class PrimeMoverArchiver
             $config['prime_mover_export_targetid'] = $ret['prime_mover_export_targetid'];
         }
         if (!empty($ret['prime_mover_export_type'])) {
-            /**
-             * EMERSON EXPERIMENT
-             * POSSIBLE VALUES: single-site / multisite
-             */
             $config['prime_mover_export_type'] = $this->getSystemChecks()->getSystemFunctions()->generalizeExportTypeBasedOnGiven($ret['prime_mover_export_type']);
         }
         $config['prime_mover_encrypted_signature'] = '';
