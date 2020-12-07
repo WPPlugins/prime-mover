@@ -517,6 +517,7 @@ class PrimeMoverSystemUtilities
      * @param string $source_plugin_name
      * @param string $source_version
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itComputesTargetPluginStatus()
      */
     public function computeTargetPluginStatus($status = '', $source_plugin_name = '', $source_version = '')
     {

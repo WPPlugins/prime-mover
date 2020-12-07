@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.6
 Requires PHP: 5.6
-Stable tag: 1.2.3
+Stable tag: 1.2.4
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -75,7 +75,7 @@ https://youtu.be/QAVVXcoQU8g
 * No messing with complicated migration settings, the free version has no settings on it. Only choose a few options to export and migrate, that's it. 
 * You can save, download, delete, and migrate packages using the management page.
 * No need to worry about PHP configuration and server settings. Compatible with most default PHP server settings even in limited shared hosting. 
-* Prime Mover works with modern PHP versions 5.6 to 7.4
+* Prime Mover works with modern PHP versions 5.6 to 8.0
 * The code is following PHP-fig coding standards (standard PHP coding guidelines).
 * You don't need to worry about setting up users or changing user passwords after migration. It does not overwrite existing site users after migration.
 
@@ -95,6 +95,13 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.2.4 =
+
+* Fixed: Fatal runtime errors with PHP 8.0.
+* Fixed: Usability issues with security configuration.
+* Fixed: Outdated automated tests.
+* Fixed: Compatibility with PHP 8.0.
+
 = 1.2.3 =
 
 * Fixed: Legacy main site search replace issues.
@@ -108,11 +115,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Outdated Freemius SDK Library.
 * Fixed: Performance issues on plugin activation for some servers.
 * Fixed: Support for main site export and import.
-
-= 1.2.1 =
-
-* Fixed: Runtime fatal errors during restore caused by corrupted files inside WPRIME package.
-* Fixed: Search and replace URL issues in legacy multisites.
-* Fixed: Refreshed Elementor cache when migrating sites that uses Elementor plugin.
 
 See the previous changelogs in changelog.txt

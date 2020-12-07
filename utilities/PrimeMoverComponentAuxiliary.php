@@ -116,19 +116,82 @@ class PrimeMoverComponentAuxiliary
     public function initHooks()
     {
         add_action('prime_mover_before_db_dump_export', [$this, 'backupControlPanelSettings'], 15);
+        add_action('prime_mover_after_db_dump_export', [$this, 'restoreControlPanelSettings'], 15); 
+        
         add_action('prime_mover_before_db_dump_export', [$this, 'backupGearBoxPackages'], 20);
         add_action('prime_mover_before_db_dump_export', [$this, 'sanitizePrimeMoverSetting'], 25);
-
-        add_action('prime_mover_after_db_dump_export', [$this, 'restoreControlPanelSettings'], 15);  
-        add_action('prime_mover_after_db_dump_export', [$this, 'restoreGearBoxPackages'], 20);         
+        add_action('prime_mover_after_db_dump_export', [$this, 'restoreGearBoxPackages'], 20); 
+                       
         add_action('prime_mover_shutdown_actions', [$this, 'restoreControlPanelSettings']);
         add_action('prime_mover_shutdown_actions', [$this, 'restoreGearBoxPackages']);
+        add_action('prime_mover_shutdown_actions', [$this, 'restoreOptionRelatedSettings']);
         
         add_action('prime_mover_before_db_processing', [$this, 'backupGearBoxPackages'], 15);
         add_action('prime_mover_after_db_processing', [$this, 'restoreGearBoxPackages'], 15);
         
+        add_action('prime_mover_before_db_processing', [$this, 'backupOptionRelatedSettings'], 45);
+        add_action('prime_mover_after_db_processing', [$this, 'restoreOptionRelatedSettings'], 45);
+        
+        add_action('prime_mover_before_db_dump_export', [$this, 'backupOptionRelatedSettings'], 45);
+        add_action('prime_mover_after_db_dump_export', [$this, 'restoreOptionRelatedSettings'], 45); 
+        
         add_filter('prime_mover_restore_backup_parameters_menu', [$this, 'noMainSiteSupportByDefault'], 10, 4);
-        add_filter('prime_mover_addnew_backupmenu', [$this, 'disableExportButtonMenuMainSite'], 10, 4);
+        add_filter('prime_mover_addnew_backupmenu', [$this, 'disableExportButtonMenuMainSite'], 10, 4);        
+    }
+
+    /**
+     * Backup option related settings
+     */
+    public function backupOptionRelatedSettings()
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        if (is_multisite()) {
+            return;
+        }
+        $current_user_id = get_current_user_id();
+        delete_user_meta($current_user_id, $this->getSystemInitialization()->getEncKeySetting());
+        $delete = false;
+        $current_filter = current_filter();
+        
+        if ('prime_mover_before_db_dump_export' === $current_filter) {
+            $delete = true;
+        }
+        
+        $options = [];
+        $options[$this->getSystemInitialization()->getImportantReadMsgSetting()] = $this->getSystemFunctions()->getSiteOption($this->getSystemInitialization()->getImportantReadMsgSetting());
+        $options[$this->getSystemInitialization()->getEncConfigDoneSetting()] = $this->getSystemFunctions()->getSiteOption($this->getSystemInitialization()->getEncConfigDoneSetting());
+        
+        if ($delete) {
+            delete_option($this->getSystemInitialization()->getImportantReadMsgSetting());
+            delete_option($this->getSystemInitialization()->getEncConfigDoneSetting());
+        }
+        
+        update_user_meta($current_user_id, $this->getSystemInitialization()->getEncKeySetting(), $options);
+    }
+    
+    /**
+     * Restore gearbox packages after dB processing
+     */
+    public function restoreOptionRelatedSettings()
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        if (is_multisite()) {
+            return;
+        }
+        $current_user_id = get_current_user_id();
+        $options = get_user_meta($current_user_id, $this->getSystemInitialization()->getEncKeySetting(), true);
+        if (!is_array($options) || empty($options)) {
+            return;
+        }
+        
+        foreach ($options as $option_name => $option_value) {
+            $this->getSystemFunctions()->updateSiteOption($option_name, $option_value, true);
+        }
+        delete_user_meta($current_user_id, $this->getSystemInitialization()->getEncKeySetting());
     }
     
     /**

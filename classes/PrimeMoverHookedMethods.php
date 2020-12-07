@@ -94,6 +94,7 @@ class PrimeMoverHookedMethods
      * @param array $column_headers
      * @return array $column_headers
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itAddsPrimeMoverNetworkColumn() 
      */
     public function primeMoverAddNetworkColumn($column_headers = [])
     {
@@ -115,6 +116,7 @@ class PrimeMoverHookedMethods
      * Get blog address
      * @param number $blog_id
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itGetsBlogAddress()
      */
     private function getBlogAddress($blog_id = 0)
     {
@@ -131,6 +133,7 @@ class PrimeMoverHookedMethods
      * @param string $column_name
      * @param number $blog_id
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itChecksIfColumnMatched()
      */
     private function isColumnsMatched($mode = 'export', $column_name = '', $blog_id = 0)
     {
@@ -139,15 +142,7 @@ class PrimeMoverHookedMethods
             return false;
         }
         $column_check = $columns[$mode];
-        
-        /**
-         * AT THIS POINT, everyTHING IS MULTISITE
-         */
         if ($column_check !== $column_name || !$blog_id) {
-            /**
-             * Column name does not match, so as blog ID is not defined
-             * we return false here
-             */
             return false;
         }
         return true;
@@ -158,7 +153,8 @@ class PrimeMoverHookedMethods
      * @param string $column_name
      * @param number $blog_id
      * @return boolean
-     * @mainsitesupport_affected
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itFiltersLoadMigrationSection()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsTrueIfSingleSiteLoadMigrationSection()
      */
     private function maybeLoadMigrationSection($column_name = '', $blog_id = 0, $mode = 'export')
     {
@@ -233,6 +229,7 @@ class PrimeMoverHookedMethods
      * Generate export button text
      * @param number $blog_id
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itGeneratesExportButtonText()
      */
     private function generateExportButtonText($blog_id = 0)
     {
@@ -628,9 +625,17 @@ class PrimeMoverHookedMethods
             return;
         }
         $current_screen = get_current_screen();
-        
+        $load = false;
         if ( $this->getSystemFunctions()->maybeLoadAssetsOnDashboard($current_screen ) ) {
             remove_all_actions( 'admin_notices' );
+            $load = true;
+        }
+        if ($load) {
+            if (is_multisite()) {
+                do_action("prime_mover_network_admin_notices");  
+            } else {
+                do_action("prime_mover_admin_notices");
+            }
         }
     }
     

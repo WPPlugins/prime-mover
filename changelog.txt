@@ -2,6 +2,12 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.2.1 =
+
+* Fixed: Runtime fatal errors during restore caused by corrupted files inside WPRIME package.
+* Fixed: Search and replace URL issues in legacy multisites.
+* Fixed: Refreshed Elementor cache when migrating sites that uses Elementor plugin.
+
 = 1.2.0 =
 
 * Fixed: Incompatibility with changing process IDs due to forwarded proxy server addresses.

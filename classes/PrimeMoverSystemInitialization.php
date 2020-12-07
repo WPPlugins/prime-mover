@@ -172,6 +172,15 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /** @var string */
     private $prime_mover_cli_master_tmp_files;
     
+    /** @var string */
+    private $prime_mover_user_enc_key_settings;
+    
+    /** @var string */
+    private $prime_mover_user_read_important_message;
+    
+    /** @var string */
+    private $prime_mover_default_encryption_setup_done;
+    
     /**
      * Constructor
      * @param PrimeMoverSystemAuthorization $system_authorization
@@ -225,6 +234,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->controlpanelsettings = 'prime_mover_control_panel_settings';
         $this->error_log_file = 'prime_mover_error.log';  
         $this->current_gearbox_packages = 'prime_mover_current_gearbox_packages';
+        
         $this->prime_mover_current_settings = 'prime_mover_current_settings';
         $this->signature_file = 'signature.enc';
         $this->media_encrypted_signature = 'media.enc';
@@ -232,6 +242,10 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->prime_mover_backups_menu = 'prime_mover_backups_menu';
         $this->prime_mover_gearbox_backups = 'prime_mover_gearbox_backups';
         $this->prime_mover_backup_markup_version = 'prime_mover_backup_markup_version';
+        
+        $this->prime_mover_user_enc_key_settings = 'prime_mover_user_enc_key_settings';
+        $this->prime_mover_user_read_important_message = 'prime_mover_user_read_important_message';
+        $this->prime_mover_default_encryption_setup_done = 'prime_mover_default_encryption_setup_done';
         
         $this->prime_mover_ajax_actions = [
             'prime_mover_process_export' => 'primeMoverExportProcessor',
@@ -302,6 +316,33 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             'importing_plugins_started',
             'unzipping_main_directory_started'           
         ];
+    }
+    
+    /**
+     * Get enc key setting
+     * @return string
+     */
+    public function getEncKeySetting()
+    {
+        return $this->prime_mover_user_enc_key_settings;
+    }
+    
+    /**
+     * Get important read msg setting
+     * @return string
+     */
+    public function getImportantReadMsgSetting()
+    {
+        return $this->prime_mover_user_read_important_message;
+    }
+    
+    /**
+     * Get enc config done setting
+     * @return string
+     */
+    public function getEncConfigDoneSetting()
+    {
+        return $this->prime_mover_default_encryption_setup_done;
     }
     
     /**
@@ -581,8 +622,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Get dB encryption key from wp-config.php
      * @return string
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverImporter::itImportsEncryptedDbIfAllSet()
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itReturnsEmptyStringWhenNoEncryptionKeySet()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsDbEncryptionKey()
      */
     public function getDbEncryptionKey()
     {        
@@ -590,7 +630,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         if ( ! defined('PRIME_MOVER_DB_ENCRYPTION_KEY') ) {
             return $ret;
         }
-        $key = trim(PRIME_MOVER_DB_ENCRYPTION_KEY);
+        $key = trim(PRIME_MOVER_DB_ENCRYPTION_KEY);        
         if (empty($key)) {            
             return '';
         }
@@ -954,7 +994,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * @see PrimeMoverSystemInitialization::primeMoverCreateFolder()
      * Hooked to `init`
      * @compatible 5.6
-     * @tested TestMigrationSystemInitialization::itCreatesPrimeMoverFolder()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itCreatesPrimeMoverFolder()
      */
     public function primeMoverCreateFolder()
     {

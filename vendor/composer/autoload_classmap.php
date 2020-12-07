@@ -43,6 +43,7 @@ return array(
     'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverDownloadSecurity' => $baseDir . '/engines/prime-mover-panel/helpers/PrimeMoverDownloadSecurity.php',
     'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverDropBoxSettings' => $baseDir . '/engines/prime-mover-panel/helpers/PrimeMoverDropBoxSettings.php',
     'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverDropBoxUploadProgress' => $baseDir . '/engines/prime-mover-flywheel/helpers/PrimeMoverDropBoxUploadProgress.php',
+    'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverEncryptionKeyHandler' => $baseDir . '/engines/prime-mover-panel/helpers/PrimeMoverEncryptionKeyHandler.php',
     'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverExcludedPlugins' => $baseDir . '/engines/prime-mover-panel/helpers/PrimeMoverExcludedPlugins.php',
     'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverExcludedUploads' => $baseDir . '/engines/prime-mover-panel/helpers/PrimeMoverExcludedUploads.php',
     'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverGearBoxDownloadProgress' => $baseDir . '/engines/prime-mover-gearbox/helpers/PrimeMoverGearBoxDownloadProgress.php',

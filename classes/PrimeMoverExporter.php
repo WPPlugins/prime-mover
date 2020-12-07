@@ -387,6 +387,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * Get themes to export
      * @param array $ret
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itGetsThemesToExport()
      */
     public function getThemesToExport($ret = [])
     {
@@ -798,6 +799,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * {@inheritDoc}
      * @see \Codexonics\PrimeMoverFramework\interfaces\PrimeMoverExport::multisiteCreateFoldername()
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itCreatesFolderName() 
      * 
      */
     public function multisiteCreateFoldername($blogid_to_export = 0, $original_id = 0)

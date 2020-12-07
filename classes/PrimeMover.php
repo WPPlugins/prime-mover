@@ -470,30 +470,18 @@ class PrimeMover
     }
     
     /**
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itInitializesCliMustUsePlugin()
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itDoesNotInitializeMustUseIfNotAuthorized()
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itDoesNotInitializeMustUseIfNoExecFunctions()
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itDoesNotUpdateScriptIfAlreadyUpdated()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itInitializeCliMustUsePlugin() 
      */
     public function initializeCliMustUsePlugin()
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        if (! $this->getExporter()->getCliArchiver()->maybeArchiveMediaByShell()) {
-            return;
-        }
         $must_use_cli_script = $this->getSystemInitialization()->getCliMustUsePluginPath();
-        if ($this->getSystemFunctions()->nonCachedFileExists($must_use_cli_script) && $this->getSystemFunctions()->getMd5File($must_use_cli_script) === $this->getSystemFunctions()->getMd5File(PRIME_MOVER_MUST_USE_PLUGIN_SCRIPT)) {
+        if (!$this->getSystemFunctions()->nonCachedFileExists($must_use_cli_script)) {
             return;
         }
-        global $wp_filesystem;
-        if ( ! $this->getSystemFunctions()->isWpFileSystemUsable($wp_filesystem)) {
-            return;
-        }
-        if (wp_mkdir_p(WPMU_PLUGIN_DIR)) {
-            $wp_filesystem->copy(PRIME_MOVER_MUST_USE_PLUGIN_SCRIPT, $must_use_cli_script, true);
-        }
+        $this->getSystemFunctions()->primeMoverDoDelete($must_use_cli_script, true);
     }
     
     /************

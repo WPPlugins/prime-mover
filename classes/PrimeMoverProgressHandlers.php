@@ -237,6 +237,7 @@ class PrimeMoverProgressHandlers
     
     /**
      * Maintenance mode control
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itImplementsMaintenanceModeControl() 
      */
     public function maintenanceModeControl()
     {

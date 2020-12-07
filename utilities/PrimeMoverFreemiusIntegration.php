@@ -370,20 +370,10 @@ class PrimeMoverFreemiusIntegration
         <div class="wrap">
           <div class="card">
           <h2><?php esc_html_e( 'Getting Started', 'prime-mover' ); ?></h2>
-               <div class="notice-large highlight">
-                    <?php if ($this->isCustomer() && ! defined('PRIME_MOVER_DB_ENCRYPTION_KEY')) : ?>
-                          <p><?php printf( esc_html__( 'Thank you for using %s ! This version includes encryption support which you can optionally enable by adding this constant to your wp-config.php :', 
-                            'prime-mover' ), "<strong>$plan</strong>" );?></p>
-                          <p><code>define('PRIME_MOVER_DB_ENCRYPTION_KEY', 'YOUR_ENCRYPTION_KEY')</code></p>   
-                          <p><strong><?php esc_html_e( 'It is recommended to add the same encryption keys to all of your sites wp-config.php', 'prime-mover' ); ?></strong>.</p>  
-                          <p><?php printf( esc_html__( 'To start creating backups / packages, go to %s', 'prime-mover' ), $target );?> : </p>               
-                    <?php else : ?>
-                          <p><?php printf( esc_html__( 'Thank you for using %s ! Start migrating now by going to %s', 'prime-mover' ), "<strong>$plan</strong>", $target );?> : </p>                     
-                    <?php endif;?>
-
+               <div class="notice-large highlight">                    
+                   <p><?php printf( esc_html__( 'Thank you for using %s ! Start migrating now by going to %s', 'prime-mover' ), "<strong>$plan</strong>", $target );?> : </p> 
                </div>                                      
-                     <p><a href="<?php echo esc_url($migration_tools);?>" class="button button-primary"><?php printf( esc_html__('Go to %s', 'prime-mover'), $target); ?></a></p>                  
-                     
+               <p><a href="<?php echo esc_url($migration_tools);?>" class="button button-primary"><?php printf( esc_html__('Go to %s', 'prime-mover'), $target); ?></a></p>                     
          <h2><?php esc_html_e( 'Packages', 'prime-mover' ); ?></h2> 
               <?php 
               $backups_menu_url = $this->getSystemFunctions()->getBackupMenuUrl();

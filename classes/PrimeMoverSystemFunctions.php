@@ -3005,6 +3005,7 @@ class PrimeMoverSystemFunctions
     /**
      * Checks if file resides in export dir given filepath
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfFileResidesInExportDir()
      */
     public function isFileResideInExportDir($filepath = '')
     {
@@ -3026,6 +3027,7 @@ class PrimeMoverSystemFunctions
      * @param number $index
      * @param number $data
      * @return SplFixedArray
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itAddsNewElementToSplFixedArray()
      */
     public function addNewElement(SplFixedArray $array, $index = 0, $data = 0)
     {
@@ -3048,6 +3050,7 @@ class PrimeMoverSystemFunctions
      * @param string $theme
      * @return string
      * @compatible 5.6
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsThemeFullPath()
      */
     public function getThemeFullPath($theme = '', $exist_check = true)
     {
@@ -3068,6 +3071,7 @@ class PrimeMoverSystemFunctions
      * Get site title given blog ID
      * @param number $blog_id
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsSiteTitleGivenBlogId()
      */
     public function getSiteTitleGivenBlogId($blog_id = 0)
     {
@@ -3082,6 +3086,7 @@ class PrimeMoverSystemFunctions
      * Check if sha256 string
      * @param string $string
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfShaString()
      */
     public function isShaString($string = '', $mode = 256)
     {
@@ -3096,6 +3101,7 @@ class PrimeMoverSystemFunctions
     /**
      * Unlink file wrapper, not recursive.
      * @param string $path
+     * @codeCoverageIgnore
      */
     public function unLink($path = '')
     {
@@ -3109,6 +3115,7 @@ class PrimeMoverSystemFunctions
      * It checks if multisite main site
      * @param number $blog_id
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfMultisiteMainSite()
      */
     public function isMultisiteMainSite($blog_id = 0)
     {
@@ -3126,6 +3133,7 @@ class PrimeMoverSystemFunctions
      * @param mixed $export_type
      * @return string
      * Possible values, non-translatable: single-site / multisite
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGeneralizeExportTypeBasedOnGiven()
      */
     public function generalizeExportTypeBasedOnGiven($export_type)
     {
@@ -3143,6 +3151,7 @@ class PrimeMoverSystemFunctions
      * Get tables for replacement
      * @mainsitesupport_affected
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsTableForReplacement()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsTableForReplaceOnMainSite() 
      * @param number $blog_id
      * @return mixed|NULL|array
      */
@@ -3175,6 +3184,7 @@ class PrimeMoverSystemFunctions
      * Multisite Main site Table Query
      * @param string $db
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetstMultisiteMainSiteTableQuery()
      */
     public function getMultisiteMainSiteTableQuery($db = '')
     {

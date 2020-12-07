@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInitea61b7fe7eb34f17a15f4893df6a00d7
+class ComposerStaticInit8fdd65b9c210b2aa434de13df109fc63
 {
     public static $files = array (
         'ac949ce40a981819ba132473518a9a31' => __DIR__ . '/..' . '/wp-cli/wp-config-transformer/src/WPConfigTransformer.php',
@@ -70,6 +70,7 @@ class ComposerStaticInitea61b7fe7eb34f17a15f4893df6a00d7
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverDownloadSecurity' => __DIR__ . '/../..' . '/engines/prime-mover-panel/helpers/PrimeMoverDownloadSecurity.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverDropBoxSettings' => __DIR__ . '/../..' . '/engines/prime-mover-panel/helpers/PrimeMoverDropBoxSettings.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverDropBoxUploadProgress' => __DIR__ . '/../..' . '/engines/prime-mover-flywheel/helpers/PrimeMoverDropBoxUploadProgress.php',
+        'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverEncryptionKeyHandler' => __DIR__ . '/../..' . '/engines/prime-mover-panel/helpers/PrimeMoverEncryptionKeyHandler.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverExcludedPlugins' => __DIR__ . '/../..' . '/engines/prime-mover-panel/helpers/PrimeMoverExcludedPlugins.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverExcludedUploads' => __DIR__ . '/../..' . '/engines/prime-mover-panel/helpers/PrimeMoverExcludedUploads.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverGearBoxDownloadProgress' => __DIR__ . '/../..' . '/engines/prime-mover-gearbox/helpers/PrimeMoverGearBoxDownloadProgress.php',
@@ -128,9 +129,9 @@ class ComposerStaticInitea61b7fe7eb34f17a15f4893df6a00d7
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInitea61b7fe7eb34f17a15f4893df6a00d7::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInitea61b7fe7eb34f17a15f4893df6a00d7::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInitea61b7fe7eb34f17a15f4893df6a00d7::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit8fdd65b9c210b2aa434de13df109fc63::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit8fdd65b9c210b2aa434de13df109fc63::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit8fdd65b9c210b2aa434de13df109fc63::$classMap;
 
         }, null, ClassLoader::class);
     }
