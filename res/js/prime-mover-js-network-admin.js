@@ -1198,6 +1198,18 @@
 								max: response.total_upload_size,
 							});   	 				
 						}  	 			 
+					} else if ('uploading_to_gdrive' === status) {
+						if ( false === PrimeMoverCoreJsObject[refreshid] ) {
+							return;
+						} 	           	    
+						if ('total_upload_size' in response && 'ongoing_size' in response) {
+							var progress_span_selector = '#js-multisite_export_progress_span_'+ blog_id;
+							$(progress_span_selector).html( prime_mover_js_ajax_renderer.prime_mover_gdrive_upload_progress_text + '..<progress title"' + prime_mover_js_ajax_renderer.prime_mover_gdrive_upload_progress + '" value="0"></progress>');     	 				;
+							$(progress_span_selector + ' progress').attr({
+								value: response.ongoing_size,
+								max: response.total_upload_size,
+							});   	 				
+						}  	 			 
 					} else {
 						if ( false === PrimeMoverCoreJsObject[refreshid] ) {
 							return;
@@ -1612,7 +1624,7 @@
 			/**
 			 * Set user export options if set
 			 */
-			prime_mover_set_userexport_option: function( blog_id ) {
+			prime_mover_set_userexport_option: function(blog_id) {
 				var userexport = false;
 				if( ! $(".js-prime-mover-userexport_class").length){    			
 					return userexport;    			
@@ -1628,7 +1640,7 @@
 			/**
 			 * Set dropbox export option if set
 			 */
-			prime_mover_set_dropbox_option: function( blog_id ) {
+			prime_mover_set_dropbox_option: function(blog_id) {
 				var dropbox_upload = false;
 				if( ! $(".js-prime_mover_dropbox_class").length){    			
 					return dropbox_upload;    			
@@ -1639,6 +1651,20 @@
 				}
 				return dropbox_upload;    		
 			}, 
+			/**
+			 * Set GDrive export option if set
+			 */
+			prime_mover_set_gdrive_option: function(blog_id) {
+				var gdrive_upload = false;
+				if( ! $(".js-prime_mover_gdrive_class").length){    			
+					return gdrive_upload;    			
+				}
+				var gdrive_selector = 'input#js-prime-mover-savetogdrive-' + blog_id;
+				if ($(gdrive_selector).is(':checked')) {
+					gdrive_upload = true;
+				}
+				return gdrive_upload; 				
+			},
 			/**
 			 * Set export id based on export type
 			 * @mainsitesupport_affected
@@ -1699,6 +1725,7 @@
 				
 				var user_export = this.prime_mover_set_userexport_option(blog_id);
 				var dropbox_upload = this.prime_mover_set_dropbox_option(blog_id);
+				var gdrive_upload = this.prime_mover_set_gdrive_option(blog_id);
 				var targetexport_id = this.prime_mover_get_targetexport_id(blog_id);					
 				var export_type = this.getExportType(blog_id);
 				
@@ -1713,6 +1740,7 @@
 						prime_mover_encrypt_db: encryption_on,
 						prime_mover_userexport_setting: user_export,
 						prime_mover_dropbox_upload: dropbox_upload,
+						prime_mover_gdrive_upload: gdrive_upload,
 						prime_mover_export_targetid: targetexport_id,
 						prime_mover_export_type: export_type
 				};		    	

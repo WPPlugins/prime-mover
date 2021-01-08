@@ -2,6 +2,12 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.2.2 =
+
+* Fixed: Outdated Freemius SDK Library.
+* Fixed: Performance issues on plugin activation for some servers.
+* Fixed: Support for main site export and import.
+
 = 1.2.1 =
 
 * Fixed: Runtime fatal errors during restore caused by corrupted files inside WPRIME package.

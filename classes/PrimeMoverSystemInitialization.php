@@ -181,6 +181,18 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /** @var string */
     private $prime_mover_default_encryption_setup_done;
     
+    /** @var object */
+    private $gdrive_client;
+    
+    /** @var string */
+    private $gdrive_authurl;
+    
+    /** @var object */
+    private $gdrive_service;
+    
+    /** @var string */
+    private $gDriveFileId;
+    
     /**
      * Constructor
      * @param PrimeMoverSystemAuthorization $system_authorization
@@ -246,6 +258,10 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->prime_mover_user_enc_key_settings = 'prime_mover_user_enc_key_settings';
         $this->prime_mover_user_read_important_message = 'prime_mover_user_read_important_message';
         $this->prime_mover_default_encryption_setup_done = 'prime_mover_default_encryption_setup_done';
+        $this->gdrive_client = null;
+        $this->gdrive_authurl = '';
+        $this->gdrive_service = null;
+        $this->gDriveFileId = '';
         
         $this->prime_mover_ajax_actions = [
             'prime_mover_process_export' => 'primeMoverExportProcessor',
@@ -316,6 +332,75 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             'importing_plugins_started',
             'unzipping_main_directory_started'           
         ];
+    }
+    
+    /**
+     * Sets Gdrive File ID
+     * @param string $gdrive_fileid
+     */
+    public function setsGdriveFileId($gdrive_fileid = '')
+    {
+        $this->gDriveFileId = $gdrive_fileid;
+    }
+    
+    /**
+     * Gets Gdrive FileId
+     * @return boolean
+     */
+    public function gDriveFileId()
+    {
+        return $this->gDriveFileId;
+    }
+    
+    /**
+     * Gets Gdrive service
+     * @return object|NULL|string
+     */
+    public function getGDriveService()
+    {
+        return $this->gdrive_service;
+    }
+    
+    /**
+     * Sets Gdrive service
+     */
+    public function setGDriveService($service = null)
+    {
+        $this->gdrive_service = $service;
+    }
+    
+    /**
+     * Sets Gdrive Auth URL
+     * @param string $authurl
+     */
+    public function setGdriveAuthUrl($authurl = '')
+    {
+        $this->gdrive_authurl = $authurl;
+    }
+    
+    /**
+     * Gets Gdrive auth URL
+     * @return string
+     */
+    public function getGdriveAuthUrl()
+    {
+        return $this->gdrive_authurl;
+    }
+    
+    /**
+     * Sets Google Drive client
+     */
+    public function setGdriveClient($client = null)
+    {
+        $this->gdrive_client = $client;
+    }
+    
+    /**
+     * Gets Google Drive Client
+     */
+    public function getGDriveClient()
+    {
+        return $this->gdrive_client;
     }
     
     /**

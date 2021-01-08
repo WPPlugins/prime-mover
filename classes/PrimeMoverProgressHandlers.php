@@ -118,12 +118,14 @@ class PrimeMoverProgressHandlers
         add_action('prime_mover_shutdown', [$this,'primeMoverDeleteDownloadSizeId'], 10, 2);
         add_action('prime_mover_shutdown', [$this,'primeMoverDeleteDownloadTmpFileId'], 10, 2);
         add_action('prime_mover_shutdown', [$this,'primeMoverDeleteUploadDropBoxSize'], 10, 2);
+        add_action('prime_mover_shutdown', [$this,'primeMoverDeleteUploadGdriveSize'], 10, 2);        
         add_action('prime_mover_shutdown', [$this,'primeMoverDeleteMaintenanceOption'], 10, 2);
         add_action('prime_mover_shutdown', [$this,'primeMoverDeleteAssemblyOption'], 10, 2);
         add_action('prime_mover_shutdown', [$this,'primeMoverDeleteAssembledOption'], 10, 2);
         add_action('prime_mover_shutdown', [$this,'primeMoverDeleteUploadProgressOption'], 10, 2);
         add_action('prime_mover_shutdown', [$this,'primeMoverDeleteUserProgressMeta'], 10, 2);
         add_action('prime_mover_shutdown', [$this,'deleteCliTmpFiles'], 10, 1);
+        
         /**
          * On boot-up progress hooks
          */
@@ -136,6 +138,7 @@ class PrimeMoverProgressHandlers
         add_action('prime_mover_bootup', [$this,'primeMoverDeleteDownloadSizeId'], 10, 2);
         add_action('prime_mover_bootup', [$this,'primeMoverDeleteDownloadTmpFileId'], 10, 2);
         add_action('prime_mover_bootup', [$this,'primeMoverDeleteUploadDropBoxSize'], 10, 2);
+        add_action('prime_mover_bootup', [$this,'primeMoverDeleteUploadGdriveSize'], 10, 2);        
         add_action('prime_mover_bootup', [$this,'primeMoverDeleteMaintenanceOption'], 10, 2);
         add_action('prime_mover_bootup', [$this,'primeMoverDeleteAssemblyOption'], 10, 2);
         add_action('prime_mover_bootup', [$this,'primeMoverDeleteAssembledOption'], 10, 2);
@@ -217,6 +220,7 @@ class PrimeMoverProgressHandlers
         $args['prime_mover_dropbox_upload_progress'] = esc_attr__('Upload Dropbox progress', 'prime-mover');
         $args['prime_mover_file_transfer_progress'] = esc_attr__('File transfer progress', 'prime-mover');
         $args['prime_mover_overall_percent_progress'] = esc_attr__('Overall percent progress', 'prime-mover');
+        $args['prime_mover_gdrive_upload_progress'] = esc_attr__('Upload Google Drive progress', 'prime-mover');
         
         return $args;
     }
@@ -268,6 +272,8 @@ class PrimeMoverProgressHandlers
     
     /**
      * Checks status of public maintenance
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itChecksIfNowPublicMaintenance()
+     * @param number $blog_id
      * @return boolean
      */
     public function isNowPublicMaintenance($blog_id = 0)
@@ -287,6 +293,7 @@ class PrimeMoverProgressHandlers
      * Delete maintenance option
      * @param number $process_id
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeletesMaintenanceOption()
      */
     public function primeMoverDeleteMaintenanceOption($process_id = 0, $blog_id = 0)
     {
@@ -297,6 +304,7 @@ class PrimeMoverProgressHandlers
      * Delete assembly option on boot
      * @param number $process_id
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeletesAssemblyOption()
      */
     public function primeMoverDeleteAssemblyOption($process_id = 0, $blog_id = 0)
     {
@@ -308,6 +316,7 @@ class PrimeMoverProgressHandlers
      * Delete assembled option on boot
      * @param number $process_id
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeletesAssembledOption()
      */
     public function primeMoverDeleteAssembledOption($process_id = 0, $blog_id = 0)
     {
@@ -316,6 +325,7 @@ class PrimeMoverProgressHandlers
     }
     
     /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeletesUploadProgressOption()
      * Delete upload progress option on boot
      * @param number $process_id
      * @param number $blog_id
@@ -328,6 +338,7 @@ class PrimeMoverProgressHandlers
     
     /**
      * Remove public maintenance mode on runtime errors
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itRemovesPublicMaintenanceOnRuntimeErrors()
      */
     public function removePublicMaintenanceOnRunTimeErrors()
     {
@@ -338,6 +349,7 @@ class PrimeMoverProgressHandlers
     /**
      * Delete maintenance option
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeletesMaintenanceOptionInDb() 
      */
     public function deleteMaintenanceOption($blog_id = 0)
     {
@@ -350,6 +362,7 @@ class PrimeMoverProgressHandlers
      * When doing migrations or site restoration.
      * Make sure the public page of the site is showing its under maintenance
      * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itPutsPublicSiteToMaintenance()
      */
     public function putPublicSiteToMaintenance($blog_id = 0)
     {
@@ -363,6 +376,7 @@ class PrimeMoverProgressHandlers
     
     /**
      * Reactivate all plugins when user rejects diff
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itReactivatesAllPlugins() 
      */
     public function primeMoverReactivateAllPlugins($delete_tmpfile_post = [])
     {
@@ -856,7 +870,7 @@ class PrimeMoverProgressHandlers
         $option = 'download_' . $import_id;
         delete_site_option($option);    
         
-        do_action('prime_mover_log_processed_events', "Deleted download result ID: $option", $blog_id, 'import', 'primeMoverDeleteDownloadResultId', $this);        
+        do_action('prime_mover_log_processed_events', "Deleted download result ID: $option", $blog_id, 'import', __FUNCTION__, $this);        
     }
     
     /**
@@ -870,7 +884,7 @@ class PrimeMoverProgressHandlers
         $export_result_id = 'export_' . $export_id;
         
         delete_site_option($export_result_id); 
-        do_action('prime_mover_log_processed_events', "Deleted export result ID: $export_id", $blog_id, 'export', 'primeMoverDeleteExportResultId', $this);
+        do_action('prime_mover_log_processed_events', "Deleted export result ID: $export_id", $blog_id, 'export', __FUNCTION__, $this);
     }
     
     /**
@@ -883,7 +897,7 @@ class PrimeMoverProgressHandlers
     {
         $import_result_id = 'import_' . $import_id;
         delete_site_option($import_result_id);
-        do_action('prime_mover_log_processed_events', "Deleted import result ID:  $import_result_id", $blog_id, 'import', 'primeMoverDeleteImportResultId', $this);
+        do_action('prime_mover_log_processed_events', "Deleted import result ID:  $import_result_id", $blog_id, 'import', __FUNCTION__, $this);
     }
     
     /**
@@ -896,7 +910,7 @@ class PrimeMoverProgressHandlers
     public function primeMoverDeleteImportId($import_id = 0, $blog_id = 0)
     {
         delete_site_option($import_id);
-        do_action('prime_mover_log_processed_events', "Deleted import ID:  $import_id", $blog_id, 'import', 'primeMoverDeleteImportId', $this);
+        do_action('prime_mover_log_processed_events', "Deleted import ID:  $import_id", $blog_id, 'import', __FUNCTION__, $this);
     }
     
     /**
@@ -910,7 +924,7 @@ class PrimeMoverProgressHandlers
     public function primeMoverDeleteExportId($export_id = 0, $blog_id = 0)
     {        
         delete_site_option($export_id);
-        do_action('prime_mover_log_processed_events', "Deleted export ID:  $export_id", $blog_id, 'export', 'primeMoverDeleteExportId', $this);
+        do_action('prime_mover_log_processed_events', "Deleted export ID:  $export_id", $blog_id, 'export', __FUNCTION__, $this);
     }
     
     /**
@@ -924,7 +938,7 @@ class PrimeMoverProgressHandlers
         $option = 'download_size_' . $import_id;
         delete_site_option($option);
         
-        do_action('prime_mover_log_processed_events', "Deleted download size ID: $option", $blog_id, 'import', 'primeMoverDeleteDownloadSizeId', $this);         
+        do_action('prime_mover_log_processed_events', "Deleted download size ID: $option", $blog_id, 'import', __FUNCTION__, $this);         
     }
     
     /**
@@ -938,9 +952,22 @@ class PrimeMoverProgressHandlers
         $option = 'dropboxupload_size_' . $export_id;
         delete_site_option($option);
         
-        do_action('prime_mover_log_processed_events', "Deleted dropbox upload size ID: $option", $blog_id, 'export', 'primeMoverDeleteUploadDropBoxSize', $this);
+        do_action('prime_mover_log_processed_events', "Deleted dropbox upload size ID: $option", $blog_id, 'export', __FUNCTION__, $this);
     }
  
+    /**
+     * Delete dropbox upload size ID
+     * @param number $export_id
+     * @param number $blog_id
+     */
+    public function primeMoverDeleteUploadGdriveSize($export_id = 0, $blog_id = 0)
+    {
+        $option = 'gdriveupload_size_' . $export_id;
+        delete_site_option($option);
+        
+        do_action('prime_mover_log_processed_events', "Deleted GDrive upload size ID: $option", $blog_id, 'export', __FUNCTION__, $this);
+    }
+    
     /**
      * Delete download tmp file ID
      * @param number $import_id
@@ -952,7 +979,7 @@ class PrimeMoverProgressHandlers
         $option = 'download_tmp_path_' . $import_id;
         delete_site_option($option);
         
-        do_action('prime_mover_log_processed_events', "Deleted download tmp file ID: $option", $blog_id, 'import', 'primeMoverDeleteDownloadTmpFileId', $this);
+        do_action('prime_mover_log_processed_events', "Deleted download tmp file ID: $option", $blog_id, 'import', __FUNCTION__, $this);
     }
     
     /**
@@ -992,7 +1019,37 @@ class PrimeMoverProgressHandlers
             return;
         }
         
-        $key = 'dropboxupload_size_' . $process_id;
+        $key = 'dropboxupload_size_' . $process_id;        
+        $this->setUploadSizeHelper($key, $content_length, $fileSize);
+    }
+
+    /**
+     * Set upload size for GDrive package
+     * @param string $process_id
+     * @param number $content_length
+     * @param number $fileSize
+     */
+    public function setUploadSizeGdrive($process_id = '', $content_length = 0, $fileSize = 0)
+    {
+        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        if ( ! $process_id || ! $content_length || ! $fileSize) {
+            return;
+        }
+        
+        $key = 'gdriveupload_size_' . $process_id;
+        $this->setUploadSizeHelper($key, $content_length, $fileSize);
+    }
+    
+    /**
+     * Upload size helper
+     * @param string $key
+     * @param string $content_length
+     * @param number $fileSize
+     */
+    protected function setUploadSizeHelper($key = '', $content_length = '', $fileSize = 0)
+    {
         add_action( "update_site_option_{$key}", [$this, 'dontCache'], 10, 1);
         $value = ['current_upload_size' => $content_length, 'total_upload_size' => $fileSize];
         
@@ -1039,5 +1096,71 @@ class PrimeMoverProgressHandlers
             return;
         }
         delete_user_meta($user_id, $process_id);
+    }
+    
+    /**
+     * Upload progress helper
+     * @param string $action
+     * @param string $identifier
+     * @param array $response
+     * @param string $mode
+     * @param string $process_id
+     * @param string $latest
+     * @param number $blog_id
+     * @return array
+     */
+    public function monitorUploadProgressHelper($action = '', $identifier = '', $response = [], $mode = '', $process_id = '', $latest = '', $blog_id = 0)
+    {
+        if ('import' === $mode) {
+            return $response;
+        }
+        $upload_process_id = $identifier . $process_id;
+        $upload_progress = $this->getSiteOptionNoCache($upload_process_id);
+        if (empty($upload_progress['current_upload_size']) || empty($upload_progress['total_upload_size'])) {
+            return $response;
+        }
+        $current_upload_size = (int)$upload_progress['current_upload_size'];
+        $total_upload_size = (int)$upload_progress['total_upload_size'];
+        
+        if ( ! $current_upload_size || ! $total_upload_size ) {
+            return $response;
+        }
+        
+        if ($action !== $latest) {
+            return $response;
+        }
+        
+        do_action('prime_mover_log_processed_events', 'Upload process ID: ' . $upload_process_id,  $blog_id, $mode, __FUNCTION__, $this);
+        do_action('prime_mover_log_processed_events', 'Total upload package size',  $blog_id, $mode, __FUNCTION__, $this);
+        do_action('prime_mover_log_processed_events', $total_upload_size,  $blog_id, $mode,  __FUNCTION__, $this);
+        
+        do_action('prime_mover_log_processed_events', 'Current upload progress size',  $blog_id, $mode,  __FUNCTION__, $this);
+        do_action('prime_mover_log_processed_events', $current_upload_size,  $blog_id, $mode,  __FUNCTION__, $this);
+        
+        $response['total_upload_size'] = $total_upload_size;
+        $response['ongoing_size'] = $current_upload_size;
+        
+        return $response;
+    }
+    
+    /**
+     * Do not cache site options site option retrieval in progress processes
+     */
+    private function noCache()
+    {
+        $network_id = get_current_network_id();
+        $notoptions_key = "$network_id:notoptions";
+        wp_cache_delete( $notoptions_key, 'site-options' );
+    }
+    
+    /**
+     * Get site option no cache
+     * @param string $key
+     * @return mixed|boolean|NULL|array
+     */
+    private function getSiteOptionNoCache($key = '')
+    {
+        $this->noCache();
+        return $this->getSystemFunctions()->getSiteOption($key);
     }
 }

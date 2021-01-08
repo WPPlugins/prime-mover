@@ -318,6 +318,8 @@ class PrimeMoverHookedMethods
      * Checks if we are not on network sites page
      * @param string $hook
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itChecksIfNotSitesPageOnMultisite() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itChecksIfNotSitesPageOnSingleSite()
      */
     private function maybeWeAreNotOnSitesPage($hook = '')
     {
@@ -573,6 +575,7 @@ class PrimeMoverHookedMethods
     
     /**
      * Callback for single site Tools sub-menu
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itAddsMigrationToolsToSingleSiteMenu()
      */
     public function addExportImportOptionsSingleSite()
     {
@@ -583,6 +586,7 @@ class PrimeMoverHookedMethods
     
     /**
      * Add menu page
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itAddsMenuPage()
      */
     public function addMenuPage()
     {
@@ -602,6 +606,7 @@ class PrimeMoverHookedMethods
     
     /**
      * Add menu page callback
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itAddsMenuPageCallBack()
      */
     public function addMenuPageCallBack()
     {

@@ -421,6 +421,7 @@ class PrimeMoverOpenSSLUtilities
      * @param string $key
      * @param boolean $return_null_on_false
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itReturnsOriginalArraySettingIfNotEncoded()
      */
     public function openSSLDecrypt($ciphertext = '', $key = '', $return_null_on_false = false)
     {
@@ -470,4 +471,87 @@ class PrimeMoverOpenSSLUtilities
         $hmac = hash_hmac('sha256', $ciphertext_raw, $key, true);
         return base64_encode( $iv.$hmac.$ciphertext_raw );
     }    
+
+    /**
+     * Encrypt setting
+     * @param $value
+     * @param boolean $encrypt
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itSavesEncryptedSettings()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itDoesNotSaveEncryptedSettingWhenKeyIsNotSet()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itSavesEncryptedArraySettings()
+     */
+    public function maybeEncryptSetting($value, $encrypt = false)
+    {
+        if (!$encrypt ) {
+            return $value;
+        }
+        $encryption_key = $this->getSystemInitialization()->getDbEncryptionKey();
+        if (!$encryption_key ) {
+            return $value;
+        }
+        if (is_array($value)) {
+            return $this->encryptArraySetting($value, $encryption_key);
+        }
+        return $this->openSSLEncrypt($value, $encryption_key);
+    }
+    
+    /**
+     * Encrypt array setting if requested
+     * @param array $value
+     * @param string $encryption_key
+     * @return string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itSavesEncryptedArraySettings()
+     */
+    public function encryptArraySetting($value = [], $encryption_key = '')
+    {
+        $encrypted = [];
+        foreach ($value as $k => $v) {
+            $encrypted[$k] = $this->openSSLEncrypt($v, $encryption_key);
+        }
+        return $encrypted;
+    }
+    
+    /**
+     * Maybe decrypt setting
+     * @param $value
+     * @param boolean $decrypt
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itGetsEncryptedSetting()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itReturnsOriginalValueIfEncryptedKeyNotSet()
+     */
+    public function maybeDecryptSetting($value, $decrypt = false)
+    {
+        if (!$decrypt ) {
+            return $value;
+        }
+        $encryption_key = $this->getSystemInitialization()->getDbEncryptionKey();
+        if ( ! $encryption_key ) {
+            return $value;
+        }
+        if (is_array($value)) {
+            return $this->decryptArraySetting($value, $encryption_key);
+        }
+        return $this->openSSLDecrypt($value, $encryption_key);
+    }
+    
+    /**
+     * Decrypt array setting if requested
+     * @param array $value
+     * @param string $encryption_key
+     * @return string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itReturnsOriginalArraySettingIfNotEncoded()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itGetsEncryptedArraySetting()
+     */
+    public function decryptArraySetting($value = [], $encryption_key = '')
+    {
+        if (!$encryption_key) {
+            return $value;
+        }
+        $decrypted = [];
+        foreach ($value as $k => $v) {
+            $decrypted[$k] = $this->openSSLDecrypt($v, $encryption_key);
+        }
+        return $decrypted;
+    }
 }

@@ -2146,7 +2146,7 @@ class PrimeMoverExporter implements PrimeMoverExport
         $ret = apply_filters('prime_mover_post_export_processing', $ret, $blogid_to_export, $export_directory_on, $start_time);
         do_action('prime_mover_log_processed_events', $ret, $blogid_to_export, 'export', $current_func, $this, true);
         
-        if ( ! empty($ret['dropbox_resume_upload']) ) {
+        if ( ! empty($ret['dropbox_resume_upload']) || ! empty($ret['gdrive_resume_url'])) {
             return apply_filters('prime_mover_save_return_export_progress', $ret, $blogid_to_export, $current_func, $previous_func);
             
         } else {

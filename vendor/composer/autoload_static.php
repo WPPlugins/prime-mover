@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit8fdd65b9c210b2aa434de13df109fc63
+class ComposerStaticInit686deeddc04e2109fdec7b773ff5e92e
 {
     public static $files = array (
         'ac949ce40a981819ba132473518a9a31' => __DIR__ . '/..' . '/wp-cli/wp-config-transformer/src/WPConfigTransformer.php',
@@ -43,6 +43,7 @@ class ComposerStaticInit8fdd65b9c210b2aa434de13df109fc63
         'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverGearBoxDeleteTemp' => __DIR__ . '/../..' . '/engines/prime-mover-gearbox/app/PrimeMoverGearBoxDeleteTemp.php',
         'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverGearBoxExport' => __DIR__ . '/../..' . '/engines/prime-mover-gearbox/app/PrimeMoverGearBoxExport.php',
         'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverGearBoxImport' => __DIR__ . '/../..' . '/engines/prime-mover-gearbox/app/PrimeMoverGearBoxImport.php',
+        'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverGoogleDrive' => __DIR__ . '/../..' . '/engines/prime-mover-flywheel/app/PrimeMoverGoogleDrive.php',
         'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverMultisiteMainSite' => __DIR__ . '/../..' . '/engines/prime-mover-flywheel/app/PrimeMoverMultisiteMainSite.php',
         'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverReset' => __DIR__ . '/../..' . '/engines/prime-mover-panel/app/PrimeMoverReset.php',
         'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverSettings' => __DIR__ . '/../..' . '/engines/prime-mover-panel/app/PrimeMoverSettings.php',
@@ -73,6 +74,9 @@ class ComposerStaticInit8fdd65b9c210b2aa434de13df109fc63
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverEncryptionKeyHandler' => __DIR__ . '/../..' . '/engines/prime-mover-panel/helpers/PrimeMoverEncryptionKeyHandler.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverExcludedPlugins' => __DIR__ . '/../..' . '/engines/prime-mover-panel/helpers/PrimeMoverExcludedPlugins.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverExcludedUploads' => __DIR__ . '/../..' . '/engines/prime-mover-panel/helpers/PrimeMoverExcludedUploads.php',
+        'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverGDriveUploadProgress' => __DIR__ . '/../..' . '/engines/prime-mover-flywheel/helpers/PrimeMoverGDriveUploadProgress.php',
+        'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverGDriveUser' => __DIR__ . '/../..' . '/engines/prime-mover-flywheel/helpers/PrimeMoverGDriveUser.php',
+        'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverGdriveSettings' => __DIR__ . '/../..' . '/engines/prime-mover-panel/helpers/PrimeMoverGdriveSettings.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverGearBoxDownloadProgress' => __DIR__ . '/../..' . '/engines/prime-mover-gearbox/helpers/PrimeMoverGearBoxDownloadProgress.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverGearBoxImportHelpers' => __DIR__ . '/../..' . '/engines/prime-mover-gearbox/helpers/PrimeMoverGearBoxImportHelpers.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverGearBoxInitialization' => __DIR__ . '/../..' . '/engines/prime-mover-gearbox/helpers/PrimeMoverGearBoxInitialization.php',
@@ -102,6 +106,7 @@ class ComposerStaticInit8fdd65b9c210b2aa434de13df109fc63
         'Codexonics\\PrimeMoverFramework\\utilities\\PrimeMoverExportUtilities' => __DIR__ . '/../..' . '/utilities/PrimeMoverExportUtilities.php',
         'Codexonics\\PrimeMoverFramework\\utilities\\PrimeMoverFlyWheelValidationUtilities' => __DIR__ . '/../..' . '/engines/prime-mover-flywheel/utilities/PrimeMoverFlywheelValidationUtilities.php',
         'Codexonics\\PrimeMoverFramework\\utilities\\PrimeMoverFreemiusIntegration' => __DIR__ . '/../..' . '/utilities/PrimeMoverFreemiusIntegration.php',
+        'Codexonics\\PrimeMoverFramework\\utilities\\PrimeMoverGdriveDownloader' => __DIR__ . '/../..' . '/engines/prime-mover-flywheel/utilities/PrimeMoverGdriveDownloader.php',
         'Codexonics\\PrimeMoverFramework\\utilities\\PrimeMoverImportUtilities' => __DIR__ . '/../..' . '/utilities/PrimeMoverImportUtilities.php',
         'Codexonics\\PrimeMoverFramework\\utilities\\PrimeMoverLockUtilities' => __DIR__ . '/../..' . '/utilities/PrimeMoverLockUtilities.php',
         'Codexonics\\PrimeMoverFramework\\utilities\\PrimeMoverOpenSSLUtilities' => __DIR__ . '/../..' . '/utilities/PrimeMoverOpenSSLUtilities.php',
@@ -129,9 +134,9 @@ class ComposerStaticInit8fdd65b9c210b2aa434de13df109fc63
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit8fdd65b9c210b2aa434de13df109fc63::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit8fdd65b9c210b2aa434de13df109fc63::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit8fdd65b9c210b2aa434de13df109fc63::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit686deeddc04e2109fdec7b773ff5e92e::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit686deeddc04e2109fdec7b773ff5e92e::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit686deeddc04e2109fdec7b773ff5e92e::$classMap;
 
         }, null, ClassLoader::class);
     }

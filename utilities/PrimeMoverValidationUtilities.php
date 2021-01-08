@@ -446,6 +446,7 @@ class PrimeMoverValidationUtilities
             'prime_mover_encrypt_db' => ['true', 'false'],
             'prime_mover_userexport_setting' => ['true', 'false'],
             'prime_mover_dropbox_upload' => ['true', 'false'],
+            'prime_mover_gdrive_upload' => ['true', 'false'],
             'prime_mover_export_targetid' => 'positive_int',
             'prime_mover_export_type' => ['single-site-export', 'multisite-export', 'multisitebackup-export'],
             'prime_mover_next_export_method' => $this->getPrimeMover()->getSystemInitialization()->getPrimeMoverExportMethods(),

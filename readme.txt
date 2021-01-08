@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.6
 Requires PHP: 5.6
-Stable tag: 1.2.4
+Stable tag: 1.2.5
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -39,6 +39,7 @@ https://youtu.be/QAVVXcoQU8g
 *   Encrypt WordPress upload files inside backup for better security.
 *   Encrypt plugin and theme files inside the backup/package for protection.
 *   Export and restore the backup package from Dropbox.
+*   Save and restore packages from and to Google Drive.
 *   Exclude plugins from the backup (or network activated plugins if multisite).
 *   Exclude upload directory files from the backup to reduce the package size.
 *   Create a new multisite subsite with a specific blog ID.
@@ -95,6 +96,13 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.2.5 =
+
+* Fixed: Timeout errors with remote URL restore.
+* Fixed: Slow and redundant HTTP requests.
+* Fixed: Support for Google Drive.
+* Fixed: Outdated Freemius package.json file.
+
 = 1.2.4 =
 
 * Fixed: Fatal runtime errors with PHP 8.0.
@@ -108,12 +116,6 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Runtime error during plugin restore in multisite for some site configurations.
 * Fixed: Broken main site query for database names using hypens.
 * Fixed: Runtime error during theme restoration in multisite (for some configurations).
-* Fixed: Compatibility with WordPress 5.6
-
-= 1.2.2 =
-
-* Fixed: Outdated Freemius SDK Library.
-* Fixed: Performance issues on plugin activation for some servers.
-* Fixed: Support for main site export and import.
+* Fixed: Compatibility with WordPress 5.6.
 
 See the previous changelogs in changelog.txt

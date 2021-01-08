@@ -2570,6 +2570,7 @@ class PrimeMoverSystemFunctions
      * Checks if valid format
      * @param string $filename
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfReallyValidFormat() 
      */
     public function isReallyValidFormat($filename = '')
     {
@@ -2611,6 +2612,7 @@ class PrimeMoverSystemFunctions
      * @param boolean $config_check_only
      * @param boolean $source_is_url
      * @return boolean|mixed|NULL|array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfReallyTar()
      */
     public function isReallyTar($filename = '', $config_check_only = false, $source_is_url = false)
     {
@@ -3189,5 +3191,42 @@ class PrimeMoverSystemFunctions
     public function getMultisiteMainSiteTableQuery($db = '')
     {
         return "SHOW TABLES FROM `{$db}` WHERE `Tables_in_{$db}` LIKE %s AND `Tables_in_{$db}` NOT REGEXP %s";
+    }
+    
+    /**
+     * Checks if valid JSON
+     * @param string $input_data
+     * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfValidJson()
+     */
+    public function isValidJson($input_data = '')
+    {
+        if ( ! $input_data ) {
+            return false;
+        }
+        $input_data	= stripslashes(html_entity_decode($input_data));
+        $input_data	= str_replace('\\', '/', $input_data);
+        json_decode($input_data);
+        return (json_last_error() == JSON_ERROR_NONE);   
+    }
+    
+    /**
+     * Returns TRUE if its a Prime Mover settings page OR migration tools/Sites page
+     */
+    public function isPrimeMoverPage()
+    {
+        $current_screen = get_current_screen();        
+        if ( $this->maybeLoadAssetsOnDashboard($current_screen)) {
+            return true;
+        }
+        
+        if (is_multisite() && $current_screen->in_admin('network') && 'sites-network' === $current_screen->id) {
+            return true;    
+        }           
+        
+        if (!is_multisite() && 'tools_page_migration-tools' === $current_screen->id) {
+            return true;
+        }
+        return false;
     }
 }

@@ -399,14 +399,8 @@ class PrimeMoverValidationHandlers
      * @return boolean
      */
     private function isValidJson($input_data = '')
-    {
-        if ( ! $input_data ) {
-            return false;
-        }
-        $input_data	= stripslashes(html_entity_decode($input_data));
-        $input_data	= str_replace('\\', '/', $input_data);
-        json_decode($input_data);
-        return (json_last_error() == JSON_ERROR_NONE);       
+    { 
+        return $this->getMultisteMigration()->getSystemFunctions()->isValidJson($input_data);
     }
     
     /**
