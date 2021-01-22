@@ -14,6 +14,7 @@ namespace Codexonics\PrimeMoverFramework\classes;
 use Codexonics\PrimeMoverFramework\interfaces\PrimeMoverSystemInitialize;
 use ZipArchive;
 use DirectoryIterator;
+use WP_Error;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -2136,12 +2137,17 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     }
     
     /**
-     * Get zip archive instance
-     * @return \ZipArchive
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsZipArchiveInstance()
+     * Get zip archive instance
+     * @param boolean $return_wp_error
+     * @return \WP_Error|\ZipArchive
      */
-    public function getZipArchiveInstance()
+    public function getZipArchiveInstance($return_wp_error = false)
     {
+        if ($return_wp_error && !extension_loaded('zip')) {
+            return new WP_Error( 'prime_mover_no_server_zip_extension', __('The requested process requires PHP Zip extension enabled.', 'prime-mover'));
+        }
+        
         return new ZipArchive();
     }
     

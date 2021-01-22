@@ -4,7 +4,7 @@
 Plugin Name: Prime Mover
 Plugin URI: https://codexonics.com/
 Description: The simplest all-around WordPress migration tool/backup plugin. These support multisite backup/migration or clone WP site/multisite subsite.
-Version: 1.2.5
+Version: 1.2.6
 Author: Codexonics
 Author URI: https://codexonics.com/
 Text Domain: prime-mover
@@ -197,7 +197,13 @@ if ( function_exists( 'pm_fs' ) ) {
     if ( !defined( 'PRIME_MOVER_CORE_GEARBOX_CURL_TIMEOUT' ) ) {
         define( 'PRIME_MOVER_CORE_GEARBOX_CURL_TIMEOUT', 300 );
     }
-    define( 'PRIME_MOVER_VERSION', '1.2.5' );
+    if ( !defined( 'PRIME_MOVER_CACHE_DB_FILE' ) ) {
+        define( 'PRIME_MOVER_CACHE_DB_FILE', WP_CONTENT_DIR . '/db.php' );
+    }
+    if ( !defined( 'PRIME_MOVER_OBJECT_CACHE_FILE' ) ) {
+        define( 'PRIME_MOVER_OBJECT_CACHE_FILE', WP_CONTENT_DIR . '/object-cache.php' );
+    }
+    define( 'PRIME_MOVER_VERSION', '1.2.6' );
     define( 'PRIME_MOVER_PLUGIN_CODENAME', 'Prime Mover' );
     define( 'PRIME_MOVER_BACKUP_MARKUP_VERSION', '1.1.5' );
     define( 'PRIME_MOVER_MAINPLUGIN_FILE', __FILE__ );

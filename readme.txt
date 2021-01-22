@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.6
 Requires PHP: 5.6
-Stable tag: 1.2.5
+Stable tag: 1.2.6
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -96,6 +96,14 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.2.6 =
+
+* Fixed: Removed deprecated zip extension dependency.
+* Fixed: Runtime errors caused by cached plugin drop-in files and activated caching.
+* Fixed: Added error controls when restoring deprecated zip package.
+* Fixed: Runtime error during search replace due to null byte in localized setups.
+* Fixed: Runtime error associated with network activated plugin.
+
 = 1.2.5 =
 
 * Fixed: Timeout errors with remote URL restore.
@@ -109,13 +117,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Usability issues with security configuration.
 * Fixed: Outdated automated tests.
 * Fixed: Compatibility with PHP 8.0.
-
-= 1.2.3 =
-
-* Fixed: Legacy main site search replace issues.
-* Fixed: Runtime error during plugin restore in multisite for some site configurations.
-* Fixed: Broken main site query for database names using hypens.
-* Fixed: Runtime error during theme restoration in multisite (for some configurations).
-* Fixed: Compatibility with WordPress 5.6.
 
 See the previous changelogs in changelog.txt

@@ -409,6 +409,9 @@ class DupxUpdateEngine
 				$_tmp	 = $data;
 				$props	 = get_object_vars($data);
 				foreach ($props as $key => $value) {
+				    if (is_string($key)) {
+				        $key = trim($key);
+				    }
 					$_tmp->$key = self::recursiveUnserializeReplace($from, $to, $value, false);
 				}
 				$data = $_tmp;

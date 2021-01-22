@@ -371,7 +371,12 @@ class PrimeMoverImportUtilities
         <div style="display:none;" id="js-prime-mover-import-done-dialog-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Hooray!', 'prime-mover')?>"> 
             <h3 class="prime-mover-success-p-dialog"><?php esc_html_e('Your site has been restored successfully', 'prime-mover');?></h3>
 			<ul class="prime-mover-ul-dialog">
-                <li><a target="_blank" class="prime-mover-external-link" href="<?php echo esc_url($permalinks_page); ?>"><?php esc_html_e('Re-save permalinks', 'prime-mover'); ?></a> <?php esc_html_e('to make sure site front end URL works');?>.</li>
+                <li>
+                <a target="_blank" class="prime-mover-external-link" href="<?php echo esc_url($permalinks_page); ?>">
+                <?php esc_html_e('Re-save permalinks', 'prime-mover'); ?></a> <?php esc_html_e('to make sure site front end URL works', 'prime-mover');?>.
+                <em><?php esc_html_e('Purge all cache if using caching plugin', 'prime-mover'); ?>.</em>
+                </li>
+  
                 <li><?php esc_html_e('Optionally', 'prime-mover');?>, <a target="_blank" href="https://wordpress.org/support/view/plugin-reviews/prime-mover?rate=5#postform" class="prime-mover-external-link"><?php esc_html_e('review the Prime Mover plugin', 'prime-mover');?></a></li>
             </ul>	  	
         </div>

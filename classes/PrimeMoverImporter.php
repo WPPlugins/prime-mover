@@ -1005,6 +1005,7 @@ class PrimeMoverImporter implements PrimeMoverImport
                 $unzipped_directory	= $ret['unzipped_directory'];
             }
         }   
+        $ret = apply_filters('prime_mover_after_user_diff_confirmation', $ret, $blogid_to_import);
         if ($is_extracting_tar) {
             $media_path = $unzipped_directory . 'media.wprime';
         } else {
@@ -1790,6 +1791,7 @@ class PrimeMoverImporter implements PrimeMoverImport
             $this->getSystemFunctions()->maybeForceDeleteOptionCaches('active_plugins', true, true);
         }       
         
+        do_action('prime_mover_before_activating_plugins', $ret);
         $this->getSystemFunctions()->switchToBlog($blogid_to_import);
         $this->getSystemFunctions()->maybeForceDeleteOptionCaches('active_plugins', true, false);
         

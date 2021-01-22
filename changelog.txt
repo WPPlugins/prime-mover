@@ -2,6 +2,14 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.2.3 =
+
+* Fixed: Legacy main site search replace issues.
+* Fixed: Runtime error during plugin restore in multisite for some site configurations.
+* Fixed: Broken main site query for database names using hypens.
+* Fixed: Runtime error during theme restoration in multisite (for some configurations).
+* Fixed: Compatibility with WordPress 5.6.
+
 = 1.2.2 =
 
 * Fixed: Outdated Freemius SDK Library.

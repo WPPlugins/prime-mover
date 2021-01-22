@@ -152,7 +152,7 @@
 							PrimeMoverCoreJsObject.user_notices( "#js-prime-mover-wrong-filetype-" + blog_id, 0, '', false, prime_mover_js_ajax_renderer.prime_mover_invalid_package); 
 						} else if (prime_mover_js_ajax_renderer.prime_mover_phpuploads_misconfigured) {
 							PrimeMoverCoreJsObject.user_notices( "#js-prime-mover-wrong-filetype-" + blog_id, blog_id, 'import', true, prime_mover_js_ajax_renderer.prime_mover_upload_misconfiguration_error);   				    	
-						} else if ($.inArray(ext, ['wprime']) !== -1) {							        
+						} else if ($.inArray(ext, ['wprime']) !== -1) {							
 							PrimeMoverCoreJsObject.initiateSpinner(blog_id, 'zip_analysis');	
 							var the_import_package = $(this)[0].files[0];
 							var package_size = the_import_package.size;
@@ -171,10 +171,17 @@
 									} 
 								});															
 							}						
-						} else {    				
-							PrimeMoverCoreJsObject.initiateSpinner(blog_id, 'zip_analysis');
-							var the_import_package = $(this)[0].files[0];    					
-							PrimeMoverCoreJsObject.processZipJs(the_import_package, blog_id);                        
+						} else {							
+							if ('no' === prime_mover_js_ajax_renderer.is_zip_extension_installed) {							 
+								PrimeMoverCoreJsObject.user_notices( "#js-prime-mover-wrong-filetype-" + blog_id, blog_id, 'import', true, prime_mover_js_ajax_renderer.no_zip_extension_error); 
+								
+							} else {
+								PrimeMoverCoreJsObject.initiateSpinner(blog_id, 'zip_analysis');
+								var the_import_package = $(this)[0].files[0];    					
+								PrimeMoverCoreJsObject.processZipJs(the_import_package, blog_id);   								
+							}
+							
+							                     
 						}				
 					}		
 				});    		

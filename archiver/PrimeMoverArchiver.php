@@ -499,6 +499,7 @@ class PrimeMoverArchiver
      * $ret['tar_add_file_offset'] in case a retry is needed if requested
      * 
      * $ret unchanged array if success
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverArchiver::itAddsFileToArchive()
      */
     public function addFile($ret = [], $tar_path = '', $mode = 'wb', $entity_to_add = '', $local_name = '', $start = 0, $file_position = 0, 
         $blog_id = 0, $enable_retry = false, $close = false, $key = '', $iv = '')

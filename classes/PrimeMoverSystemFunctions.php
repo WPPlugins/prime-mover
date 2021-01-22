@@ -188,7 +188,7 @@ class PrimeMoverSystemFunctions
         if ('zip' === $extension) {
             $ret = true;
         }
-        return $ret;
+        return apply_filters('prime_mover_has_zip_extension', $ret);
     }
 
     /**
@@ -2558,12 +2558,13 @@ class PrimeMoverSystemFunctions
     
     /**
      * Get zip archive instance
-     * @return ZipArchive
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsZipArchiveInstance()
+     * @param boolean $return_wp_error
+     * @return WP_Error|ZipArchive
      */
-    public function getZipArchiveInstance()
+    public function getZipArchiveInstance($return_wp_error = false)
     {
-        return $this->getSystemInitialization()->getZipArchiveInstance();
+        return $this->getSystemInitialization()->getZipArchiveInstance($return_wp_error);
     }
   
     /**
@@ -2586,23 +2587,30 @@ class PrimeMoverSystemFunctions
     /**
      * Do low-level checks if the file is really zip.
      * Check if the uploaded file is really zip (no WP filters here to be sure)
-     * @param string $filePath
-     * @return boolean
-     * @compatible 5.6
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsTrueIfReallyZip()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsFalseIfNotZip()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsFalseIfNotZipByMime() 
+     * @param string $filePath
+     * @param boolean $return_wp_error
+     * @return boolean|\ZipArchive
      */
-    public function isReallyZip($filePath = '')
+    public function isReallyZip($filePath = '', $return_wp_error = false)
     {
         $really_zip = false;
-        if ($this->isZipByMime($filePath)) {
-            $zip = $this->getZipArchiveInstance();
-            $res = $zip->open($filePath, \ZipArchive::CHECKCONS);
-            if (true === $res) {
-                $really_zip = true;
-            }
+        if (!$this->isZipByMime($filePath)) {
+            return $really_zip;
+        }   
+      
+        $zip = $this->getZipArchiveInstance($return_wp_error);
+        if (is_wp_error($zip)) {
+            return $zip;
         }
+               
+        $res = $zip->open($filePath, \ZipArchive::CHECKCONS);
+        if (true === $res) {
+            $really_zip = true;
+        }
+        
         return $really_zip;
     }
     
@@ -3228,5 +3236,56 @@ class PrimeMoverSystemFunctions
             return true;
         }
         return false;
+    }
+    
+    /**
+     * Maybe reset opcache
+     */
+    public function maybeResetOpCache()
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        
+        if (function_exists('opcache_reset')) {
+            opcache_reset();
+        }
+    }
+    
+    /**
+     * Activate plugin - Low level version and multisite compat.
+     * @param number $blog_id
+     * @param string $plugin_path_target
+     * @param string $plugin
+     * @param boolean $network_activated
+     * @return boolean
+     */
+    public function activatePlugin($blog_id = 0, $plugin_path_target = '', $plugin = '', $network_activated = false)
+    {
+        $this->switchToBlog($blog_id);
+        $this->addUpdatedPluginHeadersToCache($plugin_path_target, $plugin);
+        activate_plugins($plugin, '', $network_activated, true);
+        
+        $this->restoreCurrentBlog();
+        
+        return true;
+    }
+    
+    /**
+     * Add updated plugin headers to cache to make sure this plugin is detected on plugin activation
+     * See https://developer.wordpress.org/reference/functions/activate_plugin/#more-information
+     * @param string $plugin_path_target
+     * @param string $plugin
+     */
+    protected function addUpdatedPluginHeadersToCache($plugin_path_target = '', $plugin = '')
+    {
+        $absolute_path = trailingslashit(wp_normalize_path($plugin_path_target)) . basename($plugin);
+        $new_plugin = get_plugin_data($absolute_path);
+        
+        $cache_plugins = wp_cache_get('plugins', 'plugins');
+        if (is_array($cache_plugins) && !isset($cache_plugins[$plugin])) {
+            $cache_plugins[''][$plugin] = $new_plugin;
+            wp_cache_set( 'plugins', $cache_plugins, 'plugins' );
+        }
     }
 }

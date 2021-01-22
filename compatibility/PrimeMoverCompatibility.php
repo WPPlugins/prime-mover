@@ -13,6 +13,7 @@ namespace Codexonics\PrimeMoverFramework\compatibility;
 
 use Codexonics\PrimeMoverFramework\classes\PrimeMover;
 use WP_Screen;
+use WP_Error;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -143,7 +144,106 @@ class PrimeMoverCompatibility
         
         add_filter('prime_mover_before_theme_restore', [$this, 'maybePutMainSiteToMaintenance'], 99, 1);
         add_filter('prime_mover_after_theme_restore', [$this, 'maybeRemoveMainSiteMaintenance'], 99, 1);
+        
+        add_filter('prime_mover_ajax_rendered_js_object', [$this, 'setIfZipExtensionEnabled'], 100, 1 );
+        add_filter('prime_mover_ajax_rendered_js_object', [$this, 'setNoZipExtensionError'], 110, 1 );
+        add_filter('prime_mover_has_zip_extension', [$this, 'maybeZipExtensionEnabled'], 10, 1);
+        
+        add_filter('prime_mover_filter_content_type_check', [$this, 'maybeBlockZipContentType'], 10, 2);
+        add_action('prime_mover_before_activating_plugins', [$this, 'maybeNetworkActivatePlugins'], 10, 1);
     } 
+    
+    /**
+     * Maybe network activate plugins
+     * @param array $ret
+     */
+    public function maybeNetworkActivatePlugins($ret = [])
+    {
+        if ( ! $this->getPrimeMover()->getSystemAuthorization()->isUserAuthorized() ) {
+            return;
+        }
+        if (!is_multisite()) {
+            return;
+        }
+        if (empty($ret['deactivated_network_plugins'])) {
+            return;
+        }        
+        $deactivated = $ret['deactivated_network_plugins'];
+        if (!is_array($deactivated)) {
+            return;
+        }
+        
+        foreach ($deactivated as $plugin_info) {
+            list($blog_id, $plugin_path_target, $plugin, $network_activated) = $plugin_info;
+            $this->getSystemFunctions()->activatePlugin($blog_id, $plugin_path_target, $plugin, $network_activated);
+        }       
+    }
+    
+    /**
+     * Block zip content type when server does not support it
+     * @param boolean $is_content_valid
+     * @param string $content_type
+     * @return string|\WP_Error
+     */
+    public function maybeBlockZipContentType($is_content_valid = true, $content_type = '')
+    {
+        if (!$is_content_valid || !$content_type) {
+            return $is_content_valid;
+        }
+        
+        $verified_zip_mimes = ['application/x-zip', 'application/zip', 'application/x-zip-compressed'];
+        if (in_array($content_type, $verified_zip_mimes) && !extension_loaded('zip')) {
+            return new WP_Error( 'prime_mover_block_zip_content_type', esc_html__('Remote URL migration requires PHP zip extension enabled if you are restoring a zip package.', 'prime-mover'));
+        }       
+        
+        return $is_content_valid;
+    }
+    
+    /**
+     * When checking for zip file name extension
+     * Make sure the PHP Zip Extension is also enabled
+     * @param boolean $enabled
+     * @return string|boolean
+     */
+    public function maybeZipExtensionEnabled($enabled = false)
+    {
+        if (!$enabled) {
+            return $enabled;
+        }
+        if (extension_loaded('zip')) {
+            $enabled = true;
+        } else {
+            $enabled = false;
+        }
+        
+        return $enabled;
+    }
+    
+    /**
+     * Set if zip extension enabled
+     * @param array $args
+     * @return string
+     */
+    public function setIfZipExtensionEnabled(array $args)
+    {
+        $args['is_zip_extension_installed'] = 'no';
+        if (extension_loaded('zip')) {
+            $args['is_zip_extension_installed'] = 'yes';
+        }
+        
+        return $args;
+    }
+    
+    /**
+     * Set no zip extension error
+     * @return string
+     */
+    public function setNoZipExtensionError(array $args)
+    {
+        $args['no_zip_extension_error'] = esc_js(__('You are restoring a zip package but your server does not have PHP ZIP extension installed. Please install and refresh this page to try again.', 'prime-mover'));
+        
+        return $args;
+    }
     
     /**
      * Maybe remove maintenance
@@ -309,42 +409,27 @@ class PrimeMoverCompatibility
         $mainsite_activated = $import_data['deactivated_plugin']['mainsite'];        
         $main_site_id = $this->getSystemInitialization()->getMainSiteBlogId();        
         $activated = false;               
-        
-        if ($mainsite_activated) {
-            
-            $this->getSystemFunctions()->switchToBlog($main_site_id);
-            $this->addUpdatedPluginHeadersToCache($plugin_path_target, $plugin);             
-            activate_plugins($plugin, '', $network_activated, true);            
-            
-            $this->getSystemFunctions()->restoreCurrentBlog();            
-            $activated = true;
+      
+        if ($mainsite_activated && !$this->getSystemFunctions()->isMultisiteMainSite($blog_id)) {
+            $activated = $this->getSystemFunctions()->activatePlugin($main_site_id, $plugin_path_target, $plugin, $network_activated);
         }
         
         if ($activated) {
             unset($import_data['deactivated_plugin']);
+        } 
+        
+        if (!$activated && $network_activated) {
+            $import_data['deactivated_network_plugins'][] = [
+                $main_site_id, 
+                wp_normalize_path($plugin_path_target),
+                wp_normalize_path($plugin),
+                $network_activated
+            ];
         }
         
         return $import_data;
     }
-    
-    /**
-     * Add updated plugin headers to cache to make sure this plugin is detected on plugin activation
-     * See https://developer.wordpress.org/reference/functions/activate_plugin/#more-information
-     * @param string $plugin_path_target
-     * @param string $plugin
-     */
-    protected function addUpdatedPluginHeadersToCache($plugin_path_target = '', $plugin = '')
-    {
-        $absolute_path = trailingslashit(wp_normalize_path($plugin_path_target)) . basename($plugin);
-        $new_plugin = get_plugin_data($absolute_path);
         
-        $cache_plugins = wp_cache_get('plugins', 'plugins');
-        if (is_array($cache_plugins) && !isset($cache_plugins[$plugin])) {            
-            $cache_plugins[''][$plugin] = $new_plugin;
-            wp_cache_set( 'plugins', $cache_plugins, 'plugins' );
-        }
-    }
-    
     /**
      * Deactivate plugin before restore
      * So it cannot cause fatal error when its activated

@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit686deeddc04e2109fdec7b773ff5e92e
+class ComposerStaticInit95939951fe197bd3291351c46662ad36
 {
     public static $files = array (
         'ac949ce40a981819ba132473518a9a31' => __DIR__ . '/..' . '/wp-cli/wp-config-transformer/src/WPConfigTransformer.php',
@@ -63,6 +63,7 @@ class ComposerStaticInit686deeddc04e2109fdec7b773ff5e92e
         'Codexonics\\PrimeMoverFramework\\classes\\PrimeMoverValidationHandlers' => __DIR__ . '/../..' . '/classes/PrimeMoverValidationHandlers.php',
         'Codexonics\\PrimeMoverFramework\\cli\\PrimeMoverCLIArchive' => __DIR__ . '/../..' . '/cli/PrimeMoverCLIArchive.php',
         'Codexonics\\PrimeMoverFramework\\cli\\PrimeMoverCLIShellArchiver' => __DIR__ . '/../..' . '/cli/PrimeMoverCLIShellArchiver.php',
+        'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverCachingCompat' => __DIR__ . '/../..' . '/compatibility/PrimeMoverCachingCompat.php',
         'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverCompatibility' => __DIR__ . '/../..' . '/compatibility/PrimeMoverCompatibility.php',
         'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverElementorCompat' => __DIR__ . '/../..' . '/compatibility/PrimeMoverElementorCompat.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverBackupManagement' => __DIR__ . '/../..' . '/engines/prime-mover-panel/helpers/PrimeMoverBackupManagement.php',
@@ -134,9 +135,9 @@ class ComposerStaticInit686deeddc04e2109fdec7b773ff5e92e
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit686deeddc04e2109fdec7b773ff5e92e::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit686deeddc04e2109fdec7b773ff5e92e::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit686deeddc04e2109fdec7b773ff5e92e::$classMap;
+            $loader->prefixLengthsPsr4 = ComposerStaticInit95939951fe197bd3291351c46662ad36::$prefixLengthsPsr4;
+            $loader->prefixDirsPsr4 = ComposerStaticInit95939951fe197bd3291351c46662ad36::$prefixDirsPsr4;
+            $loader->classMap = ComposerStaticInit95939951fe197bd3291351c46662ad36::$classMap;
 
         }, null, ClassLoader::class);
     }
