@@ -518,12 +518,18 @@ class PrimeMoverConfigUtilities
     public function getConfigTransformer()
     {
         $instance = null;
+        if (!$this->getSystemFunctions()->isConfigFileWritable()) {
+            return $instance;
+        }
+        
         if ( ! $this->getSystemAuthorization()->isUserAuthorized() ) {
             return $instance;    
         }
+        
         if ( ! primeMoverGetConfigurationPath() ) {
             return $instance; 
         }
+        
         $configuration_path = primeMoverGetConfigurationPath();
         return new \WPConfigTransformer($configuration_path);
     }   

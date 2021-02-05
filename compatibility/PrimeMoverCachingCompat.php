@@ -89,8 +89,58 @@ class PrimeMoverCachingCompat
     public function initHooks()
     {
         add_filter('prime_mover_after_user_diff_confirmation', [$this, 'disableCachingDuringRestore'], 10, 2);  
-        add_action('prime_mover_after_actual_import', [$this, 'maybeRestoreWpCacheConstant'], 10, 2);
+        add_action('prime_mover_after_actual_import', [$this, 'maybeRestoreWpCacheConstant'], 10, 2);        
+        add_filter('prime_mover_ajax_rendered_js_object', [$this, 'maybeBlockRestoreIfCacheEnabled'], 75, 1 );
+        
+        add_action('prime_mover_dosomething_freerestore_form', [$this, 'addBlockFreeRestoreCachingEnabled']);
+        add_filter('prime_mover_js_backups_renderer', [$this, 'maybeBlockRestoreIfCacheEnabled'], 10, 1);
     }   
+    
+    /**
+     * Block free restore if caching enabled
+     */
+    public function addBlockFreeRestoreCachingEnabled()
+    {
+    ?>
+       <div style="display:none;" id="js-prime-mover-block-free-restore-cached-enabled" title="<?php esc_attr_e('Error!', 'prime-mover')?>"> 
+           <?php echo $this->generateErrorMarkupText(); ?>  	
+       </div>
+    <?php 
+    }
+    
+    /**
+     * Generate error markup text
+     * @return string
+     */
+    protected function generateErrorMarkupText()
+    {
+        $markup = '';
+        $markup .= '<p>' .  sprintf(esc_html__('Unable to restore package because of caching enabled. Please deactivate caching plugin and
+           remove %s constant in %s.', 'prime-mover'), '<code>' . 'WP_CACHE' . '</code>', '<strong>wp-config.php</strong>') . '</p>';
+        
+        $markup .= '<p>' . esc_html__('Once completed, please refresh this page and restore again.', 'prime-mover') . '</p>';
+        return $markup;
+    }
+    
+    /**
+     * Maybe block restore if caching enabled
+     * This is only used when wp-config is not writable.
+     * @param array $args
+     * @return array
+     */
+    public function maybeBlockRestoreIfCacheEnabled(array $args)
+    {
+        $current_filter = current_filter();
+        $args['prime_mover_config_writable'] = 'writable';
+        if (!$this->getSystemFunctions()->isConfigFileWritable() && defined('WP_CACHE') && WP_CACHE) {            
+            if ('prime_mover_ajax_rendered_js_object' === $current_filter) {
+                $args['prime_mover_caching_enabled_error'] = $this->generateErrorMarkupText();
+            }           
+           $args['prime_mover_config_writable'] = 'readonly'; 
+        }        
+        
+        return $args;
+    }
     
     /**
      * Restore cache constant in multisite

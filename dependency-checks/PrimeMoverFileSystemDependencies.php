@@ -51,10 +51,6 @@ class PrimeMoverFileSystemDependencies
     
     protected function wpIsNotWritable($path)
     {
-        $file = basename($path);
-        if ('wp-config.php' === $file && is_multisite()) {
-            return false;
-        }
        return ! wp_is_writable($path);        
     }
     
@@ -92,13 +88,84 @@ class PrimeMoverFileSystemDependencies
             $notice_hook = 'network_admin_notices';
         }
         $this->checkFileSystemPermissionIssues();
+        
         $problematic_paths = $this->getProblematicPaths();
+        $problematic_paths = $this->areConstantsSetAndValid($problematic_paths);
         if ( ! empty( $problematic_paths ) ) {
             add_action($notice_hook, array( $this, 'warnIncorrectPermissions'));
             return false;
         } else {
             return true;
         }
+    }
+    
+    /**
+     * Check required constants and check if they are valid
+     * @param array $problematic_paths
+     * @return array
+     */
+    protected function areConstantsSetAndValid($problematic_paths = [])
+    {
+        if (empty($problematic_paths)) {
+            return $problematic_paths;
+        }
+        
+        $config_path = primeMoverGetConfigurationPath();
+        if (!$config_path) {
+            return $problematic_paths;
+        }
+        
+        $key = array_search($config_path, $problematic_paths);
+        if (false === $key) {
+            return $problematic_paths;
+        }
+       
+        if ($this->isWpSiteUrlValid() && $this->isWpHomeUrlValid() && $this->isEncKeyValid()) {
+            unset($problematic_paths[$key]);               
+        }
+        
+        return $problematic_paths;
+    }
+    
+    /**
+     * Checks if encryption key valid
+     * @return boolean
+     */
+    protected function isEncKeyValid()
+    {
+        return (defined('PRIME_MOVER_DB_ENCRYPTION_KEY') && PRIME_MOVER_DB_ENCRYPTION_KEY);
+    }
+    
+    /**
+     * Checks if site url constant is valid
+     * @return boolean
+     */
+    protected function isWpSiteUrlValid()
+    {
+        if (is_multisite()) {
+            return true;
+        }
+       
+        if (defined('WP_SITEURL') && WP_SITEURL === get_site_url()) {
+            return true;
+        }        
+        return false;
+    } 
+ 
+    /**
+     * Checks if home url constant is valid
+     * @return boolean
+     */
+    protected function isWpHomeUrlValid()
+    {
+        if (is_multisite()) {
+            return true;
+        }
+        
+        if (defined('WP_HOME') && WP_HOME === get_home_url()) {
+            return true;
+        }
+        return false;
     }
     
     /**
@@ -124,22 +191,69 @@ class PrimeMoverFileSystemDependencies
                 }
                 ?>
             </ul>
-         <?php 
-         $file = basename($path);
-         $text = esc_html__('', 'prime-mover');
-         if ('wp-config.php' === $file && ! $this->maybeWindows() && 1 === count($problematic_paths)) {
-         ?>
-             <p><?php esc_html_e('If you have SSH shell access, try modifying wp-config.php permission by running this command: ', 'prime-mover' ); ?></p>
-             <p><code>sudo chmod 664 <?php echo esc_html($path);?></code></p>
              <?php 
-             $text = esc_html__('If you do not know how to run this command or does not have privileges -', 'prime-mover');
+             $file = basename($path);
+             $text = esc_html__('', 'prime-mover');
+             if ('wp-config.php' === $file && 1 === count($problematic_paths)) {
              ?>
-         <?php 
-         }
-         ?>
-         <p><?php echo sprintf(esc_html__('%s Please contact your web hosting provider or system administrator to make these paths writable.', 'prime-mover' ), $text); ?></p>
-        </div>
+                 <p><?php printf(esc_html__('Please add the following constants to %s manually and then activate again', 'prime-mover' ), '<strong>wp-config.php</strong>'); ?>.</p>
+                 <ul>
+                 <?php 
+                 if (!$this->isEncKeyValid()) {
+                 ?>
+                     <li><code><?php echo $this->outputSuggestedEncConstant(); ?></code></li>
+                 <?php
+                 }
+                 
+                 if (!$this->isWpSiteUrlValid()) {
+                 ?>
+                     <li><code><?php echo $this->outputSiteUrlParameter(); ?></code></li>
+                 <?php 
+                 }
+                 if (!$this->isWpHomeUrlValid()) {
+                 ?>
+                     <li><code><?php echo $this->outputHomeUrlParameter(); ?></code></li>
+                 </ul>
+                 <?php 
+                 }
+                 $text = esc_html__('If you do not know how to add these constants -', 'prime-mover');
+                 ?>
+             <?php 
+             }
+             ?>
+             <p><?php echo sprintf(esc_html__('%s Please contact your web hosting provider or request to make these paths writable.', 'prime-mover' ), $text); ?></p>
+            </div>
     <?php
+    }
+    
+    /**
+     * Output suggested enc constant
+     * @return string
+     */
+    protected function outputSuggestedEncConstant()
+    {
+        $key = wp_generate_password(64, false, false);         
+        return "define( 'PRIME_MOVER_DB_ENCRYPTION_KEY', '" . $key . "' );";
+    }
+    
+    /**
+     * Output site url parameter constant
+     * @return string
+     */
+    protected function outputSiteUrlParameter()
+    {
+        $site_url = get_site_url();
+        return "define( 'WP_SITEURL', '" . $site_url . "' );";        
+    }
+  
+    /**
+     * Output home URL parameter constant
+     * @return string
+     */
+    protected function outputHomeUrlParameter()
+    {
+        $home_url = get_home_url();
+        return "define( 'WP_HOME', '" . $home_url . "' );";
     }
     
     /**

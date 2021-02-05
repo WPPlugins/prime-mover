@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.6
 Requires PHP: 5.6
-Stable tag: 1.2.6
+Stable tag: 1.2.7
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -95,6 +95,12 @@ For more common questions, please read the [plugin FAQ listed in the developer s
 Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
+
+= 1.2.7 =
+  
+* Fixed: Incorrect progress tracker values changing during restoration.
+* Fixed: Unable to activate plugin properly when wp-config.php is readonly.
+* Fixed: Corrupted settings when security keys are changed.
 
 = 1.2.6 =
 

@@ -98,13 +98,45 @@
         warnFreeBackupRestoration: function() {
         	var warnFreeBackupRestoreselector = '.js-prime-mover-restore-free-backups';    		
     		$('body').on('click',warnFreeBackupRestoreselector, function(e){     			 
-                e.preventDefault();                
-    			var dialog_selector = "#js-prime-mover-confirm-backups-free-restore";
+                e.preventDefault();    			
     			   			
-    			var target_uri = $(this).attr('href');    			       	
-            	PrimeMoverBackups.showFreeBackupRestoreDialog(dialog_selector, target_uri);            	
+    			var target_uri = $(this).attr('href');    
+    			if ('readonly' === prime_mover_js_backups_renderer.prime_mover_config_writable) {
+    				var dialog_selector = "#js-prime-mover-block-free-restore-cached-enabled";
+    				PrimeMoverBackups.showCachingEnabledErrorRestoreDialog(dialog_selector); 
+    			} else {
+    				var dialog_selector = "#js-prime-mover-confirm-backups-free-restore";
+    				PrimeMoverBackups.showFreeBackupRestoreDialog(dialog_selector, target_uri);      
+    			}            	      	
     		});           	
-        },    	
+        }, 
+        /**
+    	 * Show restore warning on free plan
+    	 */
+    	showCachingEnabledErrorRestoreDialog: function(dialog_selector) { 
+    		$(dialog_selector).dialog({
+	            resizable: false,
+	            height: "auto",	            
+	            minWidth: 320,
+	            dialogClass: 'prime-mover-user-dialog',
+	            maxWidth: 600,
+	            modal: true,
+	            fluid: true,
+				buttons: [
+				    {
+				      text: prime_mover_js_backups_renderer.cancelbutton,
+				      "class" : "button-primary",
+				      click: function() {				    	  					    	  
+				    	  $( this ).dialog( "close" );				    	  
+					  }
+				    }				    
+				 ],
+				 open: function( event, ui ) {							
+						$('.prime-mover-user-dialog button').blur();	    	 
+			     },
+	          });
+            PrimeMoverBackups.handle_responsive_dialog();   		
+    	},        
     	/**
     	 * Show restore warning on free plan
     	 */

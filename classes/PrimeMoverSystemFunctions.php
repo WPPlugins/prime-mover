@@ -3288,4 +3288,34 @@ class PrimeMoverSystemFunctions
             wp_cache_set( 'plugins', $cache_plugins, 'plugins' );
         }
     }
+
+    /**
+     * Checks if config path is writable
+     * @return boolean
+     */
+    public function isConfigFileWritable()
+    {
+        if (!function_exists('primeMoverGetConfigurationPath')) {
+            return false;
+        }
+        $config_path = primeMoverGetConfigurationPath();
+        if (!$config_path) {
+            return false;
+        }
+        
+        return wp_is_writable($config_path);         
+    }
+    
+    /**
+     * File get contents wrapper for reading small strings.
+     * @param string $path
+     * @return string
+     */
+    public function fileGetContents($path = '')
+    {
+        if (!$path || !$this->nonCachedFileExists($path)) {
+            return '';
+        }
+        return file_get_contents($path);
+    }
 }

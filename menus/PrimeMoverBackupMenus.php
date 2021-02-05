@@ -454,6 +454,7 @@ class PrimeMoverBackupMenus
         <form id="prime_mover_backups-filter" method="get">
             <?php $this->getUserConfirmationDialog(); ?>
             <?php $this->getUserConfirmationFreeRestoreDialog(); ?>
+            <?php do_action('prime_mover_dosomething_freerestore_form'); ?>
             <!-- For plugins, we also need to ensure that the form posts back to our current page -->
             <input type="hidden" name="page" value="<?php esc_attr_e($_REQUEST['page']) ?>" />
             <input type="hidden" name="prime-mover-blog-id-menu" value="<?php esc_attr_e($this->getBlogIdUnderQuery())?>" />
