@@ -2215,18 +2215,39 @@ class PrimeMoverImporter implements PrimeMoverImport
         if (empty($ret['main_search_replace_replaceables'] ) || empty($ret['main_search_replace_tables']) || empty($ret['main_search_replace_total_rows_count']) ) {
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $next_func, $current_func);
         }        
-
+        
         if ( ! empty($ret['srch_rplc_completed']) ) {
+            /**
+             * EMERSON EXPERIMENT
+             * SEARCH REPLACE COMPLETED,
+             * SKIPPING THIS PROCESS
+             */
             do_action('prime_mover_log_processed_events',"Search replace COMPLETED check #1, moving to next process.", $blogid_to_import, 'import', $current_func, $this);
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $next_func, $current_func);
         }
         
-        $replaceables = $ret['main_search_replace_replaceables'];       
+        /**
+         * EMERSON EXPERIMENT
+         * $replaceables will be inputted to a custom filter for backslashing
+         * $ret['main_search_replace_replaceables'] SHOULD NEVER CONTAIN BACKSLASH FOR DATABASE PORTABILITY
+         */
+        $replaceables = $ret['main_search_replace_replaceables'];  
+        
+        /**
+         * EMERSON EXPERIMENT
+         * THERE IS AN ISSUE ON JSON BACKSLASH REPLACEABLE COMMONLY USED BY PAGE BUILDERS SUCH AS ELEMENTOR
+         * TO MINIMIZE COMPLEXITY, LET'S INJECT THIS CHANGE IN THE FINAL FILTER...
+         * 
+         */
+        
+        $retries = false;
         $percent_string = esc_html__('Starting...', 'prime-mover');
         if ( ! empty($ret['ongoing_srch_rplc_percent']) ) {
             $percent_string = $ret['ongoing_srch_rplc_percent'];
+            $retries = true;
         }
         
+        $replaceables = apply_filters('prime_mover_filter_final_replaceables', $replaceables, $ret, $retries, $blogid_to_import);        
         $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Search and replace. %s', 'prime-mover'), $percent_string), 'import');        
         $this->logSearchReplaceParameters($ret, $blogid_to_import, $replaceables);
         
@@ -2253,14 +2274,21 @@ class PrimeMoverImporter implements PrimeMoverImport
         $ret = PrimeMoverSearchReplace::load($connection, $replaceables, $all_tables, 1, $this, $excluded_columns, $start_time, $ret);        
         $this->getSystemFunctions()->restoreCurrentBlog();        
         
-        if ( ! empty($ret['srch_rplc_completed'] ) ) {  
+        if ( ! empty($ret['srch_rplc_completed'] ) ) {
+            /**
+             * EMERSON EXPERIMENT
+             * SEARCH REPLACE DONE!
+             */
             $ret['completion_text'] = esc_html__('Your site has been migrated successfully', 'prime-mover');
             do_action('prime_mover_log_processed_events',"Search replace COMPLETED check #2, moving to next process.", $blogid_to_import, 'import', $current_func, $this);
             $ret = $this->getSystemFunctions()->doMemoryLogs($ret, $current_func, 'import', $blogid_to_import); 
            
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $next_func, $current_func);            
         } else {
-           
+            /**
+             * EMERSON EXPERIMENT
+             * SEARCH REPLACE ONGOING, NEED TO RETRY AGAIN!
+             */
             do_action('prime_mover_log_processed_events',"Search replace NOT over, repeating again..", $blogid_to_import, 'import', $current_func, $this);
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $current_func, $previous_func);
         }

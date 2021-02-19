@@ -104,7 +104,7 @@ class PrimeMoverFileSystemDependencies
      * @param array $problematic_paths
      * @return array
      */
-    protected function areConstantsSetAndValid($problematic_paths = [])
+    protected function areConstantsSetAndValid($problematic_paths = array())
     {
         if (empty($problematic_paths)) {
             return $problematic_paths;

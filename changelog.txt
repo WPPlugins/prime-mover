@@ -2,6 +2,20 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.2.5 =
+
+* Fixed: Timeout errors with remote URL restore.
+* Fixed: Slow and redundant HTTP requests.
+* Fixed: Support for Google Drive.
+* Fixed: Outdated Freemius package.json file.
+
+= 1.2.4 =
+
+* Fixed: Fatal runtime errors with PHP 8.0.
+* Fixed: Usability issues with security configuration.
+* Fixed: Outdated automated tests.
+* Fixed: Compatibility with PHP 8.0.
+
 = 1.2.3 =
 
 * Fixed: Legacy main site search replace issues.

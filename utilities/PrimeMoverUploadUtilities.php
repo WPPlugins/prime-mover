@@ -492,16 +492,61 @@ class PrimeMoverUploadUtilities
         add_filter('wp_unique_filename', [ $this, 'identifyChunk' ], PHP_INT_MAX, 1);
         add_filter('wp_handle_upload', [ $this, 'verifyChunkUpload' ], PHP_INT_MAX, 2);
         
+        /**
+         * EMERSON EXPERIMENT
+         * BUG ON WORDPRESS 5.6 EXTREME PERFORMANCE ISSUE
+         * WHEN UPLOADING FILE, IT GETS HANG.
+         * WE NEED TO ADD A FILTER THAT SKIPS DIRSIZE CACHE
+         */
+        add_filter("pre_transient_dirsize_cache", [$this, 'skipSlowTransient' ], PHP_INT_MAX, 2);
+        
         $ret = wp_handle_upload($uploadedfile, $upload_overrides);
         
         remove_filter('wp_unique_filename', [ $this, 'identifyChunk' ], PHP_INT_MAX, 1);
         remove_filter('wp_handle_upload', [ $this, 'verifyChunkUpload' ], PHP_INT_MAX, 2);
         remove_filter('upload_dir', [ $this, 'setSpecificUploadPathForChunk' ], PHP_INT_MAX, 1);
         
+        /**
+         * EMERSON EXPERIMENT
+         * WE ONLY NEED TO SKIP DIRSIZE CACHE WHEN UPLOADING CHUNKS VIA PRIME MOVER 
+         * ANYTHING ELSE GOES BACK TO NORMAL
+         * 
+         */
+        remove_filter("pre_transient_dirsize_cache", [$this, 'skipSlowTransient' ], PHP_INT_MAX, 2);
+        
         $this->getSystemInitialization()->setUploaderIdentity(false);        
         
         return $ret;
     }
+    
+    /**
+     * Skip slow transients that is creating performance issues when uploading
+     * @param boolean $skip
+     * @param string $transient
+     * @return string|boolean
+     */
+    public function skipSlowTransient($skip = false, $transient = '')
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || !$transient) {
+            return $skip;
+        }
+        
+        if ('dirsize_cache' !== $transient) {
+            /**
+             * EMERSON EXPERIMENT
+             * NOT A DIRSIZE CACHE TRANSIENT, SKIP
+             */
+            return $skip;
+        }
+        
+        /**
+         * WE ARE DEALING WITH DIRSIZE_CACHE HERE
+         * WE WANT THIS TO SHORT CIRCUIT THE ENTIRE PROCESSING THAT IS HANDLED BY WORDPRESS
+         * BECAUSE OF THIS WE WANT TO RETURN null
+         */
+        return null;        
+    }
+    
     
     /**
      * Set specific upload path for chunk

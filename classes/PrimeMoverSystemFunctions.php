@@ -1304,22 +1304,9 @@ class PrimeMoverSystemFunctions
                 'search' => $rtrimmed_origin_wp_root,
                 'replace' => $rtrimmed_target_wp_root
         ];
+        
         /**
-         * 3.) Add slashed version origin and target
-         */
-        $replaceables['slashed_version_origin_target'] = [
-                'search' => $add_slashed_origin_wp_root,
-                'replace' => $add_slashed_target_wp_root
-        ];
-        /**
-         * 4.) Add slashed version origin and target - trimmed version
-         */
-        $replaceables['slashed_trimmed_version'] = [
-                'search' => $add_slashed_origin_wp_root_trim,
-                'replace' => $add_slashed_target_wp_root_trim
-        ];
-        /**
-         * 5.) Lastly the domains
+         * 3.) Lastly the domains
          */
         $replaceables['domain_replace']	= [
                 'search' => $original_host,

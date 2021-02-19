@@ -40,6 +40,7 @@ class PrimeMoverBackupUtilities
     /**
      * Is refreshing backup
      * @param boolean $is_refreshing_backup
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupUtilities::itChecksIfRefreshingbackup() 
      */
     public function setIsRefreshingBackup($is_refreshing_backup = false)
     {
@@ -49,6 +50,7 @@ class PrimeMoverBackupUtilities
     /**
      * Checks refresh backup status
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupUtilities::itChecksIfRefreshingbackup() 
      */
     public function isRefreshingBackup()
     {
@@ -208,6 +210,7 @@ class PrimeMoverBackupUtilities
      * @param array $backups
      * @param number $blog_id
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupUtilities::itComputesBackupHash() 
      */
     public function computeBackupHash($backups = [], $blog_id = 0)
     {
