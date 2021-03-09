@@ -29,6 +29,8 @@ class PrimeMoverComponentAuxiliary
     /**
      * Constructor
      * @param PrimeMoverImportUtilities $import_utilities
+     * @param PrimeMoverDownloadUtilities $download_utilities
+     * @param PrimeMoverBackupUtilities $backup_utilities
      */
     public function __construct(PrimeMoverImportUtilities $import_utilities, PrimeMoverDownloadUtilities $download_utilities, PrimeMoverBackupUtilities $backup_utilities)
     {
@@ -210,10 +212,11 @@ class PrimeMoverComponentAuxiliary
         
         if ($this->getSystemFunctions()->isMultisiteMainSite($blog_id) && $enabled) {
             list($note, $url, $class, $link_text) = $addnewbackup_button;
-            $note = esc_html__('Exporting main site is a PRO feature. Please upgrade to use this feature.', 'prime-mover');
+            $note = esc_html__('Exporting main site is a PRO feature. Please upgrade or activate license to use this feature.', 'prime-mover');
             $url = esc_url(network_admin_url( 'admin.php?page=migration-panel-settings-pricing'));
-            $link_text = esc_html__('Upgrade to PRO', 'prime-mover');
+            $link_text = apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__( 'Upgrade to PRO', 'prime-mover' ), $blog_id);
             
+            $class = 'page-title-action prime-mover-upgrade-button';
             $addnewbackup_button = [$note, $url, $class, $link_text];  
         }
         
@@ -238,10 +241,10 @@ class PrimeMoverComponentAuxiliary
         
         if ($this->getSystemFunctions()->isMultisiteMainSite($blog_id) && $link_active) {
             $url = esc_url(network_admin_url( 'admin.php?page=migration-panel-settings-pricing'));            
-            $link_text = esc_html__('Upgrade to PRO', 'prime-mover');
+            $link_text = apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__( 'Upgrade to PRO', 'prime-mover' ), $blog_id);
             
-            $note = esc_html__('Restoring main site is a PRO feature. Please upgrade to use this feature.', 'prime-mover');
-            $class = 'button';
+            $note = esc_html__('Restoring main site is a PRO feature. Please upgrade or activate license to use this feature.', 'prime-mover');
+            $class = 'button prime-mover-upgrade-button-simple';
             
             $new_parameters = [$url, $class, $note, $link_text];            
         }
@@ -403,13 +406,14 @@ class PrimeMoverComponentAuxiliary
     
     /**
      * Get download URL of zip for clipboard copying purposes
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itGeneratesDownloadUrlForClipboard()
      * @param string $sanitized_name
      * @param number $blog_id
-     * @return string
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverComponentAuxiliary::itGeneratesDownloadUrlForClipboard()
-     * @moved
+     * @param boolean $ret_array
+     * @param boolean $admin_mode
+     * @return string|string[]|mixed[]|boolean[]|NULL[]|array[]
      */
-    public function generateDownloadURLForClipBoard($sanitized_name = '', $blog_id = 0, $ret_array = false)
+    public function generateDownloadURLForClipBoard($sanitized_name = '', $blog_id = 0, $ret_array = false, $admin_mode = false)
     {
         $ret = '';
         if ( ! $sanitized_name || ! $blog_id) {
@@ -440,7 +444,7 @@ class PrimeMoverComponentAuxiliary
             
         }
         
-        return $this->getSystemInitialization()->getDownloadURLGivenParameters($download_args);
+        return $this->getSystemInitialization()->getDownloadURLGivenParameters($download_args, $admin_mode);
     }
     
     /**
@@ -472,7 +476,7 @@ class PrimeMoverComponentAuxiliary
         $backups_array = $this->getBackupUtilities()->getValidatedBackupsArrayInDb($option_name);
         $backups_hash_db = $this->getBackupUtilities()->getBackupsHashInDb($backups_array, $blog_id);
         
-        if ( $this->getBackupUtilities()->maybeRefreshBackupData($backups_hash_db, $current_backup_hash) ) {
+        if ( $this->getBackupUtilities()->maybeRefreshBackupData($backups_hash_db, $current_backup_hash, true, $blog_id, false)) {
             $refresh = true;
         }
         

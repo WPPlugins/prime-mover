@@ -356,7 +356,8 @@ class PrimeMoverExportUtilities
         if (empty($plugins) || empty($export_data['temp_folder_path'])) {
             return[];
         }
-        $plugins = apply_filters('prime_mover_exclude_plugins_in_export', $plugins);
+      
+        $plugins = apply_filters('prime_mover_exclude_plugins_in_export', $plugins, $export_data);
         if ( ! is_array($plugins) ) {
             return [];
         }
@@ -444,7 +445,7 @@ class PrimeMoverExportUtilities
             fwrite($dir_resource, $plugins_target_copy_path . PHP_EOL);
         }        
         
-        $plugins = apply_filters('prime_mover_exclude_plugins_in_export', $plugins);
+        $plugins = apply_filters('prime_mover_exclude_plugins_in_export', $plugins, $export_data);
         $plugins_list = [];
         if ( ! is_array($plugins) ) {
             $this->handleErrorCopyingPlugins('', esc_html__('Invalid plugins data format - should be array.', 'prime-mover'));
@@ -852,7 +853,7 @@ class PrimeMoverExportUtilities
     {
         ?>
         <div style="display:none;" id="js-prime-mover-export-dialog-confirm-<?php echo esc_attr($blog_id); ?>" 
-        	title="<?php esc_attr_e('Export Options', 'prime-mover')?>" >            
+        	title="<?php echo apply_filters('prime_mover_filter_export_dialog_title', esc_attr__('Export Options', 'prime-mover'), $blog_id) ?>" >            
             	    <?php do_action('prime_mover_before_export_options', $blog_id); ?>
             	<?php if (is_multisite()) {?>
             	<p>

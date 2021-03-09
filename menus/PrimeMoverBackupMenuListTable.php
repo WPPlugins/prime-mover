@@ -296,31 +296,19 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      * @return string
      */
     protected function getMigrateSiteBackup($item = [])
-    {
-        if ( false === apply_filters('prime_mover_is_loggedin_customer', false)) {
-            
-            $note = esc_attr__('Upgrade to PRO to save time migrating sites.', 'prime-mover');
-            $url = "#";
-            $class = "button disabled prime-mover-menu-button";
-            $link_text = esc_html__('PRO version only', 'prime-mover');
-            $clipboard_span = '';
-            $data_clipboard_id = '';
-            
-        } else {
-    
-            $url = $item['download_url'];
-            $note = sprintf(esc_attr__('Copy restore URL to clipboard to migrate this to another %s', 'prime-mover'), $item['package_type']);
-            
-            $class = "button prime-mover-menu-button js-prime-mover-clipboard-button-responsive js-prime-mover-copy-clipboard-menu prime-mover-copy-clipboard-menu-button";
-            $link_text = esc_html__('Copy restore URL', 'prime-mover');
-            $data_clipboard_id = esc_attr($item['sanitized_package_name']);
-            $clipboard_span = '<span id="' . $data_clipboard_id . '" class="prime-mover-clipboard-key-confirmation-menu js-prime-mover-copy-clipboard-menu">' . esc_html__('Copied', 'prime-mover') . ' !' . '</span>';           
-        }
-        
+    {        
+        $blog_id = $this->getBlogId();
+        list($note, $url, $class, $link_text, $clipboard_span, $data_clipboard_id) = apply_filters('prime_mover_filter_migratesites_column_markup',[
+            esc_attr__('Upgrade to PRO to save time migrating sites.', 'prime-mover'),
+            "#",
+            "button disabled prime-mover-menu-button",
+            esc_html__('PRO version only', 'prime-mover'),
+            '',
+            ''
+        ], $item, $blog_id);
+          
         return '<button type="button" class="' . esc_attr($class) . '" data-clipboard-text="' . esc_url($url) . '" title="' . $note . '" data-clipboard-id="' . 
-        $data_clipboard_id . '">' . $link_text . '</button>' . $clipboard_span;       
-        
-        
+        $data_clipboard_id . '">' . $link_text . '</button>' . $clipboard_span;          
     }
     
     /**
@@ -379,18 +367,15 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             'package_size' => esc_html__('Package size', 'prime-mover'),  
             'include_users' => esc_html__('Users exported', 'prime-mover'),
             'restore_backup' => esc_html__('Restore package', 'prime-mover'),
-            'migrate' => esc_html__('Migrate site', 'prime-mover'),
             'download' => esc_html__('Download package', 'prime-mover')
         ];
         if ( ! is_multisite() ) {
             unset($columns['blog_id'] );
         }
-        if ( false === apply_filters('prime_mover_is_loggedin_customer', false)) {    
-            unset($columns['migrate'] );
-        }
-        return $columns;
-    }    
-    
+        
+        return apply_filters('prime_mover_filter_package_manager_columns', $columns, $this->getBlogId());
+    } 
+        
     /**
      * 
      * {@inheritDoc}
@@ -622,7 +607,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         $backups_array = $this->getBackupUtilities()->getValidatedBackupsArrayInDb($option_name);
         $backups_hash_db = $this->getBackupUtilities()->getBackupsHashInDb($backups_array, $blog_id);
         
-        if ( $this->getBackupUtilities()->maybeRefreshBackupData($backups_hash_db, $current_backup_hash, true) ) {
+        if ($this->getBackupUtilities()->maybeRefreshBackupData($backups_hash_db, $current_backup_hash, true, $blog_id, true)) {
             $refresh = true;
         }
         
@@ -673,8 +658,9 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             $backup_array['restore_backup'] = $this->getRestoreUrlMarkup($blog_id, $sanitized_name, $package_type, $target_blog_id, $backup_meta['filepath'], $encryption_status, $can_decrypt_package);
             
             $backup_array['target_blog_id'] = $target_blog_id;
-            $backup_array['download_url'] = $this->getComponentUtilities()->generateDownloadURLForClipBoard($sanitized_name, $blog_id);
+            $backup_array['download_url'] = $this->getComponentUtilities()->generateDownloadURLForClipBoard($sanitized_name, $blog_id, false, true);
             $backup_array['sanitized_package_name'] = $sanitized_name;
+            
             if (isset($backup_meta['include_users'])) {
                 $backup_array['include_users'] = $backup_meta['include_users'];
             }            
@@ -825,10 +811,10 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         $link_active = true;
         
         if ('true' === $encryption_status) { 
-            $note = esc_html__('Restoring encrypted package is a PRO feature. Please upgrade to restore this package.', 'prime-mover');
-            $class = "button";
+            $note = esc_html__('Restoring encrypted package is a PRO feature. Please upgrade or activate license to restore this package.', 'prime-mover');
+            $class = "prime-mover-upgrade-button-simple button";
             $url = $this->getSystemInitialization()->getUpgradeUrl();
-            $link_text = esc_html__('Upgrade to PRO', 'prime-mover');
+            $link_text = apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__( 'Upgrade to PRO', 'prime-mover' ), $blog_id);
             $link_active = false;
         }
         

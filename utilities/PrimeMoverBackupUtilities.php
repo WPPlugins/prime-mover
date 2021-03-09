@@ -63,11 +63,13 @@ class PrimeMoverBackupUtilities
      * @param string $backups_hash_db
      * @param string $current_backup_hash
      * @param boolean $markup
+     * @param number $blog_id
+     * @param boolean $update
      * @return boolean
      */
-    public function maybeRefreshBackupData($backups_hash_db = '', $current_backup_hash = '', $markup = false)
+    public function maybeRefreshBackupData($backups_hash_db = '', $current_backup_hash = '', $markup = false, $blog_id = 0, $update = false)
     {                
-        if ($this->isUserRequestingBackupRefresh($markup)) {
+        if ($this->isUserRequestingBackupRefresh($markup, $blog_id, $update)) {
             return true;
         }
         return ( ! $backups_hash_db || $current_backup_hash !== $backups_hash_db );      
@@ -76,9 +78,11 @@ class PrimeMoverBackupUtilities
     /**
      * Is user requesting backup refresh
      * @param boolean $markup
+     * @param number $blog_id
+     * @param boolean $update
      * @return boolean|mixed|NULL|array
      */
-    protected function isUserRequestingBackupRefresh($markup = false)
+    protected function isUserRequestingBackupRefresh($markup = false, $blog_id = 0, $update = false)
     {
         $get = $this->getSystemInitialization()->getUserInput('get', ['prime_mover_refresh_backups' => FILTER_SANITIZE_STRING], 'prime_mover_refresh_backups',
             '', 0, true, true);
@@ -89,7 +93,8 @@ class PrimeMoverBackupUtilities
                 $this->setIsRefreshingBackup(true);
                 return true;
         }
-        return apply_filters('prime_mover_force_backup_refresh', false, $markup);
+        
+        return apply_filters('prime_mover_force_backup_refresh', false, $markup, $blog_id, $update);
     }
     
     /**

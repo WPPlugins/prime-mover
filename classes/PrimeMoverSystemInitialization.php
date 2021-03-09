@@ -1629,13 +1629,22 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     
     /**
      * Get download URL given parameters
-     * @param array $args
-     * @return string
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverExporter::itGeneratesDownloadURLWhenAllSet()
+     * @param array $args
+     * @param boolean $admin_mode
+     * @return string
      */
-    public function getDownloadURLGivenParameters($args = []) 
+    public function getDownloadURLGivenParameters($args = [], $admin_mode = false) 
     {
-        return add_query_arg($args, network_site_url()); 
+        $url = network_site_url();
+        if ($admin_mode) {
+            if (is_multisite()) {
+                $url = network_admin_url();
+            } else {
+                $url = admin_url();
+            }
+        }
+        return add_query_arg($args, $url); 
     }
     
     /**
@@ -2375,5 +2384,19 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         },  array_filter(preg_split('/\r\n|\r|\n/', $schema), function($el) {
             return false !== stripos($el, 'CREATE TABLE');
         }));
+    }
+    
+    /**
+     * Default export and restore button class
+     * @return string
+     */
+    public function defaultButtonClasses()
+    {
+        $defaults = 'button button-hero button-primary';
+        if (is_multisite()) {
+            $defaults = 'button';
+        }
+        
+        return $defaults;
     }
 }

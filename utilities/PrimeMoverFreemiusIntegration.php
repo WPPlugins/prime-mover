@@ -103,17 +103,20 @@ class PrimeMoverFreemiusIntegration
      */
     public function initHooks()
     {      
-        add_action('prime_mover_shutdown_actions', [$this, 'restoreFreemiusSettingsOnError']);
-        
+        add_action('prime_mover_shutdown_actions', [$this, 'restoreFreemiusSettingsOnError']);       
         add_action('prime_mover_before_db_processing', [$this, 'backupFreemiusOptionsImport'], 10, 2);
+        add_action('admin_init', [$this, 'removeOneStepAway'], 999);
+        
         add_action('prime_mover_after_db_processing', [$this, 'restoreFremiusOptionsImportMultisite'], 10, 2);
         add_action('prime_mover_before_only_activated', [$this, 'restoreFreemiusOptions'], 10, 1);
         
         add_filter('prime_mover_multisite_blog_is_licensed', [$this, 'maybeBlogIDLicensed'], 10, 2);        
-        add_action('admin_head', [$this, 'networkLevelOnlyNoDelegate'], 99);
+        add_action('admin_head', [$this, 'networkLevelOnlyNoDelegate'], 99);  
+        add_filter('prime_mover_filter_upgrade_pro_text', [$this, 'appendCartIcon'], 9999, 1);
         
         add_action('prime_mover_dashboard_content', [$this, 'showGettingStartedOnFreeUsers'], 1); 
         add_action('admin_menu', [$this, 'outputSupportMenu'], 9999999999 );
+        
         add_action('network_admin_menu', [$this, 'outputSupportMenu'], 9999999999 );
         add_action('admin_page_access_denied', [$this, 'redirectToExternalContactPage']);
         
@@ -126,6 +129,16 @@ class PrimeMoverFreemiusIntegration
         add_filter('prime_mover_ajax_rendered_js_object', [$this, 'correctUpgradeMessageBrowserLimit'], 10, 1);
     }
     
+    /**
+     * Append cart icon
+     * @param string $markup
+     * @return string
+     */
+    public function appendCartIcon($markup = '')
+    {
+        $markup = '<i class="dashicons dashicons-cart prime-mover-cart-dashicon"></i>' . $markup;
+        return $markup;
+    }
     /**
      * Correct upgrade message for browser limit
      * @param array $msg
@@ -577,7 +590,9 @@ class PrimeMoverFreemiusIntegration
     }
     
     /**
-     * Checks if multisite blog_id is licensed using API
+     * Checks if multisite subsite is licensed using API
+     * On single-site, it's enough to check if the user is a customer
+     * This should work for both single-sites and multisites
      * @param boolean $ret
      * @param number $blog_id
      * @return boolean
@@ -588,7 +603,7 @@ class PrimeMoverFreemiusIntegration
     }
 
     /**
-     * Is blog ID licensed in multisite
+     * Is blog ID licensed in multisite?
      * @param number $blog_id
      * @return boolean
      */
@@ -706,5 +721,39 @@ class PrimeMoverFreemiusIntegration
             $this->getSystemFunctions()->restoreCurrentBlog();
         }        
         delete_user_meta($current_user_id, self::FREEMIUS_USERKEY);
+    }
+    
+    /**
+     * Remove one step away message (not needed in multisite admin pages)
+     */
+    public function removeOneStepAway()
+    {
+        if (!is_multisite()) {
+            return;
+        }
+        $authorized = false;
+        if ($this->getSystemAuthorization()->isUserAuthorized() || (!is_network_admin() & current_user_can('manage_options'))) {
+            $authorized = true;
+        }
+        if (!$authorized) {
+            return;    
+        }
+        $freemius = $this->getFreemius();
+        $plugin_name = $freemius->get_plugin_name();
+        $target = ['Prime Mover', 'Prime Mover PRO'];
+        if (!in_array($plugin_name, $target)) {
+            return;
+        }
+        $message = sprintf(
+            $freemius->get_text_inline( 'You are just one step away - %s', 'you-are-step-away' ),
+            sprintf( '<b><a href="%s">%s</a></b>',
+                $freemius->get_activation_url( [], ! $freemius->is_delegated_connection() ),
+                sprintf( $freemius->get_text_x_inline( 'Complete "%s" Activation Now',
+                    '%s - plugin name. As complete "PluginX" activation now', 'activate-x-now' ), $freemius->get_plugin_name() )
+                )
+            );
+        
+        $id = md5( '' . ' ' . $message . ' ' . 'update-nag' );
+        $freemius->remove_sticky($id );
     }
 }

@@ -924,6 +924,7 @@
 				$(export_column).on('click','input.js-prime_mover_exportbutton', function(){ 
 									
 					var blog_id = $(this).attr("data-multisiteblogid");
+					var primemoverbutton_class = $(this).attr("data-primemover-button-class");
 					$( "#js-prime-mover-export-dialog-confirm-" + blog_id ).dialog({
 						resizable: false,
 						height: "auto",
@@ -953,8 +954,9 @@
 							],
 							close: function( event, ui ) {								
 								PrimeMoverCoreJsObject.hideClipBoardButton(blog_id);
+								
 								$('#js-prime_mover_exporting_blog_' + blog_id).removeClass('button');
-								$('#js-prime_mover_exporting_blog_' + blog_id).addClass('button-primary');																	
+								$('#js-prime_mover_exporting_blog_' + blog_id).addClass(primemoverbutton_class);																	
 							},
 							open: function( event, ui ) {    
 								

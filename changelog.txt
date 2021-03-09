@@ -2,6 +2,14 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.2.6 =
+
+* Fixed: Removed deprecated zip extension dependency.
+* Fixed: Runtime errors caused by cached plugin drop-in files and activated caching.
+* Fixed: Added error controls when restoring deprecated zip package.
+* Fixed: Runtime error during search replace due to null byte in localized setups.
+* Fixed: Runtime error associated with network activated plugin.
+
 = 1.2.5 =
 
 * Fixed: Timeout errors with remote URL restore.

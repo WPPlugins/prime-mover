@@ -2079,12 +2079,12 @@ class PrimeMoverExporter implements PrimeMoverExport
             'prime_mover_export_hash' => $hash,
             'prime_mover_blogid' => $blogid_to_export
         ];
-        
+        $admin_mode = true;
         if ($export_directory_on) {
-            unset($args['prime_mover_download_nonce']);    
+            unset($args['prime_mover_download_nonce']);   
         }
-        
-        $download_url = $this->getSystemInitialization()->getDownloadURLGivenParameters($args);
+             
+        $download_url = $this->getSystemInitialization()->getDownloadURLGivenParameters($args, $admin_mode);
         $ret['download_url'] = $download_url;
         
         $results = str_replace(wp_normalize_path($this->getSystemInitialization()->getMultisiteExportFolderPath()), '', $results);

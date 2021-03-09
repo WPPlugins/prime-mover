@@ -190,7 +190,7 @@ class PrimeMoverHookedMethods
         if ( ! is_multisite() && ! $blog_id ) {
             $blog_id = 1;
         }
-        $rendered = false;
+        $rendered = false;        
         if (true === $this->getSystemChecks()->primeMoverEssentialRequisites()) {
             $button_text = $this->generateExportButtonText($blog_id);
             $blog_id	= intval($blog_id);
@@ -201,13 +201,15 @@ class PrimeMoverHookedMethods
                 if ( ! is_multisite() ) {
                     $tooltip_button = esc_html__('Export site', 'prime-mover');
                 }
+                $button_class = apply_filters('prime_mover_filter_button_class', $this->getSystemInitialization()->defaultButtonClasses(), $blog_id);
                 ?>
 			<input	name="prime_mover_exportbutton" 
 					value="<?php echo $button_text; ?>" 
-					class="button-primary prime_mover_exportbutton js-prime_mover_exportbutton"
+					data-primemover-button-class="<?php echo esc_attr($button_class);?>"
+					class="<?php echo $button_class; ?> prime_mover_exportbutton js-prime_mover_exportbutton"
 					title="<?php echo esc_attr($tooltip_button); ?>"
-					id	 ="js-prime_mover_exporting_blog_<?php echo esc_attr($blog_id) ; ?>"
-					data-multisiteblogid	= "<?php echo esc_attr($blog_id); ?>" 				
+					id ="js-prime_mover_exporting_blog_<?php echo esc_attr($blog_id) ; ?>"
+					data-multisiteblogid = "<?php echo esc_attr($blog_id); ?>" 				
 					type="button" >				
 			<p class="prime_mover_export_progress_span_p" id="js-prime_mover_export_progress_span_p_<?php echo esc_attr($blog_id); ?>">
 			   <span id="js-multisite_export_span_<?php echo esc_attr($blog_id); ?>"></span>
@@ -219,7 +221,9 @@ class PrimeMoverHookedMethods
             if (!$rendered && $this->getSystemFunctions()->isMultisiteMainSite($blog_id) && $this->isColumnsMatched('export', $column_name, $blog_id)) {
                 $upgrade_url = network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
             ?>	
-		    <a title="<?php echo esc_attr__('Upgrade to PRO to create backup or export the main site.', 'prime-mover'); ?>" href="<?php echo esc_url($upgrade_url);?>" class="button"><?php esc_html_e( 'Upgrade to PRO', 'prime-mover' ); ?></a>			
+		    <a title="<?php echo esc_attr__('Upgrade or activate license to create backup/export the main site.', 'prime-mover'); ?>" href="<?php echo esc_url($upgrade_url);?>" 
+		    class="prime-mover-upgrade-button-simple prime_mover_exportbutton button">
+		    <?php echo apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__( 'Upgrade to PRO', 'prime-mover' ), $blog_id); ?></a>			
 			<?php                          
             }
         }
@@ -233,12 +237,18 @@ class PrimeMoverHookedMethods
      */
     private function generateExportButtonText($blog_id = 0)
     {
-        $text = sprintf(('%s : %d'), esc_html__('Export blog ID', 'prime-mover'), esc_attr($blog_id));
-        if (wp_is_mobile() || ! is_multisite() ) {
-            $text = esc_html__('Export', 'prime-mover');
+        $target = apply_filters('prime_mover_filter_export_button_text', esc_html__('EXPORT', 'prime-mover'), $blog_id);   
+        if (is_multisite()) {
+            $text = sprintf(('%s %s : %d'), $target, esc_html__('blog ID', 'prime-mover'), esc_attr($blog_id));
+        } else {
+            $text = $target;
         }
         
-        return $text;       
+        if (is_multisite() && wp_is_mobile()) {
+            $text = $target;
+        }        
+        
+        return $text;
     }
     
     /**
@@ -276,7 +286,9 @@ class PrimeMoverHookedMethods
             if (!$rendered && $this->getSystemFunctions()->isMultisiteMainSite($blog_id) && $this->isColumnsMatched('import', $column_name, $blog_id)) {
                 $upgrade_url = network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
                 ?>
-		        <a title="<?php echo esc_attr__('Upgrade to PRO to migrate or restore the main site.', 'prime-mover'); ?>" href="<?php echo esc_url($upgrade_url);?>" class="button"><?php esc_html_e( 'Upgrade to PRO', 'prime-mover' ); ?></a>			
+		        <a title="<?php echo esc_attr__('Upgrade or activate license to migrate/restore the main site.', 'prime-mover'); ?>" href="<?php echo esc_url($upgrade_url);?>" 
+		        class="prime-mover-upgrade-button-simple prime-mover-fileupload-label button">
+		        <?php echo apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__( 'Upgrade to PRO', 'prime-mover' ), $blog_id); ?></a>			
 			<?php                          
             }
         }

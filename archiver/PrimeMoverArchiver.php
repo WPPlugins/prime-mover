@@ -723,7 +723,7 @@ class PrimeMoverArchiver
         if ('exporting_media' === $exporting_mode) {
             $exporting_media = true;
         }
-        if (apply_filters('prime_mover_media_resource_is_excluded', false, $line, $exclusion_rules, $rootpath, $exporting_media)) {
+        if (apply_filters('prime_mover_media_resource_is_excluded', false, $line, $exclusion_rules, $rootpath, $exporting_media, $blog_id)) {
             do_action('prime_mover_log_processed_events', "File $line is excluded from the archive because of media exclusion settings", $blog_id, 'export', __FUNCTION__, $this, true);
             return true;
         }

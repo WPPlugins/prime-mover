@@ -125,9 +125,8 @@ class PrimeMoverBackupMenus
         add_action('prime_mover_do_extra_tablenav', [$this, 'addRefreshBackupButton']);   
         
         add_filter('prime_mover_delete_zip_after_unzip', [$this, 'dontDeleteIfRestoringFromBackup'], 10, 3 );
-        add_filter('prime_mover_force_backup_refresh', [$this, 'maybeForceBackupRefreshOnChangeVersion'], 10, 2); 
-        add_action( 'prime_mover_dothings_export_dialog', [$this, 'primeMoverManageBackupsSection'], 20, 1 );    
-        
+        add_filter('prime_mover_force_backup_refresh', [$this, 'maybeForceBackupRefreshOnChangeVersion'], 10, 4); 
+        add_action('prime_mover_dothings_export_dialog', [$this, 'primeMoverManageBackupsSection'], 20, 1 );         
     }
     
     /**
@@ -141,12 +140,14 @@ class PrimeMoverBackupMenus
     }
     
     /**
-     * Maybe force backup refresh on change version
+     * Maybe force backup refresh on change version (only updates version to dB when requested)
      * @param boolean $refresh
      * @param boolean $markup
+     * @param number $blog_id
+     * @param boolean $update
      * @return string|boolean
      */
-    public function maybeForceBackupRefreshOnChangeVersion($refresh = false, $markup = false)
+    public function maybeForceBackupRefreshOnChangeVersion($refresh = false, $markup = false, $blog_id = 0, $update = false)
     {
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return $refresh;
@@ -154,18 +155,23 @@ class PrimeMoverBackupMenus
         if ( ! $markup ) {
             return $refresh;
         }
-       
+        
+        $blog_id = (int)$blog_id;
         $latest_backup_markup = PRIME_MOVER_BACKUP_MARKUP_VERSION;
-        $option = $this->getSystemInitialization()->getPrimeMoverBackupMarkupVersion();
-        $backup_markup_db_version = $this->getSystemFunctions()->getSiteOption($option, false, true, true);
+        $option = $this->getSystemInitialization()->getPrimeMoverBackupMarkupVersion();        
+        $backup_markup_db_version = $this->getSystemFunctions()->getBlogOption($blog_id, $option);   
         
         if ( ! $backup_markup_db_version ) {
-            $this->getSystemFunctions()->updateSiteOption($option, $latest_backup_markup, true); 
+            if ($update) {
+                $this->getSystemFunctions()->updateBlogOption($blog_id, $option, $latest_backup_markup);
+            }            
             return true;
         }
         
         if ($backup_markup_db_version !== $latest_backup_markup) {
-            $this->getSystemFunctions()->updateSiteOption($option, $latest_backup_markup, true); 
+            if ($update) {
+                $this->getSystemFunctions()->updateBlogOption($blog_id, $option, $latest_backup_markup);
+            }            
             return true;
         }
        
@@ -428,13 +434,16 @@ class PrimeMoverBackupMenus
         }
         ?>
       <div class="wrap prime-mover-backup-menu-wrap">
-         <h1 class="wp-heading-inline"><?php esc_html_e('Prime Mover Packages', 'prime-mover')?></h1>
+         <h1 class="wp-heading-inline"><?php echo apply_filters('prime_mover_filter_backuppage_heading', esc_html__('Prime Mover Packages', 'prime-mover'), $blog_id);?></h1>
          <?php echo $this->getAddNewBackupMarkup($blog_id); ?>
          <?php 
          if ($this->getBackupUtilities()->blogIsUsable($blog_id)) {
          ?>
              <p class="edit-site-actions prime-mover-edit-site-actions"><a href="<?php echo esc_url(get_site_url($blog_id)); ?>"><?php esc_html_e('Visit Site', 'prime-mover');?></a> | 
-             <a href="<?php echo $this->getCreateExportUrl($blog_id, true); ?>"><?php esc_html_e('Migration Tools', 'prime-mover'); ?></a></p>
+             <a href="<?php echo $this->getCreateExportUrl($blog_id, true); ?>"><?php esc_html_e('Migration Tools', 'prime-mover'); ?></a> |
+             <a class="prime-mover-external-link" target="_blank" href="https://codexonics.com/prime_mover/prime-mover/how-to-restore-large-packages-with-prime-mover-free-version/">
+             <?php esc_html_e('Restore Guide', 'prime-mover'); ?></a>
+             </p>
          <?php 
          }
          ?>         

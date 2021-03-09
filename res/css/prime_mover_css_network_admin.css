@@ -17,14 +17,36 @@
 .prime_mover_is_mobile {
 	font-size: 11px;
 }
+
+.multisite_export_column .prime-mover-cart-dashicon, 
+.multisite_import_column .prime-mover-cart-dashicon {
+    vertical-align: middle;
+    padding-bottom: 5px;
+    margin-right: 5px;		
+} 
+
 .multisite_export_column .prime_mover_exportbutton, 
 .multisite_import_column .prime_mover_restorebutton-class, 
 .multisite_import_column .prime-mover-fileupload-label {
     white-space: normal;
     height: auto;
-    text-align: left;
-    line-height: 1.6em;	
+    text-align: center;
+    line-height: 2.0em;	
+    width: 85%;
 }
+
+.multisite_export_column .prime-mover-upgrade-button-simple,
+.multisite_import_column .prime-mover-upgrade-button-simple,
+.multisite_export_column .prime-mover-upgrade-button-simple:hover,
+.multisite_import_column .prime-mover-upgrade-button-simple:hover
+{
+    color: #ffffff;
+    background-color: #29ABE1;
+    box-shadow: inset 0 -5px 0 rgba(0,0,0,0.1);
+    border: none; 
+    font-weight: 500
+}
+
 .prime_mover_importbrowsefile {
     display: none;
 }

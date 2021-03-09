@@ -3,9 +3,9 @@ Contributors: codexonics, freemius
 Donate link: https://codexonics.com
 Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backup, database backup, migration
 Requires at least: 4.9.8
-Tested up to: 5.6
+Tested up to: 5.7
 Requires PHP: 5.6
-Stable tag: 1.2.8
+Stable tag: 1.2.9
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -76,7 +76,7 @@ https://youtu.be/QAVVXcoQU8g
 * No messing with complicated migration settings, the free version has no settings on it. Only choose a few options to export and migrate, that's it. 
 * You can save, download, delete, and migrate packages using the management page.
 * No need to worry about PHP configuration and server settings. Compatible with most default PHP server settings even in limited shared hosting. 
-* Prime Mover works with modern PHP versions 5.6 to 8.0
+* Prime Mover works with modern PHP versions 5.6 to 8.0 (PRO version requires at least PHP 7.0).
 * The code is following PHP-fig coding standards (standard PHP coding guidelines).
 * You don't need to worry about setting up users or changing user passwords after migration. It does not overwrite existing site users after migration.
 
@@ -96,6 +96,18 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.2.9 =
+  
+* Fixed: Usability issues with using free and PRO version in multisites.
+* Fixed: Require minimum PHP version to PHP 7.0 when using PRO version.
+* Fixed: Compatibility with WordPress 5.7.
+* Fixed: Out of memory error when downloading packages in Windows server.
+* Fixed: Packages not auto-updating when changing markup.
+* Fixed: Core functionality errors when using limited license in multisites.
+* Fixed: PRO features not being correctly implemented in multisites.
+* Usability: Improve UX for easier use in desktopa and mobile devices.
+
+
 = 1.2.8 =
   
 * Fixed: Different search and replace issues associated with page builders data.
@@ -109,13 +121,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Incorrect progress tracker values changing during restoration.
 * Fixed: Unable to activate plugin properly when wp-config.php is readonly.
 * Fixed: Corrupted settings when security keys are changed.
-
-= 1.2.6 =
-
-* Fixed: Removed deprecated zip extension dependency.
-* Fixed: Runtime errors caused by cached plugin drop-in files and activated caching.
-* Fixed: Added error controls when restoring deprecated zip package.
-* Fixed: Runtime error during search replace due to null byte in localized setups.
-* Fixed: Runtime error associated with network activated plugin.
 
 See the previous changelogs in changelog.txt

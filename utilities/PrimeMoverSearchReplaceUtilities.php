@@ -44,11 +44,6 @@ class PrimeMoverSearchReplaceUtilities
             'wproot_slash_appended',
             'removed_trailing_slash_wproot',
             'scheme_replace',
-            /**
-             * EMERSON EXPERIMENT,
-             * THE FOLLOWING ARE EXPERIMENTALS REPLACEMENT FOR LEGACY MULTISITES
-             * USING PAGE BUILDERS
-             */
             'legacybase_url',
             'httpblogsdir_url',
             'httpfiles_url',
@@ -173,11 +168,7 @@ class PrimeMoverSearchReplaceUtilities
             return $updated;
         }
         
-        if (!in_array($key, $this->getMissingSlashVars(), true)) {
-            /**
-             * EMERSON EXPERIMENT
-             * This variable does not need missing slash adjustment, skip..
-             */            
+        if (!in_array($key, $this->getMissingSlashVars(), true)) {            
             return $updated;
         }
         $slashed_varkey = $key . '_slashedvar';
@@ -191,58 +182,19 @@ class PrimeMoverSearchReplaceUtilities
             return $updated;
         }
                 
-        /**
-         * EMERSON EXPERIMENT
-         * WE WANT TO KNOW IF DOMAIN HAS PATHS
-         */
         $source_site = $replaceables['domain_replace']['search'];        
         $dummy = 'http://' . $source_site;
-        
-        /**
-         * MAKE SURE ITS NORMALIZED AND NO TRAILING SLASH
-         */
         $dummy = untrailingslashit(wp_normalize_path($dummy));
         
-        /**
-         * DOES THE DOMAIN HAVE PATHS ON THEM?
-         */
         $parsed = parse_url($dummy);
         if (empty($parsed['path'])) {
-            /**
-             * PURE DOMAIN, IT DOES NOT APPLY HERE
-             * SKIPPED
-             */
             return $updated;
         }
         
-        /**
-         * EMERSON EXPERIMENT
-         * THE PACKAGE IS AFFECTED WITH THIS ISSUE
-         * WE REALLY WANT TO SEARCH
-         * test100.local\/subsite-twenty
-         * 
-         * IN alternative_wpupload_url_slashedvar
-         * AND REPLACE IT WITH
-         * test100.local/subsite-twenty
-         * 
-         * AND ADD IT AS NEW PROTOCOL
-         * 
-         * [alternative_wpupload_url_{$key}] => Array
-        (
-            [search] => http:\/\/test100.local/subsite-twenty\/wp-content\/uploads\/sites\/20
-            [replace] => https:\/\/subdomaintest.tld\/wp-content\/uploads
-        )
-         */
         $target_srch = str_replace('/', '\/', $source_site);
         $slashedvar = $updated[$slashed_varkey]['search'];        
         $res = str_replace($target_srch, $source_site, $slashedvar);
         if ($res === $slashedvar) {
-            /**
-             * EMERSON EXPERIMENT
-             * ACTUALLY NOTHING CHANGES HERE
-             * SO WE DONT NEED TO ADD NEW PROTOCOL AS IT WAS JUST BE A WASTE OF RESOURCES OR PROCESSING TIME
-             * WE SIMPLY RETURN
-             */
             return $updated;
         }
         $rplc_slashed_edged = $updated[$slashed_varkey]['replace'];        
@@ -255,7 +207,6 @@ class PrimeMoverSearchReplaceUtilities
     }
     
     /**
-     * EMERSON EXPERIMENT - BASIC FIX
      * General search replace page builder compatibility
      * @param array $replaceables
      * @param array $ret
@@ -266,53 +217,22 @@ class PrimeMoverSearchReplaceUtilities
     public function pageBuildersCompatibility($replaceables = [], $ret = [], $retries = false, $blogid_to_import = 0)
     {
         if (!$this->getSystemAuthorization()->isUserAuthorized() || !$blogid_to_import || empty($replaceables)) {
-            /**
-             * User is not authorized OR blog ID not set OR its empty
-             */
             return $replaceables;
         }
         
-        /**
-         * Empty updated array values
-         * @var array $updated
-         */
         $updated = [];
-        
-        /**
-         * Get list of slashed replaceable variables
-         * Let's have this values filterable for flexible reasons
-         */
         $slashed_vars = apply_filters('prime_mover_filter_slashed_replaceables', $this->getSlashedReplaceables(), $ret, $blogid_to_import);
-        
-        /**
-         * Let's loop over replaceables and find the slashed vars
-         */
         $counter = 0;
         foreach ($replaceables as $key => $protocol) {
-            /**
-             * Initially append the original value
-             */
             $updated[$key] = $protocol;   
             
-            /**
-             * Is this key a slashed replaceable?
-             */
-            if (!in_array($key, $slashed_vars)) {
-                /**
-                 * Not slashed replaceable.
-                 */                 
+            if (!in_array($key, $slashed_vars)) {                 
                 continue;
             }
             if (!isset($protocol['search']) || !isset($protocol['replace'])) {
-                /**
-                 * Requisite data not set
-                 */
                 continue;
             }
             
-            /**
-             * We have slashed replaceable here
-             */
             $search = $protocol['search'];
             $replace = $protocol['replace'];
             
@@ -472,45 +392,14 @@ class PrimeMoverSearchReplaceUtilities
         $scheme = $footprint['scheme'];
         $source_site_url = trailingslashit($scheme . $subsite_url);
         
-        /**
-         * EMERSON EXPERIMENT
-         * OK HERE SUPPOSING YOU WANT TO SEARCH FOR:
-         * https://ref.wp-types.tld/
-         * 
-         * AND REPLACE WITH:
-         * https://ref.wp-types.tld/storefront/
-         * 
-         * FOR THIS GIVEN UPLOAD INFORMATION URL:
-         * https://ref.wp-types.tld/storefront/wp-content/blogs.dir/72/files/
-         * 
-         * THE RESULT IS:
-         * https://ref.wp-types.tld/storefront/storefront/wp-content/blogs.dir/72/files
-         * 
-         * THESE ALL SOUNDS FUNNY RIGHT?
-         */
-        
-        /**
-         * WHAT WE REALLY WANT IS CHECK FIRST IF $upload_information_url
-         * IS ACTUALLY CONTAINS THE PATH TO BE REPLACED, IT IS INDEED.
-         * NO NEED TO RUN THE STR_REPLACE, AND ACTUALLY NO ALTERNATIVE UPLOAD INFORMATION URL
-         * SIMPLY RETURN THE FOOTPRINT
-         */
         $pos = strpos($upload_information_url, $subsite_url);
         $search = $main_site_url;
         $replace = $source_site_url;
         
         if (false !== $pos) {
-            /**
-             * BASICALLY THE UPLOAD INFORMATION URL IS ALREADY
-             * HAS THE FORM OF ALTERNATIVE UPLOAD INFORMATION URL LONG PATH ALREADY
-             */
             $search = $source_site_url;
             $replace = $main_site_url;
         } 
-        
-        /**
-         * NOT FOUND WE MIGHT WANT TO RUN FURTHER PROCESSING SUCH AS STR REPLACE AS THIS WONT CAUSE DOUBLE URLS
-         */      
         
         $alternative_uploads_url = str_replace($search, $replace, $upload_information_url);
         if ($alternative_uploads_url === $upload_information_url) {

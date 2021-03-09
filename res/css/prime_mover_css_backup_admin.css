@@ -2,6 +2,19 @@
 	color: #999;
 }
 
+.wrap .prime-mover-upgrade-button,
+.wrap .prime-mover-upgrade-button:hover
+ {
+    color: #ffffff;
+    background-color: #29ABE1;
+    box-shadow: inset 0 -5px 0 rgba(0,0,0,0.1);
+    border: none; 	
+    padding-left: 15px;
+    padding-right: 15px;
+    padding-bottom: 7px;
+    padding-top: 7px;
+}
+
 .prime-mover-backupmenu-notes-div {
 	background:#ECECEC;
 	border:1px solid #CCC;
@@ -10,6 +23,21 @@
 	border-radius:5px;
 	-moz-border-radius:5px;
 	-webkit-border-radius:5px;
+}
+
+.wrap .prime-mover-cart-dashicon {
+    vertical-align: middle;
+    padding-bottom: 5px;
+    margin-right: 5px;	
+}
+
+.wrap .prime-mover-upgrade-button-simple,
+.wrap .prime-mover-upgrade-button-simple:hover
+ {
+    color: #ffffff;
+    background-color: #29ABE1;
+    box-shadow: inset 0 -5px 0 rgba(0,0,0,0.1);
+    border: none; 		
 }
 
 .prime-mover-backup-menu-wrap .prime-mover-autoexport-disabled {

@@ -2217,31 +2217,14 @@ class PrimeMoverImporter implements PrimeMoverImport
         }        
         
         if ( ! empty($ret['srch_rplc_completed']) ) {
-            /**
-             * EMERSON EXPERIMENT
-             * SEARCH REPLACE COMPLETED,
-             * SKIPPING THIS PROCESS
-             */
             do_action('prime_mover_log_processed_events',"Search replace COMPLETED check #1, moving to next process.", $blogid_to_import, 'import', $current_func, $this);
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $next_func, $current_func);
         }
         
-        /**
-         * EMERSON EXPERIMENT
-         * $replaceables will be inputted to a custom filter for backslashing
-         * $ret['main_search_replace_replaceables'] SHOULD NEVER CONTAIN BACKSLASH FOR DATABASE PORTABILITY
-         */
-        $replaceables = $ret['main_search_replace_replaceables'];  
-        
-        /**
-         * EMERSON EXPERIMENT
-         * THERE IS AN ISSUE ON JSON BACKSLASH REPLACEABLE COMMONLY USED BY PAGE BUILDERS SUCH AS ELEMENTOR
-         * TO MINIMIZE COMPLEXITY, LET'S INJECT THIS CHANGE IN THE FINAL FILTER...
-         * 
-         */
-        
+        $replaceables = $ret['main_search_replace_replaceables'];          
         $retries = false;
         $percent_string = esc_html__('Starting...', 'prime-mover');
+        
         if ( ! empty($ret['ongoing_srch_rplc_percent']) ) {
             $percent_string = $ret['ongoing_srch_rplc_percent'];
             $retries = true;
@@ -2275,20 +2258,12 @@ class PrimeMoverImporter implements PrimeMoverImport
         $this->getSystemFunctions()->restoreCurrentBlog();        
         
         if ( ! empty($ret['srch_rplc_completed'] ) ) {
-            /**
-             * EMERSON EXPERIMENT
-             * SEARCH REPLACE DONE!
-             */
             $ret['completion_text'] = esc_html__('Your site has been migrated successfully', 'prime-mover');
             do_action('prime_mover_log_processed_events',"Search replace COMPLETED check #2, moving to next process.", $blogid_to_import, 'import', $current_func, $this);
             $ret = $this->getSystemFunctions()->doMemoryLogs($ret, $current_func, 'import', $blogid_to_import); 
            
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $next_func, $current_func);            
         } else {
-            /**
-             * EMERSON EXPERIMENT
-             * SEARCH REPLACE ONGOING, NEED TO RETRY AGAIN!
-             */
             do_action('prime_mover_log_processed_events',"Search replace NOT over, repeating again..", $blogid_to_import, 'import', $current_func, $this);
             return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $current_func, $previous_func);
         }

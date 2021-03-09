@@ -218,16 +218,19 @@ class PrimeMoverImportUtilities
             return;
         }
         $mobile_class = '';
-        $button_text = sprintf( esc_html__('Restore blog ID: %d', 'prime-mover'), $blog_id );
+        $target = apply_filters('prime_mover_filter_restore_button_text', esc_html__('RESTORE', 'prime-mover'), $blog_id);
+        if (is_multisite()) {
+            $button_text = sprintf(esc_html__('%s blog ID: %d', 'prime-mover'), $target, $blog_id);         
+        } else {
+            $button_text = $target;
+        }        
         if (wp_is_mobile()) {
             $mobile_class = 'prime_mover_is_mobile';
-            $button_text = esc_html__('Restore', 'prime-mover');
-        }
-        if ( ! is_multisite() ) {
-            $button_text = esc_html__('Import', 'prime-mover');
+            $button_text = $target;
         }
     ?>
-       <label for="js-prime_mover_importing_blog_<?php echo esc_attr($blog_id) ; ?>" id="js-prime-mover-browseupload-label-<?php echo esc_attr($blog_id) ; ?>" class="button-primary prime-mover-fileupload-label">
+       <label for="js-prime_mover_importing_blog_<?php echo esc_attr($blog_id) ; ?>" id="js-prime-mover-browseupload-label-<?php echo esc_attr($blog_id) ; ?>" 
+       class="<?php echo apply_filters('prime_mover_filter_button_class', $this->getImporter()->getSystemInitialization()->defaultButtonClasses(), $blog_id); ?> prime-mover-fileupload-label">
            <?php echo $button_text; ?>
        </label>
 	    	<input name ="prime_mover_importbrowsefile" 
@@ -417,7 +420,14 @@ class PrimeMoverImportUtilities
         <div style="display:none;" id="js-prime-mover-import-warning-confirm-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Heads Up!', 'prime-mover')?>"> 
           <p class="js-prime-mover-upload-option-selected prime-mover-upload-option-selected">
           <?php echo esc_html__('It will take around ', 'prime-mover') . ' ' . "<span id='js-prime-mover-computed-uploadtime'></span>" . ' ' . 
-              sprintf(esc_html__('to upload this package based on your upload speed & server upload parameters (%s) .', 'prime-mover'), $server_upload_limits); ?></p>
+              sprintf(esc_html__('to upload this package based on your upload speed & server upload parameters (%s) .', 'prime-mover'), $server_upload_limits); ?>
+              
+          <?php
+             $backups_menu_url = $this->getSystemCheckUtilities()->getSystemFunctions()->getBackupMenuUrl($blog_id);
+             echo sprintf(esc_html__('You can also upload this to %s using FTP and restore in %s.', 'prime-mover'), 
+                 '<a href="' . $backups_menu_url . '">' . esc_html__('Prime Mover package path', 'prime-mover') . '</a>' , '<em>' . esc_html__('Prime Mover -> Packages', 'prime-mover') . '</em>'); 
+             ?>    
+          </p>
           <?php if ( false === apply_filters('prime_mover_is_loggedin_customer', false)) { ?>
           <p class="js-prime-mover-upload-option-selected prime-mover-upload-option-selected">
               <a target="_blank" href="<?php echo esc_url($this->getImporter()->getSystemFunctions()->getUpgradeUrl()); ?>">
