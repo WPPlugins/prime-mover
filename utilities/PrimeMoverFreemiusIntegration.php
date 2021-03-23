@@ -29,6 +29,7 @@ class PrimeMoverFreemiusIntegration
     private $freemius;
     
     const FREEMIUS_USERKEY = '_freemius_usermeta';
+    const FREEMIUS_NETWORKUSERKEY = '_freemius_network_usermeta';
     
     /**
      * Constructor
@@ -127,8 +128,67 @@ class PrimeMoverFreemiusIntegration
         add_filter('prime_mover_filter_config_after_diff_check', [$this, 'primeMoverAlwaysExcludeItselfInDiff'], 10, 1);
         add_filter('prime_mover_input_footprint_package_array', [$this, 'addBothPrimeMoverVersionsToPlugins'], 35, 1);
         add_filter('prime_mover_ajax_rendered_js_object', [$this, 'correctUpgradeMessageBrowserLimit'], 10, 1);
+        
+        add_action('prime_mover_before_db_processing', [$this, 'backupFreemiusNetworkOptionsImport'], 13);
+        add_action('prime_mover_after_db_processing', [$this, 'restoreFremiusNetworkOptionsImport'], 13);
     }
     
+    /**
+     * Restore Freemius network options on import.
+     * Multisite only
+     */
+    public function restoreFremiusNetworkOptionsImport()
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        if (!is_multisite()) {
+            return;
+        }
+        
+        $current_user_id = get_current_user_id();
+        $current_settings = get_user_meta($current_user_id, self::FREEMIUS_NETWORKUSERKEY, true);
+        if (empty($current_settings)) {
+            return;
+        }
+        $blog_id = get_current_blog_id();
+        $this->deleteAllFreemiusOptions($blog_id, true);
+        
+        foreach ($current_settings as $option_name => $option_value) {
+            $this->getSystemFunctions()->updateSiteOption($option_name, $option_value, true);            
+        }
+        delete_user_meta($current_user_id, self::FREEMIUS_NETWORKUSERKEY);
+    }
+    
+    /**
+     * Backup Freemius network options on import
+     * Multisite only
+     */
+    public function backupFreemiusNetworkOptionsImport()
+    {        
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        if (!is_multisite()) {
+            return;
+        }
+        
+        $settings_array = [];
+        $current_user_id = get_current_user_id();
+        $blog_id = get_current_blog_id();
+        
+        $current_options = $this->getAllFreemiusSDKOptions($blog_id, true);
+        if ( ! is_array($current_options) ) {
+            return;
+        }
+        $this->setFreemiusOptions($current_options);
+        foreach ($current_options as $option) {
+             $settings_array[$option] = $this->getSystemFunctions()->getSiteOption($option, false, true, true);
+        }
+        
+        update_user_meta($current_user_id, self::FREEMIUS_NETWORKUSERKEY, $settings_array);
+        
+    }
     /**
      * Append cart icon
      * @param string $markup
@@ -653,20 +713,32 @@ class PrimeMoverFreemiusIntegration
 
     /**
      * Get all Freemius SDK options
+     * @param number $blog_id
+     * @param boolean $network
      * @return array|mixed[]
      */
-    private function getAllFreemiusSDKOptions($blog_id = 0)
-    {
-        $this->getSystemFunctions()->switchToBlog($blog_id);
-        
+    private function getAllFreemiusSDKOptions($blog_id = 0, $network = false)
+    {        
+        if (!is_multisite()) {
+            $network = false;
+        }
+        if (!$network) {
+            $this->getSystemFunctions()->switchToBlog($blog_id);
+        }
         global $wpdb;
         $affected_options = [];
-        
-        $options_query = "SELECT option_name FROM {$wpdb->prefix}options WHERE option_name LIKE 'fs_%'";        
+        if ($network) {
+            $options_query = "SELECT meta_key FROM {$wpdb->sitemeta} WHERE meta_key LIKE 'fs_%'";  
+        } else {
+            $options_query = "SELECT option_name FROM {$wpdb->prefix}options WHERE option_name LIKE 'fs_%'";            
+        }
+                
         $option_query_results = $wpdb->get_results($options_query, ARRAY_N);        
         
         if ( ! is_array($option_query_results) || empty($option_query_results)) {
-            $this->getSystemFunctions()->restoreCurrentBlog();
+            if (!$network) {
+                $this->getSystemFunctions()->restoreCurrentBlog();
+            }            
             return [];
         }
         
@@ -677,27 +749,40 @@ class PrimeMoverFreemiusIntegration
             $affected_options[] = reset($v);
         }
         
-        $this->getSystemFunctions()->restoreCurrentBlog();        
+        if (!$network) {
+            $this->getSystemFunctions()->restoreCurrentBlog(); 
+        }
+        
         return $affected_options;
     }
     
     /**
      * Delete all freemius options
      * @param number $blog_id
+     * @param boolean $network
      */
-    private function deleteAllFreemiusOptions($blog_id = 0)
+    private function deleteAllFreemiusOptions($blog_id = 0, $network = false)
     {
-        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        $current_options = $this->getAllFreemiusSDKOptions($blog_id);
+        if (!is_multisite()) {
+          
+            $network = false;
+        }
+        
+        $current_options = $this->getAllFreemiusSDKOptions($blog_id, $network);
         if ( ! is_array($current_options) ) {
             return;
         }        
         foreach ($current_options as $option) {
-            $this->getSystemFunctions()->switchToBlog($blog_id);
-            delete_option($option);
-            $this->getSystemFunctions()->restoreCurrentBlog();
+            if (!$network) {
+                $this->getSystemFunctions()->switchToBlog($blog_id);
+            }            
+            $this->getSystemFunctions()->deleteSiteOption($option);
+            if (!$network) {
+                $this->getSystemFunctions()->restoreCurrentBlog();
+            }            
         }
     }
     

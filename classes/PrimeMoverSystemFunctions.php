@@ -56,21 +56,33 @@ class PrimeMoverSystemFunctions
         if ( ! $dir ) {
             return $zips;
         }        
+        
+        return $this->readPrimeMoverDirectory($blog_id, $dir, $zips);
+    }
+    
+    /**
+     * Read given Prime Mover directory for packages
+     * @param number $blog_id
+     * @param string $dir
+     * @param array $zips
+     * @return string[]
+     */
+    public function readPrimeMoverDirectory($blog_id = 0, $dir = '', $zips = [])
+    {
         $files = $this->getSystemInitialization()->getDirectoryIteratorInstance($dir);
         $this->switchToBlog($blog_id);
         foreach($files as $item) {
             if (!$item->isDot() && $item->isFile()) {
                 $filename = $item->getFilename();
                 $filepath = $dir . $filename;
-                if ( $this->hasZipExtension($filename) || $this->hasTarExtension($filename)) {                    
+                if ( $this->hasZipExtension($filename) || $this->hasTarExtension($filename)) {
                     $filesize = $this->fileSize64( $filepath );
-                    $readable = $this->humanFileSize($filesize); 
+                    $readable = $this->humanFileSize($filesize);
                     $zips[$filename] = ['filesize' => $readable, 'filepath' => $filepath, 'filesize_raw' => $filesize];
                 }
             }
         }
-        $this->restoreCurrentBlog();
-        
+        $this->restoreCurrentBlog();        
         return $zips;
     }
     
@@ -1225,10 +1237,11 @@ class PrimeMoverSystemFunctions
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        $ret		= '';
-        $blog_id	= (int) $blog_id;
-        if ($blog_id > 0) {
-            $ret= $this->getSystemInitialization()->getMultisiteExportFolderPath() . $blog_id . DIRECTORY_SEPARATOR;
+        $ret = '';
+        $blog_id = (int) $blog_id;
+        $export_path = $this->getSystemInitialization()->getMultisiteExportFolderPath();
+        if ($blog_id > 0 && $export_path) {
+            $ret= $export_path . $blog_id . DIRECTORY_SEPARATOR;
         }
         return $ret;
     }
@@ -2655,8 +2668,9 @@ class PrimeMoverSystemFunctions
         if ( ! $this->isWpFileSystemUsable($wp_filesystem)) {
             return;
         }
-        
-        wp_mkdir_p($blogexport_path);         
+        if ($blogexport_path) {
+            wp_mkdir_p($blogexport_path);  
+        }               
     }
     
     /**
@@ -3304,5 +3318,20 @@ class PrimeMoverSystemFunctions
             return '';
         }
         return file_get_contents($path);
+    }
+    
+    /**
+     * Checks if resource is directory
+     */
+    public function isDir($path = '')
+    {
+        if (!$path) {
+            return false;
+        }
+        global $wp_filesystem;
+        if ( ! $this->isWpFileSystemUsable($wp_filesystem)) {
+            return false;
+        }
+        return $wp_filesystem->is_dir($path);
     }
 }

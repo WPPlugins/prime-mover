@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.7
 Requires PHP: 5.6
-Stable tag: 1.2.9
+Stable tag: 1.3.0
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -96,6 +96,13 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.3.0 =
+
+* Fixed: Export and restore AJAX not working due to cross-site origin issues.
+* Fixed: When a multisite subsite is created, automatically create the export folders.
+* Fixed: Fatal error on Prime Mover account page on multisite.
+* Fixed: Deleted redundant export directories inside a multisite subsite uploads directory.
+
 = 1.2.9 =
   
 * Fixed: Usability issues with using free and PRO version in multisites.
@@ -105,8 +112,7 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Packages not auto-updating when changing markup.
 * Fixed: Core functionality errors when using limited license in multisites.
 * Fixed: PRO features not being correctly implemented in multisites.
-* Usability: Improve UX for easier use in desktopa and mobile devices.
-
+* Usability: Improve UX for easier use in desktop and mobile devices.
 
 = 1.2.8 =
   
@@ -115,11 +121,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Unnormalized paths in footprint configuration.
 * Fixed: Outdated Freemius SDK library.
 * Fixed: Activation errors due to outdated PHP versions.
-
-= 1.2.7 =
-  
-* Fixed: Incorrect progress tracker values changing during restoration.
-* Fixed: Unable to activate plugin properly when wp-config.php is readonly.
-* Fixed: Corrupted settings when security keys are changed.
 
 See the previous changelogs in changelog.txt

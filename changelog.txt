@@ -2,6 +2,12 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.2.7 =
+  
+* Fixed: Incorrect progress tracker values changing during restoration.
+* Fixed: Unable to activate plugin properly when wp-config.php is readonly.
+* Fixed: Corrupted settings when security keys are changed.
+
 = 1.2.6 =
 
 * Fixed: Removed deprecated zip extension dependency.

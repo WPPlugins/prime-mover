@@ -1,0 +1,285 @@
+<?php
+namespace Codexonics\PrimeMoverFramework\compatibility;
+
+/*
+ * This file is part of the Codexonics.PrimeMoverFramework package.
+ *
+ * (c) Codexonics Ltd
+ *
+ * This package is Open Source Software. For the full copyright and license
+ * information, please view the LICENSE file which was distributed with this
+ * source code.
+ */
+
+use Codexonics\PrimeMoverFramework\classes\PrimeMover;
+use WP_Site;
+
+if (! defined('ABSPATH')) {
+    exit;
+}
+
+/**
+ * Prime Mover Cleanup Class
+ * Helper class for cleaning up and doing some maintenance related tasks.
+ *
+ */
+class PrimeMoverCleanUp
+{     
+    private $prime_mover;
+    private $alert_network_admin;
+    
+    /**
+     * Construct
+     * @param PrimeMover $prime_mover
+     * @param array $utilities
+     */
+    public function __construct(PrimeMover $prime_mover, $utilities = [])
+    {
+        $this->prime_mover = $prime_mover;
+        $this->alert_network_admin = false;
+    }
+    
+    /**
+     * Get Prime Mover instance
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMover
+     */
+    public function getPrimeMover()
+    {
+        return $this->prime_mover;
+    }
+    
+    /**
+     * Get system functions
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions
+     */
+    public function getSystemFunctions()
+    {
+        return $this->getPrimeMover()->getSystemFunctions();
+    }
+    
+    /**
+     * Get system initialization
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization
+     */
+    public function getSystemInitialization()
+    {
+        return $this->getPrimeMover()->getSystemInitialization();
+    }
+    
+    /**
+     * Get system authorization
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization
+     */
+    public function getSystemAuthorization()
+    {
+        return $this->getPrimeMover()->getSystemAuthorization();
+    }
+        
+    /**
+     * Initialize hooks
+     */
+    public function initHooks()
+    {
+        add_action('admin_init', [$this, 'maybeCleanUpRedundantExportDirs'], 500);
+        add_action('admin_init', [$this, 'maybeCleanUpRedundantTmpDownload'], 500);        
+        add_action('admin_notices', [$this, 'maybeAlertNetworkAdminOfWrongBackups']);
+        
+        add_action('prime_mover_load_module_apps', [$this, 'maybeSetIfSubsite']);
+        add_action('prime_mover_load_module_apps', [$this, 'maybeCleanUpRedundantExportDirs'], 500);
+        add_action('prime_mover_load_module_apps', [$this, 'maybeCleanUpRedundantTmpDownload'], 500);
+        
+        add_action('wp_insert_site', [$this, 'autoCreateExportFolderOnBlogCreation'], 10, 1);
+    }
+    
+    public function autoCreateExportFolderOnBlogCreation(WP_Site $site_object)
+    {
+        if (!is_multisite()) {
+            return;
+        }
+        if (!isset($site_object->blog_id)) {
+            return;
+        }
+        $blog_id = (int)$site_object->blog_id;
+        if (!$blog_id) {
+            return;
+        }
+        
+        $blogexport_path = $this->getSystemFunctions()->getExportPathOfThisSubsite($blog_id);       
+        if ($blogexport_path) {
+            wp_mkdir_p($blogexport_path);
+        }
+    }
+    /**
+     * Set if subsite
+     */
+    public function maybeSetIfSubsite()
+    {
+        if (is_multisite() && !is_main_site()) {
+            $this->getSystemInitialization()->setIsSubsite(true);
+        }
+    }
+    
+    /**
+     * Show admin notice to admins to alert of wrong backups placement
+     */
+    public function maybeAlertNetworkAdminOfWrongBackups()
+    {        
+        if (!$this->getAlertAdmin()) {
+            return;
+        }
+        
+        $blog_id = get_current_blog_id();
+        $incorrect = $this->getExportPathForCleanup($blog_id);
+        $main_site_id = get_main_site_id();         
+        
+        $this->getSystemFunctions()->switchToBlog($main_site_id);  
+        $correct = $this->getExportPathForCleanup($blog_id);
+        $this->getSystemFunctions()->restoreCurrentBlog();
+    ?>
+        <div class="notice notice-warning is-dismissible">
+           <p><?php echo esc_html__('Prime Mover plugin detected incorrectly placed backup packages for this subsite. 
+Please move WPRIME packages FROM: ', 'prime-mover');?></p>
+
+           <p><strong><?php echo $incorrect; ?></strong></p>           
+           <p><?php echo esc_html__('TO :', 'prime-mover');?></p>           
+           <p><strong><?php echo $correct; ?></strong></p>
+           <p><?php echo esc_html__('If you do not need these packages, please delete them. 
+Prime Mover plugin will auto-delete this wrong export directory. Thank you!', 'prime-mover'); ?></p> 
+        </div>    
+    <?php     
+    }
+    
+    /**
+     * Get export path
+     * @param number $blog_id
+     * @return string
+     */
+    protected function getExportPathForCleanup($blog_id = 0)
+    {
+        return trailingslashit(wp_normalize_path($this->getSystemInitialization()->getMultisiteExportFolder('', false))) . trailingslashit($blog_id); 
+    }
+    
+    /**
+     * Set alert admin
+     * @param boolean $alert
+     */
+    public function setAlertAdmin($alert = false)
+    {
+        $this->alert_network_admin = $alert;
+    }
+    
+    /**
+     * Get alert admin
+     * @return boolean
+     */
+    public function getAlertAdmin()
+    {
+        return $this->alert_network_admin;
+    }
+    
+    /**
+     * Validate redundant dirs processing
+     * @return boolean
+     */
+    protected function validateRedundantDirsProcessing()
+    {
+        if (!is_multisite()) {
+            return false;
+        }
+        if (wp_doing_ajax()) {
+            return false;            
+        }
+        
+        if (false === $this->getSystemInitialization()->getIsSubsite()) {
+            return false;
+        }
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return false;
+        }  
+        
+        return true;
+    }
+
+    /**
+     * Maybe cleanup redundant tmp download dir
+     * hooked to `admin_init`
+     */
+    public function maybeCleanUpRedundantTmpDownload()
+    {
+        if (false === $this->validateRedundantDirsProcessing()) {
+            return;
+        }
+        $this->initializeFs(); 
+        $downloads_folder = $this->getSystemInitialization()->getTmpDownloadsFolder();
+        if (!$this->getSystemFunctions()->nonCachedFileExists($downloads_folder)) {
+            return;
+        }        
+        $this->deleteRedundantDirs($downloads_folder, $this->getSystemInitialization()->getTmpDownloadsFolderSlug());
+    }
+    
+    protected function initializeFs()
+    {
+        if (is_admin()) {
+            return;    
+        }
+        global $wp_filesystem;
+        if (!$this->getSystemFunctions()->isWpFileSystemUsable($wp_filesystem)) {
+            $this->getSystemInitialization()->multisiteInitializeWpFilesystemApiCli(false);
+        }
+    }
+    /**
+     * Maybe cleanup redundant export dirs
+     * Hooked to `admin_init`
+     */
+    public function maybeCleanUpRedundantExportDirs()
+    {
+        if (false === $this->validateRedundantDirsProcessing()) {
+            return;    
+        }
+        
+        $this->initializeFs();   
+        $blog_id = get_current_blog_id();
+        
+        $export_folder = $this->getSystemInitialization()->getMultisiteExportFolder('', false);
+        $package_folder = $this->getExportPathForCleanup($blog_id);
+        
+        if (!$this->getSystemFunctions()->nonCachedFileExists($export_folder)) {
+            return;
+        }
+        
+        if (!$this->getSystemFunctions()->nonCachedFileExists($package_folder)) {
+            return;
+        }
+       
+        $files = $this->getSystemFunctions()->readPrimeMoverDirectory($blog_id, $package_folder , []);
+        if (empty($files)) {
+            $this->deleteRedundantDirs($export_folder, $this->getSystemInitialization()->getMultisiteExportFolderSlug());
+        } else {          
+            $this->setAlertAdmin(true);            
+        }        
+    }
+    
+    /**
+     * Delete redundant dirs
+     * Used by `maybeCleanUpRedundantExportDirs` and 'maybeCleanUpRedundantTmpDownload` method
+     * @param string $path
+     * @param string $validate_string
+     */
+    protected function deleteRedundantDirs($path = '', $validate_string = '')
+    {        
+        if (!$path || !$validate_string) {
+            return;
+        }
+        
+        if (!$this->getSystemFunctions()->isDir($path)) {
+            return;            
+        }
+        
+        $basename = basename($path);
+        if ($basename !== $validate_string) {
+            return;    
+        }
+        
+        $this->getSystemFunctions()->primeMoverDoDelete($path, true);        
+    }    
+}

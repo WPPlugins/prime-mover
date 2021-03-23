@@ -194,6 +194,9 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /** @var string */
     private $gDriveFileId;
     
+    /** @var boolean */
+    private $prime_mover_is_subsite;
+    
     /**
      * Constructor
      * @param PrimeMoverSystemAuthorization $system_authorization
@@ -263,6 +266,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->gdrive_authurl = '';
         $this->gdrive_service = null;
         $this->gDriveFileId = '';
+        $this->prime_mover_is_subsite = false;
         
         $this->prime_mover_ajax_actions = [
             'prime_mover_process_export' => 'primeMoverExportProcessor',
@@ -333,6 +337,15 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             'importing_plugins_started',
             'unzipping_main_directory_started'           
         ];
+    }
+    
+    /**
+     * Get is subsite
+     * @return boolean
+     */
+    public function getIsSubsite()
+    {
+        return $this->prime_mover_is_subsite;
     }
     
     /**
@@ -1075,6 +1088,15 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     }
     
     /**
+     * Set if subsite
+     * @param boolean $subsite
+     */
+    public function setIsSubsite($subsite = false)
+    {
+        $this->prime_mover_is_subsite = $subsite;
+    }
+    
+    /**
      * Creates folder for storing exported sites
      * {@inheritDoc}
      * @see PrimeMoverSystemInitialization::primeMoverCreateFolder()
@@ -1084,16 +1106,36 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function primeMoverCreateFolder()
     {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        
+        $export_folder = $this->getMultisiteExportFolder();        
+        if (false === $this->getIsSubsite() && $export_folder && wp_mkdir_p($export_folder)) {
+            $this->multisite_export_folder_created	= true;                
+            $this->multisite_export_folder_path = $export_folder;                
+        }
+    }
+
+    /**
+     * Creates folder for storing publicly available symlinks.
+     * Easy storage for easy maintenance and deletion after downloads
+     * Hooked to `init`
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itDoesNotCreateTmpDownloadsDirIfNotAuthorized()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itDoesNotCreateTmpDownloadsDirIfNotSet()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itCreatesTmpDownloadsFolder()
+     */
+    public function primeMoverCreateTmpDownloadsFolder()
+    {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        $export_folder	= $this->getMultisiteExportFolder();        
-        if ($export_folder && wp_mkdir_p($export_folder)) {
-            $this->multisite_export_folder_created	= true;                
-            $this->multisite_export_folder_path = $export_folder;                
-        }        
+        $downloads_folder = $this->getTmpDownloadsFolder();
+        if (false === $this->getIsSubsite() && $downloads_folder) {
+            wp_mkdir_p($downloads_folder);
+        }
     }
-
+    
     /**
      * Get folder path
      * @compatible 5.6
@@ -1107,15 +1149,16 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
 
     /**
      * Get export folder
-     * @param string $basedir
-     * @return string
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsMultisiteExportFolderFromBaseDirectory()
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsMultisiteExportFolderFromInput()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsMultisiteExportFolderFromInput() 
+     * @param string $basedir
+     * @param boolean $allow_filters
+     * @return string
      */
-    public function getMultisiteExportFolder($basedir = '') 
+    public function getMultisiteExportFolder($basedir = '', $allow_filters = true) 
     {
         if (empty($basedir)) {
-            $basedir = $this->getBackupBaseDirectory();
+            $basedir = $this->getBackupBaseDirectory($allow_filters);
         }        
         if ($basedir) {
             $exportbasedir = $basedir . DIRECTORY_SEPARATOR . $this->multisite_export_folder;            
@@ -1164,25 +1207,6 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         } else {
             return trailingslashit($upload_dir['baseurl']) . $this->tmp_downloads_folder;
         }
-    }
-    
-    /**
-     * Creates folder for storing publicly available symlinks.
-     * Easy storage for easy maintenance and deletion after downloads
-     * Hooked to `init`
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itDoesNotCreateTmpDownloadsDirIfNotAuthorized()
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itDoesNotCreateTmpDownloadsDirIfNotSet()
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itCreatesTmpDownloadsFolder()
-     */
-    public function primeMoverCreateTmpDownloadsFolder()
-    {
-        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
-        }
-        $downloads_folder = $this->getTmpDownloadsFolder();        
-        if ($downloads_folder) {
-            wp_mkdir_p($downloads_folder);
-        }        
     }
     
     /**

@@ -53,6 +53,7 @@ use Codexonics\PrimeMoverFramework\users\PrimeMoverUserQueries;
 use Codexonics\PrimeMoverFramework\archiver\PrimeMoverArchiver;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverElementorCompat;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCachingCompat;
+use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCleanUp;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -236,6 +237,9 @@ class PrimeMoverFactory
         
         $caching_compat = new PrimeMoverCachingCompat($prime_mover, $utilities);
         $caching_compat->initHooks();
+        
+        $cleanup = new PrimeMoverCleanUp($prime_mover, $utilities);
+        $cleanup->initHooks();
         
         if ($this->getCli()) {
             $parameters = $this->getParameters();

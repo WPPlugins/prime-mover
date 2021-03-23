@@ -254,7 +254,7 @@
 											package_ext: 'wprime'
 									};
 
-									$.post( prime_mover_js_ajax_renderer.ajaxurl, data, function(response) {
+									$.post(ajaxurl, data, function(response) {
 										if (response.result) {											
 											PrimeMoverCoreJsObject.triggerImportAfterPackageCheck(json_string, blog_id, foldername, the_import_package, true, exported_mode_texts, true, true);				 	    	    	
 										} else {
@@ -524,7 +524,7 @@
 								package_ext: 'zip'
 						};
 
-						$.post( prime_mover_js_ajax_renderer.ajaxurl, data, function(response) {
+						$.post(ajaxurl, data, function(response) {
 							if (response.result) {
 								PrimeMoverCoreJsObject.doAfterPackageClientValidation(the_import_package, entries, reader, zipfoldername, blog_id, encrypted, encrypted_media); 			 	    	    	
 							} else {
@@ -1069,7 +1069,7 @@
 				};		
 				var start_time = new Date().getTime();
 				$.ajax({
-					url: prime_mover_js_ajax_renderer.ajaxurl,
+					url: ajaxurl,
 					type: 'post',		 			            
 					data: data, 
 					retryLimit: prime_mover_js_ajax_renderer.prime_mover_retry_limit,
@@ -1255,7 +1255,7 @@
 					var args = {};
 				}
 				$.ajax({
-					url: prime_mover_js_ajax_renderer.ajaxurl,
+					url: ajaxurl,
 					type: 'post',		 			            
 					data: data,
 					retryLimit : prime_mover_js_ajax_renderer.prime_mover_retry_limit,
@@ -1420,7 +1420,7 @@
 				}
 				PrimeMoverCoreJsObject.logProcessingErrorAnalysis(blog_id, mode + ' shutdown started ajax request for' + process_id, mode, 'shutdown_process'); 
 				$.ajax({
-					url: prime_mover_js_ajax_renderer.ajaxurl,
+					url: ajaxurl,
 					type: 'post',		 			            
 					data: data,
 					retryLimit : prime_mover_js_ajax_renderer.prime_mover_retry_limit,
@@ -2558,7 +2558,7 @@
 						mode : mode,
 						tmp_file_mode : tmp_file_mode
 				};		     					    
-				$.post( prime_mover_js_ajax_renderer.ajaxurl, data, function( response ) {
+				$.post(ajaxurl, data, function( response ) {
 					if (popup_response) {
 						var myObj_multisite_deletetmpfile_status = response;		
 						$('#js-multisite_import_span_'+ blog_id ).html( '' );	
@@ -2615,7 +2615,7 @@
 				}
 
 				var start_time = new Date().getTime();				
-				$.post( prime_mover_js_ajax_renderer.ajaxurl, data, function( response ) {	
+				$.post(ajaxurl, data, function( response ) {	
 					if (PrimeMoverCoreJsObject.prime_mover_is_js_object(response) && 'next_method' in response && 'current_method' in response) {
 						var next_method = response.next_method;
 						var current_method = response.current_method;
