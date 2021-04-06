@@ -77,6 +77,8 @@ class PrimeMoverCleanUp
         
     /**
      * Initialize hooks
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCleanUp::itChecksIfHooksAreOutdated()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCleanUp::itAddsInitHooks()
      */
     public function initHooks()
     {

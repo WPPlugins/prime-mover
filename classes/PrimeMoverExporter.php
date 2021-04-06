@@ -1416,7 +1416,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itCountsAllTableRows() 
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itReturnsZeroCountWhenNoTables() 
      */
-    private function countAllTableRowsDb($tables = [])
+    protected function countAllTableRowsDb($tables = [])
     {
         global $wpdb;
         $rows = 0;
@@ -1474,7 +1474,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @return array
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itGetTablesForExport() 
      */
-    private function getTablesToExport($blogid_to_export = 0)
+    protected function getTablesToExport($blogid_to_export = 0)
     {
         $this->getSystemFunctions()->switchToBlog($blogid_to_export);
         
@@ -1546,7 +1546,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @return array[]
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverExporter::itGetsMySQLDumpPHPParameters() 
      */
-    private function getMySQLDumpPHPParameters($clean_tables = [])
+    protected function getMySQLDumpPHPParameters($clean_tables = [])
     {
         /**
          * Optimal MySQL dump settings

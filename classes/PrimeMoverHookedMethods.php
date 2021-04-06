@@ -118,7 +118,7 @@ class PrimeMoverHookedMethods
      * @return string
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itGetsBlogAddress()
      */
-    private function getBlogAddress($blog_id = 0)
+    protected function getBlogAddress($blog_id = 0)
     {
         if (is_multisite()) {
             return get_blogaddress_by_id($blog_id);
@@ -135,7 +135,7 @@ class PrimeMoverHookedMethods
      * @return boolean
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itChecksIfColumnMatched()
      */
-    private function isColumnsMatched($mode = 'export', $column_name = '', $blog_id = 0)
+    protected function isColumnsMatched($mode = 'export', $column_name = '', $blog_id = 0)
     {
         $columns = ['export' => 'multisite_export_column', 'import' => 'multisite_import_column'];
         if ( ! isset($columns[$mode] ) ) {
@@ -156,7 +156,7 @@ class PrimeMoverHookedMethods
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itFiltersLoadMigrationSection()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsTrueIfSingleSiteLoadMigrationSection()
      */
-    private function maybeLoadMigrationSection($column_name = '', $blog_id = 0, $mode = 'export')
+    protected function maybeLoadMigrationSection($column_name = '', $blog_id = 0, $mode = 'export')
     {
         if ( ! is_multisite() ) {
             return true;
@@ -235,7 +235,7 @@ class PrimeMoverHookedMethods
      * @return string
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itGeneratesExportButtonText()
      */
-    private function generateExportButtonText($blog_id = 0)
+    protected function generateExportButtonText($blog_id = 0)
     {
         $target = apply_filters('prime_mover_filter_export_button_text', esc_html__('EXPORT', 'prime-mover'), $blog_id);   
         if (is_multisite()) {
@@ -333,7 +333,7 @@ class PrimeMoverHookedMethods
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itChecksIfNotSitesPageOnMultisite() 
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itChecksIfNotSitesPageOnSingleSite()
      */
-    private function maybeWeAreNotOnSitesPage($hook = '')
+    protected function maybeWeAreNotOnSitesPage($hook = '')
     {
         global $current_screen;
         if (is_multisite()) {

@@ -80,6 +80,8 @@ class PrimeMoverElementorCompat
         
     /**
      * Initialize hooks
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverElementorCompat::itAddsInitHooks() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverElementorCompat::itChecksIfHooksAreOutdated()
      */
     public function initHooks()
     {

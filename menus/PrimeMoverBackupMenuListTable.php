@@ -207,14 +207,10 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         return $item['package_name'];
     }  
     
-    /**
-     * @codeCoverageIgnore
-     * @return number
-     */
-    public function column_blog_id($item)
+    public function column_target_blog_id($item)
     {
-        return $this->getBlogId();
-    } 
+        return $item['target_blog_id'];
+    }
     
     /**
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itReturnsPackageSiteTitleColumn()
@@ -229,7 +225,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      */
     public function column_package_type($item) 
     {
-        return $item['package_type'];
+        return strtoupper($item['package_type']);
     }    
     
     /**
@@ -359,23 +355,40 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         $columns = [
             'cb'        => '<input type="checkbox" />',             
             'package_name' => esc_html__('Package name', 'prime-mover'),
-            'blog_id' => esc_html__('Blog ID', 'prime-mover'),
-            'site_title' => esc_html__('Site title', 'prime-mover'),
             'package_type' => esc_html__('Package type', 'prime-mover'),
-            'package_mode' => esc_html__('Package mode', 'prime-mover'),
+            'target_blog_id' => esc_html__('Target blog ID', 'prime-mover'),
+            'package_mode' => esc_html__('Package mode', 'prime-mover'),            
+            'site_title' => esc_html__('Site title', 'prime-mover'),               
             'date_created' => esc_html__('Date created', 'prime-mover'),
             'package_size' => esc_html__('Package size', 'prime-mover'),  
             'include_users' => esc_html__('Users exported', 'prime-mover'),
             'restore_backup' => esc_html__('Restore package', 'prime-mover'),
             'download' => esc_html__('Download package', 'prime-mover')
         ];
-        if ( ! is_multisite() ) {
-            unset($columns['blog_id'] );
-        }
         
         return apply_filters('prime_mover_filter_package_manager_columns', $columns, $this->getBlogId());
     } 
-        
+    
+    /**
+     * Get columns description
+     * @return string[]|NULL[]
+     */
+    public function getColumnsDescription()
+    {
+        return [            
+            'package_name' => __('File name of the package.', 'prime-mover'),
+            'package_type' => __('This is MULTISITE if package targets multisite or SINGLE-SITE if package targets WordPress single site.', 'prime-mover'),
+            'target_blog_id' => __("This is the target subsite blog ID for a MULTISITE package. This is always '1' for a SINGLE SITE or if it's a MULTISITE MAIN SITE.", 'prime-mover'),
+            'package_mode' => __('This describes what is included in the package.', 'prime-mover'),            
+            'site_title' => __('This is the site title.', 'prime-mover'),                        
+            'date_created' => __('This is the date the package is created.', 'prime-mover'),
+            'package_size' => __('This is the size of the package.', 'prime-mover'),
+            'include_users' => __('By default, users are included in the package.', 'prime-mover'),
+            'restore_backup' => __('Restore this package to this site.', 'prime-mover'),
+            'download' => __('Download this package to your Desktop. You can also download using cPanel and FTP by going to the current site package path.', 'prime-mover')
+        ];
+    }
+    
     /**
      * 
      * {@inheritDoc}
@@ -385,7 +398,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     {
         $sortable_columns = [             
             'package_name' => ['package_name',false],
-            'blog_id' => ['blog_id',false],
+            'target_blog_id' => ['target_blog_id',false],
             'site_title' => ['site_title',false],
             'package_type' => ['package_type',false],
             'package_mode' => ['package_mode',false],
@@ -393,10 +406,6 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             'package_size' => ['package_size',false],  
             'include_users' => ['include_users',false], 
         ];
-        
-        if ( ! is_multisite() ) {
-            unset($sortable_columns['blog_id'] );
-        }
         
         return $sortable_columns;
     }
@@ -900,6 +909,100 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
                 'orderby' => FILTER_SANITIZE_STRING,
                 'page' => FILTER_SANITIZE_STRING
             ], 'prime_mover_backup_menu_sort');       
+    }
+ 
+    /**
+     * 
+     * {@inheritDoc}
+     * @see WP_List_Table::print_column_headers()
+     */
+    public function print_column_headers( $with_id = true ) {
+        list( $columns, $hidden, $sortable, $primary ) = $this->get_column_info();
+        
+        $current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] );
+        $current_url = remove_query_arg( 'paged', $current_url );
+        
+        if ( isset( $_GET['orderby'] ) ) {
+            $current_orderby = $_GET['orderby'];
+        } else {
+            $current_orderby = '';
+        }
+        
+        if ( isset( $_GET['order'] ) && 'desc' === $_GET['order'] ) {
+            $current_order = 'desc';
+        } else {
+            $current_order = 'asc';
+        }
+        
+        if ( ! empty( $columns['cb'] ) ) {
+            static $cb_counter = 1;
+            $columns['cb']     = '<label class="screen-reader-text" for="cb-select-all-' . $cb_counter . '">' . __( 'Select All' ) . '</label>'
+                . '<input id="cb-select-all-' . $cb_counter . '" type="checkbox" />';
+                $cb_counter++;
+        }
+        
+        foreach ( $columns as $column_key => $column_display_name ) {
+            $class = array( 'manage-column', "column-$column_key" );
+            
+            if ( in_array( $column_key, $hidden, true ) ) {
+                $class[] = 'hidden';
+            }
+            
+            if ( 'cb' === $column_key ) {
+                $class[] = 'check-column';
+            } elseif ( in_array( $column_key, array( 'posts', 'comments', 'links' ), true ) ) {
+                $class[] = 'num';
+            }
+            
+            if ( $column_key === $primary ) {
+                $class[] = 'column-primary';
+            }
+            
+            if ( isset( $sortable[ $column_key ] ) ) {
+                list( $orderby, $desc_first ) = $sortable[ $column_key ];
+                
+                if ( $current_orderby === $orderby ) {
+                    $order = 'asc' === $current_order ? 'desc' : 'asc';
+                    
+                    $class[] = 'sorted';
+                    $class[] = $current_order;
+                } else {
+                    $order = strtolower( $desc_first );
+                    
+                    if ( ! in_array( $order, array( 'desc', 'asc' ), true ) ) {
+                        $order = $desc_first ? 'desc' : 'asc';
+                    }
+                    
+                    $class[] = 'sortable';
+                    $class[] = 'desc' === $order ? 'asc' : 'desc';
+                }
+                
+                $column_display_name = sprintf(
+                    '<a href="%s"><span>%s</span><span class="sorting-indicator"></span></a>',
+                    esc_url( add_query_arg( compact( 'orderby', 'order' ), $current_url ) ),
+                    $column_display_name
+                    );
+            }
+            
+            $tag   = ( 'cb' === $column_key ) ? 'td' : 'th';
+            $scope = ( 'th' === $tag ) ? 'scope="col"' : '';
+            $id    = $with_id ? "id='$column_key'" : '';
+            
+            if ( ! empty( $class ) ) {
+                $class = "class='" . implode( ' ', $class ) . "'";
+            }
+            
+            $title = '';
+            $attributes = $this->getColumnsDescription();
+            $attribute = '';
+            if (isset($attributes[$column_key])) {
+                $attribute = $attributes[$column_key];
+            }
+            if ('th' === $tag && $attribute) {                
+                $title = "title='" . esc_attr($attribute) . "'";    
+            }
+            echo "<$tag $title $scope $id $class>$column_display_name</$tag>";
+        }
     }
     
     /**

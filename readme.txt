@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.7
 Requires PHP: 5.6
-Stable tag: 1.3.0
+Stable tag: 1.3.1
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -96,6 +96,12 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.3.1 =
+
+* Fixed: Overwritten page template during restore.
+* Usability: Improve UX on package manager screen for ease of use.
+* Fixed: Updated automated tests for ease of maintenance.
+
 = 1.3.0 =
 
 * Fixed: Export and restore AJAX not working due to cross-site origin issues.
@@ -113,13 +119,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Core functionality errors when using limited license in multisites.
 * Fixed: PRO features not being correctly implemented in multisites.
 * Usability: Improve UX for easier use in desktop and mobile devices.
-
-= 1.2.8 =
-  
-* Fixed: Different search and replace issues associated with page builders data.
-* Fixed: Chunk upload performance issues caused by dirsize_cache.
-* Fixed: Unnormalized paths in footprint configuration.
-* Fixed: Outdated Freemius SDK library.
-* Fixed: Activation errors due to outdated PHP versions.
 
 See the previous changelogs in changelog.txt

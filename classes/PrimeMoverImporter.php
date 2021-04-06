@@ -771,7 +771,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @return array
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itCleanUpMediaIndexes()
      */
-    private function cleanUpMediaIndexes($ret = [])
+    protected function cleanUpMediaIndexes($ret = [])
     {
         if (isset($ret['media_zip_last_index'])) {
             unset($ret['media_zip_last_index']);
@@ -1736,7 +1736,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * Kill blocking processes to Drop and Rename statements
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itKillsBlockingProcesses()
      */
-    private function killBlockingProcesses()
+    protected function killBlockingProcesses()
     {       
         global $wpdb;
         
@@ -1985,7 +1985,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @audited
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itConvertsOldTableNamesToNew() 
      */
-    private function convertOldTableNamesToNew($ret = [], $clean_tables = [])
+    protected function convertOldTableNamesToNew($ret = [], $clean_tables = [])
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -2170,7 +2170,7 @@ class PrimeMoverImporter implements PrimeMoverImport
      * @return array
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImporter::itCleanUpTablesRowsMeta()
      */
-    private function cleanUpTableRowsMeta($ret = [])
+    protected function cleanUpTableRowsMeta($ret = [])
     {
         if (isset($ret['count_tablerows_resume_tables'])) {
             unset($ret['count_tablerows_resume_tables']);

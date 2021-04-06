@@ -85,6 +85,8 @@ class PrimeMoverCachingCompat
         
     /**
      * Initialize hooks
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCachingCompat::itAddsInitHooks() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCachingCompat::itChecksIfHooksAreOutdated()
      */
     public function initHooks()
     {
@@ -98,6 +100,7 @@ class PrimeMoverCachingCompat
     
     /**
      * Block free restore if caching enabled
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCachingCompat::itAddsBlocksRestoreCachingEnabled()
      */
     public function addBlockFreeRestoreCachingEnabled()
     {
@@ -111,6 +114,7 @@ class PrimeMoverCachingCompat
     /**
      * Generate error markup text
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCachingCompat::itAddsBlocksRestoreCachingEnabled()
      */
     protected function generateErrorMarkupText()
     {
@@ -127,6 +131,7 @@ class PrimeMoverCachingCompat
      * This is only used when wp-config is not writable.
      * @param array $args
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCachingCompat::itMaybeBlockRestoreIfCachingEnabled()
      */
     public function maybeBlockRestoreIfCacheEnabled(array $args)
     {
@@ -147,6 +152,7 @@ class PrimeMoverCachingCompat
      * @param array $ret
      * @param number $blog_id
      * @return void
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCachingCompat::itMaybeRestoreWpCacheConstant() 
      */
     public function maybeRestoreWpCacheConstant($ret = [], $blog_id = 0)
     {
@@ -157,10 +163,6 @@ class PrimeMoverCachingCompat
             return;
         }
         if (empty($ret['cache_constant_removed'])) {
-            return;
-        }
-        
-        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
         

@@ -12,6 +12,7 @@ namespace Codexonics\PrimeMoverFramework\users;
  */
 
 use SplFixedArray;
+use WP_Post;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -24,6 +25,7 @@ if (! defined('ABSPATH')) {
 class PrimeMoverUserFunctions
 {         
     private $user_queries;
+    private $is_updating_authors;
     
     const DEFAULT_USER_FILE = 'users.json';
     const ENCRYPTED_USER_FILE = 'users.json.enc';
@@ -36,6 +38,7 @@ class PrimeMoverUserFunctions
     public function __construct(PrimeMoverUserQueries $user_queries)
     {  
         $this->user_queries = $user_queries;
+        $this->is_updating_authors = false;
     }
     
     /**
@@ -45,6 +48,24 @@ class PrimeMoverUserFunctions
     public function getUserQueries()
     {
         return $this->user_queries;
+    }
+    
+    /**
+     * Set if updating authors
+     * @param boolean $is_updating_authors
+     */
+    public function setIsUpdatingAuthors($is_updating_authors = false)
+    {
+        $this->is_updating_authors = $is_updating_authors;
+    }
+    
+    /**
+     * Is updating authors?
+     * @return boolean
+     */
+    public function getIsUpdatingAuthors()
+    {
+        return $this->is_updating_authors;
     }
     
     /**
@@ -264,7 +285,11 @@ class PrimeMoverUserFunctions
                 'ID' => $post_id,
                 'post_author' => $new_author,
             ];
-            $post_id = wp_update_post( $arg );
+                        
+            $this->doBeforeUpdatingPosts();
+            $post_id = wp_update_post($arg);
+            $this->doAfterUpdatingPosts();
+            
             if ( ! is_wp_error($post_id) || ! $post_id ) {
                 $posts_updated++;                
             }
@@ -274,6 +299,75 @@ class PrimeMoverUserFunctions
         return $ret;
     }
    
+    /**
+     * Do before updating posts
+     */
+    protected function doBeforeUpdatingPosts()
+    {
+        add_action('wp_insert_post', [$this, 'maybeRevertPageTemplate'], 10, 3);
+        $this->setIsUpdatingAuthors(true);
+    }
+    
+    /**
+     * Do after updating posts
+     */
+    protected function doAfterUpdatingPosts()
+    {
+        remove_action('wp_insert_post', [$this, 'maybeRevertPageTemplate'], 10, 3);
+        $this->setIsUpdatingAuthors(false);
+    }
+    
+    /**
+     * Make sure that page templates in original site is used on target restored site
+     * This can be overwritten during update.
+     * For example, in cases of custom page templates created by third party plugin (e.g. Elementor) that is still inactive while restoration is ongoing.
+     * @param number $post_ID
+     * @param WP_Post $post
+     * @param boolean $update
+     * Hooked to wp_insert_post action
+     */
+    public function maybeRevertPageTemplate($post_ID = 0, WP_Post $post, $update = false)
+    {
+        if (!$this->getIsUpdatingAuthors()) {
+            return;    
+        }        
+        $post_ID = (int)$post_ID;       
+        if (!$post_ID) {            
+            return;
+        }
+        if (!$update) {
+            return;
+        }
+        if (!isset($post->page_template)) {
+            return;
+        }
+        $original_template = $post->page_template;
+        if (!$original_template) {
+            return;
+        }
+        if (!$this->isPageTemplateOverwritten($original_template, $post)) {
+            return;
+        }
+        update_post_meta($post_ID, '_wp_page_template', $original_template);
+    }
+    
+    /**
+     * Is page template overwritten?
+     * @param string $original_template
+     * @param WP_Post $post
+     * @return boolean
+     */
+    protected function isPageTemplateOverwritten($original_template = '', WP_Post $post)
+    {          
+        $overwritten = false;
+        $page_templates = wp_get_theme()->get_page_templates($post);            
+        if ( 'default' !== $original_template && !isset($page_templates[$original_template])) {
+            $overwritten = true;
+        }
+        
+        return $overwritten;        
+    }
+    
     /**
      * Get system authorization
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization

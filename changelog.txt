@@ -2,6 +2,14 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.2.8 =
+  
+* Fixed: Different search and replace issues associated with page builders data.
+* Fixed: Chunk upload performance issues caused by dirsize_cache.
+* Fixed: Unnormalized paths in footprint configuration.
+* Fixed: Outdated Freemius SDK library.
+* Fixed: Activation errors due to outdated PHP versions.
+
 = 1.2.7 =
   
 * Fixed: Incorrect progress tracker values changing during restoration.
