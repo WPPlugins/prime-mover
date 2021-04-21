@@ -65,6 +65,7 @@ return array(
     'Codexonics\\PrimeMoverFramework\\menus\\PrimeMoverBackupMenuListTable' => $baseDir . '/menus/PrimeMoverBackupMenuListTable.php',
     'Codexonics\\PrimeMoverFramework\\menus\\PrimeMoverBackupMenus' => $baseDir . '/menus/PrimeMoverBackupMenus.php',
     'Codexonics\\PrimeMoverFramework\\menus\\PrimeMoverGearBoxScreenOptions' => $baseDir . '/menus/PrimeMoverGearBoxScreenOptions.php',
+    'Codexonics\\PrimeMoverFramework\\streams\\PrimeMoverDatabaseUtilities' => $baseDir . '/streams/PrimeMoverDatabaseUtilities.php',
     'Codexonics\\PrimeMoverFramework\\streams\\PrimeMoverIterators' => $baseDir . '/streams/PrimeMoverIterators.php',
     'Codexonics\\PrimeMoverFramework\\streams\\PrimeMoverResumableDownloadStream' => $baseDir . '/streams/PrimeMoverResumableDownloadStream.php',
     'Codexonics\\PrimeMoverFramework\\streams\\PrimeMoverStreamFilters' => $baseDir . '/streams/PrimeMoverStreamFilters.php',

@@ -74,8 +74,7 @@ class PrimeMoverOpenSSLUtilities
             return;
         }
         add_filter('prime_mover_validate_imported_package', [$this, 'verifySignature'], 10, 2);
-        add_action('prime_mover_encrypted_db_command_generated', [ $this, 'addKeySignature'], 10, 2);
-        add_filter('prime_mover_filter_export_db_data', [$this, 'encryptData'], 10, 1);
+        add_action('prime_mover_encrypted_db_command_generated', [ $this, 'addKeySignature'], 10, 2);        
         
         add_filter('prime_mover_decrypt_data', [$this, 'decryptData'], 10, 1);
         add_action('prime_mover_after_copying_media', [$this, 'addMediaKeySignature'], 10, 3);        
@@ -186,12 +185,19 @@ class PrimeMoverOpenSSLUtilities
     /**
      * Encrypt data
      * @param string $data
+     * @param string $db_encryption_key
+     * @param mixed $maybe_encrypt
      * @return string
      */
-    public function encryptData($data = '')
+    public function encryptData($data = '', $db_encryption_key = '', $maybe_encrypt = null)
     {
-        $db_encryption_key = $this->getSystemInitialization()->getDbEncryptionKey();  
-        if ($this->getSystemInitialization()->getMaybeEncryptExportData()) {
+        if (!$db_encryption_key) {
+            $db_encryption_key = $this->getSystemInitialization()->getDbEncryptionKey();  
+        }
+        if (is_null($maybe_encrypt)) {
+            $maybe_encrypt = $this->getSystemInitialization()->getMaybeEncryptExportData();
+        }
+        if ($maybe_encrypt) {
             return $this->openSSLEncrypt($data, $db_encryption_key);
         } else {
             return $data;
@@ -378,28 +384,14 @@ class PrimeMoverOpenSSLUtilities
      */
     protected function isOpenSSLCustomer($blog_id = 0)
     {
-        /**
-         * Default to False
-         * @var string $customer
-         */
         $customer = false;
         if (true === apply_filters('prime_mover_is_loggedin_customer', false)) {
             $customer = true;
         }
         if (is_multisite() && $customer) {
-            /**
-             * We are on a multisite and this customer is licensed
-             */
             if (true === apply_filters('prime_mover_multisite_blog_is_licensed', false, $blog_id)) {
-                /**
-                 * However we need to check the license on a sub-site level
-                 * This appears TRUE
-                 */
                 $customer = true;
             } else {
-                /**
-                 * Subsite is not licensed, return false
-                 */
                 $customer = false;
             }
         }

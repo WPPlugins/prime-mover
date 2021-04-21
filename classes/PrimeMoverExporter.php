@@ -950,6 +950,8 @@ class PrimeMoverExporter implements PrimeMoverExport
         $this->getSystemInitialization()->testRequestTerminateTimeout();
         
         $ret['completed_target_dump_path'] = $target_path;
+        $ret = apply_filters('prime_mover_cleanup_ret_array_afterdump', $ret);
+        
         $ret = $this->getSystemFunctions()->doMemoryLogs($ret, $current_func, 'export', $blogid_to_export);
         $this->getCliArchiver()->writeMasterTmpLog($target_path, null, $ret, 'ab', true);
         
@@ -971,10 +973,13 @@ class PrimeMoverExporter implements PrimeMoverExport
     protected function getDbDumpResult($use_mysqldump_php = true, $blogid_to_export = 0, $current_func = '', 
         $clean_tables = [], $filter_export_data = false, $target_path = '', $ret = [], $start_time = 0)
     {
-        if ($use_mysqldump_php) {
+        if ($use_mysqldump_php) {            
+            $ret = apply_filters('prime_mover_before_mysqldump_php', $ret, $clean_tables);
             do_action('prime_mover_log_processed_events', 'Starting MySQLdump using PHP', $blogid_to_export, 'export', $current_func, $this);
+            
             $this->getSystemFunctions()->temporarilyIncreaseMemoryLimits();
             $dump_result = $this->executeDumpUsingPHP($filter_export_data, $target_path, $clean_tables, $ret, $start_time);
+            
         } else {
             do_action('prime_mover_log_processed_events', 'Starting MySQLdump using native shell command.', $blogid_to_export, 'export', $current_func, $this);
             $this->getSystemFunctions()->temporarilyIncreaseMemoryLimits();
@@ -1268,16 +1273,28 @@ class PrimeMoverExporter implements PrimeMoverExport
             }
             
             foreach ($clean_tables as $key => $table) {
+                list($primary_keys, $orderbykeys) = apply_filters('prime_mover_db_primary_keys_dump', [], $ret, $table);
                 $i = 0;
-                if ( ! empty($ret['php_db_dump_index_to_resume'] ) ) {
+                $left_off = [];
+                
+                if (!empty($ret['php_db_dump_index_to_resume'] ) ) {
                     $i = $ret['php_db_dump_index_to_resume'];
                     unset($ret['php_db_dump_index_to_resume']);
                 }                
-                while ($dumped_rows = $this->triggerMySQLDumpPHP($mysql_server, $table, $filter_export_data, $target_path, $i, $batch_size, $clean_tables, $table_count)) {
-                    
+                
+                if (!empty($ret['php_db_dump_left_off'])) {
+                    $left_off = $ret['php_db_dump_left_off'];
+                    unset($ret['php_db_dump_left_off']);
+                }
+                while ($dumped_rows = $this->triggerMySQLDumpPHP($mysql_server, $table, $filter_export_data, $target_path, $i, $batch_size, $clean_tables, $table_count, $primary_keys, $orderbykeys, $left_off)) {
+                   
+                    $dumped_count = $dumped_rows['count'];
+                    $left_off = $dumped_rows['left_off'];
+                   
                     $i = $i + $batch_size;                    
-                    $dumped_log[] = $dumped_rows;
-                    $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, 'executeDumpUsingPHP');
+                    $dumped_log[] = $dumped_count;
+                    $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, __FUNCTION__);
+                    
                     if (microtime(true) - $db_dump_start > $retry_timeout) {
                         
                         do_action('prime_mover_log_processed_events', "$retry_timeout seconds time out hits while dumping database. Index to resume: $i, Table to resume: $table, Batch size used: $batch_size", 0, 'export', __FUNCTION__, $this);
@@ -1290,10 +1307,12 @@ class PrimeMoverExporter implements PrimeMoverExport
                         if ($original_table_rows_count && ($count_ongoing_rows_dumped > $original_table_rows_count)) {
                             $ret['dump_percent_progress'] = "99%";
                         }
+                        
                         $ret['php_db_dump_clean_tables'] = $clean_tables;
                         $ret['php_db_dump_index_to_resume'] = $i;
                         $ret['php_db_dump_original_table_row_counts'] = $original_table_rows_count;
                         $ret['php_db_dump_ongoing_rows_dumped'] = $count_ongoing_rows_dumped;
+                        $ret['php_db_dump_left_off'] = $left_off;
                         
                         return $ret;
                     }
@@ -1525,18 +1544,24 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param string $target_path
      * @param number $i
      * @param number $batch_size
-     * @return mixed
+     * @param array $clean_tables
+     * @param number $table_count
+     * @param array $primary_keys
+     * @param array $orderbykeys
+     * @param array $left_off
+     * @return void|array
      */
-    private function triggerMySQLDumpPHP($mysql_server = '', $table = '', $filter_export_data = false, $target_path = '', $i = 0, $batch_size = 10, $clean_tables = [], $table_count = 0)
+    private function triggerMySQLDumpPHP($mysql_server = '', $table = '', $filter_export_data = false, $target_path = '', 
+        $i = 0, $batch_size = 10, $clean_tables = [], $table_count = 0, $primary_keys = [], $orderbykeys = [], $left_off = [])
     {
         $dumpSettings = $this->getMySQLDumpPHPParameters([$table]);
         $dump = new IMysqldump\Mysqldump($mysql_server, DB_USER, DB_PASSWORD, $dumpSettings);  
         
         if ($filter_export_data) {
             $encryted_streamer = $this->getStreamFilters()->getStreamFilter($target_path);
-            return $dump->start($encryted_streamer, true, $i, $batch_size, $table, $clean_tables, $table_count);
+            return $dump->start($encryted_streamer, true, $i, $batch_size, $table, $clean_tables, $table_count, $primary_keys, $orderbykeys, $left_off);
         } else {
-            return $dump->start($target_path, true, $i, $batch_size, $table, $clean_tables, $table_count);
+            return $dump->start($target_path, true, $i, $batch_size, $table, $clean_tables, $table_count, $primary_keys, $orderbykeys, $left_off);
         } 
     }
     

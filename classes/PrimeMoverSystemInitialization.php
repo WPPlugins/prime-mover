@@ -1966,27 +1966,30 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     
     /**
      * Checks if we need to encrypt export data
-     * @return boolean
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsEncryptedExportDataFromProgress()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsEncryptionExportDataIfAuthorized()
+     * @param array $ret
+     * @return boolean
      */
-    public function getMaybeEncryptExportData()
+    public function getMaybeEncryptExportData($ret = [])
     {
         $blog_id = $this->getExportBlogID();
-        if ($blog_id && ! $this->encrypt_export_data) {
-            $ret = apply_filters('prime_mover_get_export_progress', [], $blog_id);
+        if ($blog_id && !$this->encrypt_export_data) {
+            if (empty($ret)) {
+                $ret = apply_filters('prime_mover_get_export_progress', [], $blog_id);
+            }            
             if (isset($ret['enable_db_encryption'])) {
                 return $ret['enable_db_encryption'];
             }
         }
         return $this->encrypt_export_data;        
     }
-    
+
     /**
-     * Set randomize dB prefix
-     * @param boolean $encrypt
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itRandomizesDbPrefix()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itDoesNotGetRandomizesDbPrefixIfUnAuthorized()
+     * Set randomize dB prefix
+     * @param boolean $randomize
      */
     public function setRandomizeDbPrefix($randomize = false)
     {
@@ -1997,15 +2000,18 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     
     /**
      * Checks if we need to randomize dB prefix
-     * @return boolean
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itRandomizesDbPrefix()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsRandomPrefixFromSavedProgress() 
+     * @param array $ret
+     * @return boolean
      */
-    public function getMaybeRandomizeDbPrefix()
+    public function getMaybeRandomizeDbPrefix($ret = [])
     {
         $blog_id = $this->getExportBlogID();
         if ( ! $this->randomize_db_prefix && $blog_id) {
-            $ret = apply_filters('prime_mover_get_export_progress', [], $blog_id);
+            if (empty($ret)) {
+                $ret = apply_filters('prime_mover_get_export_progress', [], $blog_id);
+            }            
             if (isset($ret['mayberandomizedbprefix'])) {
                 return $ret['mayberandomizedbprefix'];
             }
@@ -2025,16 +2031,19 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     
     /**
      * Gets random prefix
-     * @return string
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itSetsRandomDbPrefix()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsRandomPrefixFromActiveFilter()
      * @mainsitesupport_affected
+     * @param array $ret
+     * @return string
      */
-    public function getRandomPrefix()
+    public function getRandomPrefix($ret = [])
     {
         $blog_id = $this->getExportBlogID();
         if ( ! $this->random_db_prefix && $blog_id) {
-            $ret = apply_filters('prime_mover_get_export_progress', [], $blog_id);
+            if (empty($ret)) {
+                $ret = apply_filters('prime_mover_get_export_progress', [], $blog_id);
+            }            
             if (isset($ret['randomizedbprefixstring'])) {
                 return $ret['randomizedbprefixstring'];
             }

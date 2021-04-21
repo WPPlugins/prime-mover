@@ -2,6 +2,17 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.2.9 =
+  
+* Fixed: Usability issues with using free and PRO version in multisites.
+* Fixed: Require minimum PHP version to PHP 7.0 when using PRO version.
+* Fixed: Compatibility with WordPress 5.7.
+* Fixed: Out of memory error when downloading packages in Windows server.
+* Fixed: Packages not auto-updating when changing markup.
+* Fixed: Core functionality errors when using limited license in multisites.
+* Fixed: PRO features not being correctly implemented in multisites.
+* Usability: Improve UX for easier use in desktop and mobile devices.
+
 = 1.2.8 =
   
 * Fixed: Different search and replace issues associated with page builders data.

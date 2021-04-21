@@ -54,6 +54,7 @@ use Codexonics\PrimeMoverFramework\archiver\PrimeMoverArchiver;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverElementorCompat;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCachingCompat;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCleanUp;
+use Codexonics\PrimeMoverFramework\streams\PrimeMoverDatabaseUtilities;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -240,6 +241,9 @@ class PrimeMoverFactory
         
         $cleanup = new PrimeMoverCleanUp($prime_mover, $utilities);
         $cleanup->initHooks();
+        
+        $db_utilities = new PrimeMoverDatabaseUtilities($prime_mover, $utilities);
+        $db_utilities->initHooks();
         
         if ($this->getCli()) {
             $parameters = $this->getParameters();

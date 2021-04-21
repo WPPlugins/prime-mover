@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.7
 Requires PHP: 5.6
-Stable tag: 1.3.1
+Stable tag: 1.3.2
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -84,17 +84,27 @@ For more common questions, please read the [plugin FAQ listed in the developer s
 
 == Screenshots ==
 
-1. Migration Tools
-2. Export Options
-3. Restoring package zip via Import
-4. Control Panel
-5. Backups Management page
+1. Single-site Migration Tools
+2. Export options dialog
+3. Export to single-site format example
+4. Export to multisite subsite with blog ID of 23 example
+5. Restore package via browser upload
+6. Single-site package manager
+7. Prime Mover network control panel
+8. Export and restore package from Network Sites
+9. Multisite network package manager
 
 == Upgrade Notice ==
 
 Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
+
+= 1.3.2 =
+
+* Fixed: Performance issues on database export.
+* Fixed: Slow archiving processes.
+* Fixed: Performance problems on restoration processes.
 
 = 1.3.1 =
 
@@ -108,16 +118,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: When a multisite subsite is created, automatically create the export folders.
 * Fixed: Fatal error on Prime Mover account page on multisite.
 * Fixed: Deleted redundant export directories inside a multisite subsite uploads directory.
-
-= 1.2.9 =
-  
-* Fixed: Usability issues with using free and PRO version in multisites.
-* Fixed: Require minimum PHP version to PHP 7.0 when using PRO version.
-* Fixed: Compatibility with WordPress 5.7.
-* Fixed: Out of memory error when downloading packages in Windows server.
-* Fixed: Packages not auto-updating when changing markup.
-* Fixed: Core functionality errors when using limited license in multisites.
-* Fixed: PRO features not being correctly implemented in multisites.
-* Usability: Improve UX for easier use in desktop and mobile devices.
 
 See the previous changelogs in changelog.txt

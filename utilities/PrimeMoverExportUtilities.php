@@ -115,21 +115,17 @@ class PrimeMoverExportUtilities
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }       
-        add_filter('prime_mover_exclude_plugins_in_export', [ $this, 'excludePrimeMoverPluginInExport' ], 10, 1);
-        
+        add_filter('prime_mover_exclude_plugins_in_export', [ $this, 'excludePrimeMoverPluginInExport' ], 10, 1);        
         add_action('prime_mover_do_after_export_button', [ $this, 'exportDialog'], 10, 1);
+        
         add_filter('prime_mover_get_export_option', [ $this, 'getExportOption'], 10, 2);
         add_action('prime_mover_write_otherfiles', [ $this, 'writeBlogID'], 10, 4 );        
                     
-        add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setExportModeDialogTexts'], 110, 1 );
-        
-        add_filter('prime_mover_filter_export_db_data', [$this, 'randomizeDbPrefix'], 5, 1);
+        add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setExportModeDialogTexts'], 110, 1 );        
         add_filter('prime_mover_filter_tables', [$this, 'filterTablesForWriting'], 10, 3);
-        add_filter('prime_mover_filter_site_footprint', [$this, 'filterFootprintRandomPrefix'], 10, 1);
+        add_filter('prime_mover_filter_site_footprint', [$this, 'filterFootprintRandomPrefix'], 10, 1);        
         
-        add_filter('prime_mover_filter_export_db_data', [$this, 'updateUserRoleToRandomPrefix'], 7, 1);
-        add_filter('prime_mover_filter_export_footprint', [$this, 'addSiteTitleToFootPrint'], 10, 3);
-        
+        add_filter('prime_mover_filter_export_footprint', [$this, 'addSiteTitleToFootPrint'], 10, 3);        
         add_filter('prime_mover_ajax_rendered_js_object', [$this, 'setExportProcessError'], 45, 1 ); 
         
         /**
@@ -708,30 +704,6 @@ class PrimeMoverExportUtilities
     }
     
     /**
-     * Update user role to random prefix
-     * @param string $data
-     * @return string
-     * @updated 1.0.6
-     */
-    public function updateUserRoleToRandomPrefix($data = '')
-    {
-        if ( ! $this->getExporter()->getSystemInitialization()->getMaybeRandomizeDbPrefix()) {
-            return $data;
-        }
-        
-        $export_blog_id = $this->getExporter()->getSystemInitialization()->getExportBlogID();
-        $current_prefix = $this->getExporter()->getSystemFunctions()->getDbPrefixOfSite($export_blog_id);
-        $updated_prefix = $this->getExporter()->getSystemInitialization()->getRandomPrefix();
-        
-        $current_role_option = $current_prefix . 'user_roles';
-        $updated_role_option = $updated_prefix . 'user_roles';
-        $search = "'$current_role_option',";
-        $replace = "'$updated_role_option',";
-        
-        return str_replace($search, $replace, $data);
-    }
-    
-    /**
      * Filter footprint dB prefix
      * @param array $footprint
      * @return array
@@ -772,24 +744,6 @@ class PrimeMoverExportUtilities
             return $renamed_tables;
         }        
         return $clean_tables;
-    }
- 
-    /**
-     * Randomize dB prefix on export
-     * @param string $data
-     * @return string
-     */
-    public function randomizeDbPrefix($data = '')
-    {
-        if ( ! $this->getExporter()->getSystemInitialization()->getMaybeRandomizeDbPrefix()) {
-            return $data;
-        } 
-        $export_blog_id = $this->getExporter()->getSystemInitialization()->getExportBlogID();
-        $current_prefix = $this->getExporter()->getSystemFunctions()->getDbPrefixOfSite($export_blog_id);
-        $updated_prefix = $this->getExporter()->getSystemInitialization()->getRandomPrefix();
-        $random_prefix = "`$updated_prefix";
-        
-        return str_replace("`$current_prefix", $random_prefix, $data);
     }
     
     /**
