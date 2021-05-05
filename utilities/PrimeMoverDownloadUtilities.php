@@ -430,7 +430,7 @@ class PrimeMoverDownloadUtilities
         }
         
         $original_path = $this->maybeAdjustOriginalPath($original_path, $blog_id);
-        $result = symlink($original_path, $linkfile);
+        $result = @symlink($original_path, $linkfile);
         
         if (false === $result) {
             return false; 

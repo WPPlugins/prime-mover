@@ -270,22 +270,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         }
         return $all_requisites_meet;
     }
-    
-    /**
-     * Check if fileinfo extension is enabled
-     * @return boolean
-     * @compatible 5.6
-     */
-    public function primeMoverCheckIfFileinfoExtensionEnabled()
-    {
-        $extension_loaded = false;
-        if (extension_loaded('fileinfo')) {
-            $extension_loaded = true;
-        }
         
-        return $extension_loaded;
-    }
-    
     /**
      * Check if mbstring extension is running
      * Publicly overridable no auth check

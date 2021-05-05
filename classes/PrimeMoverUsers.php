@@ -12,6 +12,7 @@ namespace Codexonics\PrimeMoverFramework\classes;
  */
 
 use Codexonics\PrimeMoverFramework\utilities\PrimeMoverUserUtilities;
+use WP_User_Query;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -25,6 +26,8 @@ class PrimeMoverUsers
 {    
     
     private $user_utilities;
+    private $is_exporting_user;
+    private $left_off;
     
     /**
      * Constructor
@@ -32,8 +35,46 @@ class PrimeMoverUsers
      */
     public function __construct(PrimeMoverUserUtilities $user_utilities) 
     {
-        $this->user_utilities = $user_utilities;       
+        $this->user_utilities = $user_utilities;   
+        $this->is_exporting_user = false;
+        $this->left_off = 0;
     }   
+    
+    /**
+     * Check if we are exporting user
+     * @return boolean
+     */
+    public function getIsExportingUser()
+    {
+        return $this->is_exporting_user;
+    }
+    
+    /**
+     * Set is exporting user
+     * @param boolean $exporting_user
+     */
+    public function setIsExportingUser($exporting_user = false)
+    {
+        $this->is_exporting_user = $exporting_user;
+    }
+    
+    /**
+     * Get left off
+     * @return number
+     */
+    public function getLeftOff()
+    {
+        return $this->left_off;
+    }
+    
+    /**
+     * Set left off
+     * @param number $left_off
+     */
+    public function setLeftOff($left_off = 0)
+    {
+        $this->left_off = $left_off;
+    }
     
     /**
      * Initialize hooks
@@ -562,9 +603,14 @@ class PrimeMoverUsers
         if ($users_exported) {
             $users_export_progress = sprintf(esc_html__('%d completed', 'prime-mover'), $users_exported);            
         }
-        $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Exporting users.. %s', 'prime-mover'), $users_export_progress), 'export' );
         
-        while ($site_users = $this->getSiteUsers($offset, $blog_id)) {            
+        $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Exporting users.. %s', 'prime-mover'), $users_export_progress), 'export' );
+        $left_off = 0;
+        if (isset($ret['users_export_leftoff'])) {
+            $left_off = $ret['users_export_leftoff'];
+        }
+        
+        while ($site_users = $this->getSiteUsers($offset, $blog_id, $left_off)) {            
             if (empty($site_users)) {
                 break;                
             } else {
@@ -574,17 +620,38 @@ class PrimeMoverUsers
             }
             
             $offset = $offset + 5;    
+            $left_off = $this->getUserUtilities()->getUserFunctions()->getLeftOff($site_users);
+            
             $this->getUserUtilities()->getUserFunctions()->getUserQueries()->maybeEnableUserImportExportTestMode(16, false);
             $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, __FUNCTION__);
             if (microtime(true) - $start_time > $retry_timeout) {
+                
                 do_action('prime_mover_log_processed_events', "$retry_timeout seconds time out on users export to resume on offset $offset" , $blog_id, 'import', __FUNCTION__, $this);
-                $ret['users_export_query_offset'] = $offset;                
+                $ret['users_export_query_offset'] = $offset;       
+                $ret['users_export_leftoff'] = $left_off;
+                
                 return $ret;                
             }            
-        }        
+        }
+        
+        return $this->doCleanOffRet($ret, $blog_id);
+    }
+    
+    /**
+     * Clean off return array
+     * @param array $ret
+     * @param number $blog_id
+     * @return array
+     */
+    protected function doCleanOffRet($ret = [], $blog_id = 0)
+    {
         if (isset($ret['users_export_query_offset'])) {
             unset($ret['users_export_query_offset']);
-        }       
+        }
+        
+        if (isset($ret['users_export_leftoff'])) {
+            unset($ret['users_export_leftoff']);
+        }
         
         if (isset($ret['users_exported']) && $ret['users_exported']) {
             do_action('prime_mover_log_processed_events', "Done user export executing prime_mover_after_user_export hook." , $blog_id, 'import', __FUNCTION__, $this);
@@ -593,7 +660,7 @@ class PrimeMoverUsers
         
         if (isset($ret['users_exported'])) {
             unset($ret['users_exported']);
-        }        
+        }
         
         do_action('prime_mover_log_processed_events', "Done user export, exiting method." , $blog_id, 'import', __FUNCTION__, $this);
         return $ret;
@@ -601,14 +668,16 @@ class PrimeMoverUsers
     
     /**
      * Get site users
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverUsers::itGetsSiteUsers() 
      * @param number $offset
      * @param number $blog_id
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverUsers::itGetsSiteUsers() 
+     * @param number $left_off
+     * @return void|array
      */
-    public function getSiteUsers($offset = 0, $blog_id = 0)
+    public function getSiteUsers($offset = 0, $blog_id = 0, $left_off = 0)
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            return [];
         }
         
         $args = [
@@ -622,8 +691,40 @@ class PrimeMoverUsers
             $args['blog_id'] = $blog_id;
         }
         
-        return get_users($args);      
-    }    
+        return $this->getUsers($args, $left_off);
+    }   
+    
+    /**
+     * Helper method for WordPress get_users function
+     * @param array $args
+     * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverUsers::itGetsSiteUsers()
+     */
+    protected function getUsers($args = [], $left_off = 0)
+    {
+        remove_all_actions('pre_user_query');
+        add_action('pre_user_query', [$this, 'queryUserBySeekMethod']);
+        $this->setIsExportingUser(true);
+      
+        $this->setLeftOff($left_off);
+        $users = get_users($args);
+        $this->setIsExportingUser(false);
+        
+        remove_action('pre_user_query', [$this, 'queryUserBySeekMethod']);
+      
+        return $users;
+    }
+    
+    /**
+     * Query users using seek method
+     * This is always faster than native calls.
+     * @param WP_User_Query $wpuserquery_obj
+     */
+    public function queryUserBySeekMethod(WP_User_Query $wpuserquery_obj)
+    {
+        $left_off = $this->getLeftOff();
+        $this->getUserUtilities()->getUserFunctions()->getUserQueries()->queryUserBySeekMethod($wpuserquery_obj, $left_off);
+    }
     
     /**
      * Write user to json and return number of users written

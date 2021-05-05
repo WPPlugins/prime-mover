@@ -77,6 +77,9 @@ class PrimeMoverDatabaseUtilities
     
     /**
      * Initialize hooks
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverDatabaseUtilities::itDoesNotAddInitHooksWhenNotAuthorized()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverDatabaseUtilities::itChecksIfHooksAreOutdated()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverDatabaseUtilities::itAddsInitHooksWhenAuthorized()
      */
     public function initHooks()
     {
@@ -99,6 +102,46 @@ class PrimeMoverDatabaseUtilities
         
         add_filter('prime_mover_filter_export_db_data', [$this, 'encryptData'], 10, 1);        
         add_filter('prime_mover_cleanup_ret_array_afterdump', [$this, 'cleanUpDbRetArrayDump'], 10, 1);
+        add_filter('prime_mover_filter_db_port', [$this, 'initializePortForPDO'], 10, 2);
+    }
+    
+    /**
+     * Initialize port for MySQLDump PHP PDO
+     * @param number $port
+     * @param array $ret
+     * @return number
+     */
+    public function initializePortForPDO($port = 0, $ret = [])
+    {        
+        if ($port) {
+            return $port;
+        }
+        
+        if (!empty($ret['db_port'])) {
+            return $ret['db_port'];
+        }
+        
+        global $wpdb;
+        $result = $wpdb->get_results("SHOW VARIABLES WHERE Variable_name = 'port'", ARRAY_N);
+        if (!is_array($result) ) {
+            return $port;
+        }
+        if (empty($result[0])) {
+            return $port;
+        }
+        $data = $result[0];
+        if (!is_array($data)) {
+            return $port;
+        }
+        if (empty($data[1]) ) {
+            return $port;
+        }        
+        $computed_port = (int)$data[1];
+        if ($computed_port) {
+            return $computed_port;
+        }
+       
+        return $port;
     }
     
     /**

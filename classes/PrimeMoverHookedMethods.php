@@ -222,7 +222,7 @@ class PrimeMoverHookedMethods
                 $upgrade_url = network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
             ?>	
 		    <a title="<?php echo esc_attr__('Upgrade or activate license to create backup/export the main site.', 'prime-mover'); ?>" href="<?php echo esc_url($upgrade_url);?>" 
-		    class="prime-mover-upgrade-button-simple prime_mover_exportbutton button">
+		    class="js-prime-mover-upgrade-button-simple prime-mover-upgrade-button-simple prime_mover_exportbutton button">
 		    <?php echo apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__( 'Upgrade to PRO', 'prime-mover' ), $blog_id); ?></a>			
 			<?php                          
             }
@@ -287,7 +287,7 @@ class PrimeMoverHookedMethods
                 $upgrade_url = network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
                 ?>
 		        <a title="<?php echo esc_attr__('Upgrade or activate license to migrate/restore the main site.', 'prime-mover'); ?>" href="<?php echo esc_url($upgrade_url);?>" 
-		        class="prime-mover-upgrade-button-simple prime-mover-fileupload-label button">
+		        class="js-prime-mover-upgrade-button-simple prime-mover-upgrade-button-simple prime-mover-fileupload-label button">
 		        <?php echo apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__( 'Upgrade to PRO', 'prime-mover' ), $blog_id); ?></a>			
 			<?php                          
             }
@@ -480,7 +480,6 @@ class PrimeMoverHookedMethods
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsErrorWhenNotCompliedWithMinimumRequirement()
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsErrorWhenNotAllSystemsFunctionsEnabled() 
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsErrorWhenNoMbStringEnabled()
-     * @tested PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itReturnsErrorWhenFileInfoDisabled
      */
     public function multisiteShowNetworkAdminNotice()
     {
@@ -521,11 +520,6 @@ class PrimeMoverHookedMethods
             if (false === $this->getSystemChecks()->primeMoverCheckIfMbstringEnabled()) {
                 //No mbstring extension ?>
 			<p><?php echo esc_html__('Prime Mover plugin is not yet ready to use. Error: Requires mbstring PHP extension. Please enable it.', 'prime-mover'); ?></p>
-		<?php
-            }
-            if (false === $this->getSystemChecks()->primeMoverCheckIfFileinfoExtensionEnabled()) {
-                //No fileinfo extension ?>
-			<p><?php echo esc_html__('Prime Mover plugin is not yet ready to use. Error: Requires fileinfo PHP extension. Please enable it.', 'prime-mover'); ?></p>
 		<?php
             }
         ?>

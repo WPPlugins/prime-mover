@@ -12,6 +12,7 @@ namespace Codexonics\PrimeMoverFramework\users;
  */
 
 use Codexonics\PrimeMoverFramework\cli\PrimeMoverCLIArchive;
+use WP_User_Query;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -35,6 +36,21 @@ class PrimeMoverUserQueries
     public function __construct(PrimeMoverCLIArchive $cli_archiver)
     {
         $this->cli_archiver = $cli_archiver;        
+    }
+    
+    /**
+     * Query user by seek method
+     * @param WP_User_Query $wpuserquery_obj
+     * @param number $left_off
+     */
+    public function queryUserBySeekMethod(WP_User_Query $wpuserquery_obj, $left_off = 0)
+    {        
+        $left_off = (int)$left_off;
+        if ($left_off) {
+            $wpuserquery_obj->query_where = str_replace('WHERE 1=1', "WHERE 1=1 AND ID > $left_off", $wpuserquery_obj->query_where); 
+        }
+        
+        $wpuserquery_obj->query_limit = "LIMIT 5";       
     }
     
     /**

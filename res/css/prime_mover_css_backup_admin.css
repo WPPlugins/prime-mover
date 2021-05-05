@@ -38,6 +38,8 @@
     background-color: #29ABE1;
     box-shadow: inset 0 -5px 0 rgba(0,0,0,0.1);
     border: none; 		
+    white-space: normal;
+	height: auto;
 }
 
 .prime-mover-backup-menu-wrap .prime-mover-autoexport-disabled {

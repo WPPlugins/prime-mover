@@ -78,6 +78,26 @@ class PrimeMoverUserFunctions
     }
     
     /**
+     * Get left off of the last user exported
+     * @param array $site_users
+     * @return number
+     */
+    public function getLeftOff($site_users = [])
+    {
+        $left_off = 0;
+        if (!is_array($site_users) || empty($site_users)) {
+            return $left_off;
+        }
+        
+        $last_user = array_pop($site_users);
+        if (!isset($last_user->ID)) {
+            return $left_off;
+        }
+        
+        return $last_user->ID;
+    }
+    
+    /**
      * Update user taxonomy
      * @param array $ret
      * @param number $blog_id

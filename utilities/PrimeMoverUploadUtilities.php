@@ -733,7 +733,6 @@ class PrimeMoverUploadUtilities
     
     /**
      * Checks if zip type by MIME check
-     * Uses finfo_open instead of relying on $_FILES['type']
      * @param string $filePath
      * @return boolean
      * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverUploadUtilities::itChecksIfZipByMime() 

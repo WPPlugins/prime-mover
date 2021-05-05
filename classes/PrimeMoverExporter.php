@@ -900,7 +900,11 @@ class PrimeMoverExporter implements PrimeMoverExport
             do_action('prime_mover_before_db_dump_export', $blogid_to_export, $ret);
         }        
         
-        $dump_result = $this->getDbDumpResult($use_mysqldump_php, $blogid_to_export, $current_func, $clean_tables, $filter_export_data, $target_path, $ret, $start_time);       
+        $dump_result = $this->getDbDumpResult($use_mysqldump_php, $blogid_to_export, $current_func, $clean_tables, $filter_export_data, $target_path, $ret, $start_time);   
+        if (!empty($dump_result['error'])) {
+            $ret['error'] = $dump_result['error'];
+            return $ret; 
+        }
         if ( ! empty($dump_result['php_db_dump_index_to_resume']) || ! empty($dump_result['shell_db_dump_index_to_resume']) ) {
             $ret = $dump_result;
             $ret['db_dump_in_progress'] = true;            
@@ -1200,7 +1204,7 @@ class PrimeMoverExporter implements PrimeMoverExport
      * @param array $clean_tables
      * @param array $ret
      * @param number $db_dump_start
-     * @return string[]|number|string[]|NULL[]|boolean[]|string[]|NULL[]
+     * @return string[]|array|string[]|NULL[]|boolean[]|string[]|NULL[]
      */
     private function executeDumpUsingPHP($filter_export_data = false, $target_path = '', $clean_tables = [], $ret = [], $db_dump_start = 0)
     {
@@ -1246,12 +1250,15 @@ class PrimeMoverExporter implements PrimeMoverExport
             if ( ! empty($db_host['port'] ) &&  $db_host['port'] > 0) {
                 $port = $db_host['port'];
             }
+            
+            $port = apply_filters('prime_mover_filter_db_port', $port, $ret);
             $socket = '';
             if ( ! empty($db_host['socket'] )) {
                 $socket = $db_host['socket'];
             }
             $mysql_server = 'mysql:host=' . $hostname . ';dbname=' . DB_NAME;
             if ($port) {
+                $ret['db_port'] = $port;
                 $mysql_server = 'mysql:host=' . $hostname . ';port=' . $port . ';dbname=' . DB_NAME;
             }
             if ($socket) {

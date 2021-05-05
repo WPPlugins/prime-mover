@@ -244,7 +244,7 @@ class PrimeMoverComponentAuxiliary
             $link_text = apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__( 'Upgrade to PRO', 'prime-mover' ), $blog_id);
             
             $note = esc_html__('Restoring main site is a PRO feature. Please upgrade or activate license to use this feature.', 'prime-mover');
-            $class = 'button prime-mover-upgrade-button-simple';
+            $class = 'button js-prime-mover-upgrade-button-simple prime-mover-upgrade-button-simple';
             
             $new_parameters = [$url, $class, $note, $link_text];            
         }

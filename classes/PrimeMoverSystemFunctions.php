@@ -2531,7 +2531,6 @@ class PrimeMoverSystemFunctions
  
     /**
      * Checks if zip type by MIME check
-     * Uses finfo_open instead of relying on $_FILES['type']
      * @param string $filePath
      * @return boolean
      * @codeCoverageIgnore

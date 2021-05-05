@@ -28,10 +28,12 @@
 		        	$('.js-prime-mover-download-button-backup').html('<span class="dashicons dashicons-download"></span>');
 		        	$('.js-prime-mover-restore-icon').html('<span class="dashicons dashicons-backup"></span>');
 		        	$('.js-prime-mover-clipboard-button-responsive').html('<span class="dashicons dashicons-migrate"></span>');
+		        	$('.js-prime-mover-upgrade-button-simple').html('<span class="dashicons dashicons-cart prime-mover-cart-dashicon"></span>');
 		        } else {	        	
 		        	$('.js-prime-mover-download-button-backup').html(prime_mover_js_backups_renderer.download_text);
 		        	$('.js-prime-mover-restore-icon').html(prime_mover_js_backups_renderer.restore_package_text);
 		        	$('.js-prime-mover-clipboard-button-responsive').html(prime_mover_js_backups_renderer.copy_restore_url);
+		        	$('.js-prime-mover-upgrade-button-simple').html(prime_mover_js_backups_renderer.upgradetoprotext);
 		        }
 		},
 		/**

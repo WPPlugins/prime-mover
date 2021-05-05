@@ -358,6 +358,7 @@ class PrimeMoverBackupMenus
                 'download_text' => esc_js(__( 'Download', 'prime-mover' )),
                 'restore_package_text' => esc_js(__( 'Restore package', 'prime-mover' )),
                 'copy_restore_url' => esc_js(__('Copy restore URL', 'prime-mover')),
+                'upgradetoprotext' => '<i class="dashicons dashicons-cart prime-mover-cart-dashicon"></i>' . esc_js(__('Upgrade to PRO', 'prime-mover')),
                 'backup_menu_url' => esc_url($backup_menu_url)
             ])
         );

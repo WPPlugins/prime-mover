@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.7
 Requires PHP: 5.6
-Stable tag: 1.3.2
+Stable tag: 1.3.3
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -100,6 +100,16 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.3.3 =
+
+* Fixed: Removed dependencies to fileinfo PHP extension.
+* Fixed: Unable to download package from package manager due to header errors.
+* Fixed: Compatibility issues with Local by Flywheel.
+* Fixed: Unable to dump database due to custom MySQL port configuration.
+* Fixed: Inaccurate MySQLDump error erporting.
+* Fixed: Performance issues on user export.
+* Fixed: Responsive mobile issues on upgrade button.
+
 = 1.3.2 =
 
 * Fixed: Performance issues on database export.
@@ -112,11 +122,4 @@ Update now to get all the latest bug fixes, improvements and features!
 * Usability: Improve UX on package manager screen for ease of use.
 * Fixed: Updated automated tests for ease of maintenance.
 
-= 1.3.0 =
-
-* Fixed: Export and restore AJAX not working due to cross-site origin issues.
-* Fixed: When a multisite subsite is created, automatically create the export folders.
-* Fixed: Fatal error on Prime Mover account page on multisite.
-* Fixed: Deleted redundant export directories inside a multisite subsite uploads directory.
-
-See the previous changelogs in changelog.txt
+See the previous changelogs in changelog.txt.
