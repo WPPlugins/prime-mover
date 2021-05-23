@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.7
 Requires PHP: 5.6
-Stable tag: 1.3.3
+Stable tag: 1.3.4
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -100,6 +100,12 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.3.4 =
+
+* Fixed: Incomplete search and replace rows.
+* Fixed: Performance issues during automated search and replace process.
+* Fixed: Performance issues during post author update.
+
 = 1.3.3 =
 
 * Fixed: Removed dependencies to fileinfo PHP extension.
@@ -115,11 +121,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Performance issues on database export.
 * Fixed: Slow archiving processes.
 * Fixed: Performance problems on restoration processes.
-
-= 1.3.1 =
-
-* Fixed: Overwritten page template during restore.
-* Usability: Improve UX on package manager screen for ease of use.
-* Fixed: Updated automated tests for ease of maintenance.
 
 See the previous changelogs in changelog.txt.

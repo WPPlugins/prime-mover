@@ -207,7 +207,7 @@ class PrimeMoverImporter implements PrimeMoverImport
         }
         
         $ret = $this->getUsersObject()->updatePostAuthors($ret, $blogid_to_import, $start_time);         
-        if ( ! isset($ret['updating_authors_offset']) ) {
+        if (!isset($ret['post_authors_leftoff'])) {
             
             do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', $current_func, $this);
             $ret = $this->getSystemFunctions()->doMemoryLogs($ret, $current_func, 'import', $blogid_to_import);
@@ -2131,8 +2131,9 @@ class PrimeMoverImporter implements PrimeMoverImport
         }        
         
         global $wpdb;       
-        foreach ($all_tables as $k => $table) {           
-            $table_rows_count[] = $wpdb->get_var("SELECT count(*) FROM {$table}");
+        foreach ($all_tables as $k => $table) {   
+            
+            $table_rows_count[$table] = $wpdb->get_var("SELECT count(*) FROM {$table}");
             unset($all_tables[$k]);           
             
             if ((microtime(true) - $start_time) > $retry_timeout) { 
@@ -2158,6 +2159,8 @@ class PrimeMoverImporter implements PrimeMoverImport
         do_action('prime_mover_log_processed_events', "Table rows count done.", $blogid_to_import, 'import', $current_func, $this);        
         
         $ret['main_search_replace_total_rows_count'] = array_sum($table_rows_count);
+        $ret['main_search_replace_tables_rows_count'] = $table_rows_count;
+        
         $ret = $this->cleanUpTableRowsMeta($ret);
        
         $ret = $this->getSystemFunctions()->doMemoryLogs($ret, $current_func, 'import', $blogid_to_import);  

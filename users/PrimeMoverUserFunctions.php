@@ -13,6 +13,7 @@ namespace Codexonics\PrimeMoverFramework\users;
 
 use SplFixedArray;
 use WP_Post;
+use WP_Error;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -197,6 +198,28 @@ class PrimeMoverUserFunctions
     }
     
     /**
+     * Query posts to update using MySQL seek method for faster performance
+     * @param array $ret
+     * @return string
+     */
+    protected function seekPostsToUpdateQuery($ret = [])
+    {
+        global $wpdb;
+        $where = '';
+        
+        $left_off = 0;
+        if (isset($ret['post_authors_leftoff'])) {
+            $left_off = $ret['post_authors_leftoff'];
+        }
+        
+        if ($left_off) {            
+            $where .= $wpdb->prepare("WHERE ID > %d", $left_off);
+        }
+        
+        return "SELECT ID, post_author FROM {$wpdb->posts} {$where} ORDER BY ID ASC LIMIT 30";  
+    }
+    
+    /**
      * Update post authors
      * @param SplFixedArray $user_equivalence
      * @param number $total_post_count
@@ -212,16 +235,10 @@ class PrimeMoverUserFunctions
         }
         
         $this->getSystemFunctions()->switchToBlog($blog_id);
-        global $wpdb;
-        
+        global $wpdb;        
         $wpdb->flush();
-        $offset = 0;
-        if (isset($ret['updating_authors_offset'])) {
-            $offset = (int)$ret['updating_authors_offset'];
-        }
-        $query = "SELECT ID, post_author FROM {$wpdb->posts} ORDER BY ID ASC LIMIT %d, 30";
-        $prepared = $wpdb->prepare($query, $offset);
-        
+             
+        $query = $this->seekPostsToUpdateQuery($ret);
         $posts_updated = 0;
         if (isset($ret['posts_updated'])) {
             $posts_updated = $ret['posts_updated'];
@@ -231,21 +248,17 @@ class PrimeMoverUserFunctions
         if ($posts_updated) {            
             $update_authors_progress = sprintf(esc_html__('%d completed', 'prime-mover'), $posts_updated);
         }
-        $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Updating authors.. %s', 'prime-mover'), $update_authors_progress), 'import' );               
-        
-        while ( $results = $wpdb->get_results($prepared, ARRAY_A) ) {            
+        $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Updating authors.. %s', 'prime-mover'), $update_authors_progress), 'import' );        
+        while ( $results = $wpdb->get_results($query, ARRAY_A) ) {   
             if (empty($results)) {
                 break;                
             } else { 
                 $ret = $this->updatePostAuthor($results, $user_equivalence, $ret);             
-            }           
-            $offset = $offset + 30;
-            $query = "SELECT ID, post_author FROM {$wpdb->posts} ORDER BY ID ASC LIMIT %d, 30";
-            $prepared = $wpdb->prepare($query, $offset);            
-                           
+            }         
+            
+            $query = $this->seekPostsToUpdateQuery($ret);                          
             $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, __FUNCTION__);
             if ( (microtime(true) - $start_time) > $retry_timeout) {
-                $ret['updating_authors_offset'] = $offset;
                 $this->getSystemFunctions()->restoreCurrentBlog();                
                 do_action('prime_mover_log_processed_events', "$retry_timeout seconds time out on updating user authors" , $blog_id, 'import', __FUNCTION__, $this);
                
@@ -253,8 +266,8 @@ class PrimeMoverUserFunctions
             }
         }
         
-        if (isset($ret['updating_authors_offset'])) {
-            unset($ret['updating_authors_offset']);    
+        if (isset($ret['post_authors_leftoff'])) {
+            unset($ret['post_authors_leftoff']);    
         }
         
         $this->getSystemFunctions()->restoreCurrentBlog();
@@ -276,8 +289,9 @@ class PrimeMoverUserFunctions
         $posts_updated = 0;
         if (isset($ret['posts_updated'])) {
             $posts_updated = (int)$ret['posts_updated'];
-        }        
+        }   
         
+        $post_id = 0;
         foreach ($results as $result) {
             if ( ! isset($result['ID']) || ! isset($result['post_author'] ) ) {
                 continue;
@@ -301,30 +315,53 @@ class PrimeMoverUserFunctions
                 continue;
             }            
             $this->getUserQueries()->maybeEnableUserImportExportTestMode(100000, true);
-            $arg = [
-                'ID' => $post_id,
-                'post_author' => $new_author,
-            ];
                         
-            $this->doBeforeUpdatingPosts();
-            $post_id = wp_update_post($arg);
+            $this->doBeforeUpdatingPosts();            
+            $post_id = $this->updateAuthorBySQL($post_id, $new_author);
             $this->doAfterUpdatingPosts();
             
             if ( ! is_wp_error($post_id) || ! $post_id ) {
                 $posts_updated++;                
             }
-        }   
-        $ret['posts_updated'] = $posts_updated;
+        }
         
+        if ($post_id) {
+            $ret['post_authors_leftoff'] = $post_id;
+        }        
+        
+        $ret['posts_updated'] = $posts_updated;        
         return $ret;
     }
-   
+
+    /**
+     * Update author via SQL for best performance
+     * We don't need to run any 3rd party hooks as only Prime Mover plugin is activated
+     * @param number $post_id
+     * @param number $new_author
+     * @return \WP_Error|number
+     */
+    private function updateAuthorBySQL($post_id = 0, $new_author = 0)
+    {
+        global $wpdb;        
+        $prep = $wpdb->prepare("
+            UPDATE $wpdb->posts
+            SET post_author = %d
+            WHERE ID = %d",
+            $new_author, $post_id
+            );
+        
+        $res = $wpdb->query($prep);        
+        if (false === $res) {
+            return new WP_Error('update_author_error', esc_html__( 'Error updating author', 'prime-mover'));
+        }        
+        return $post_id;
+    }
+    
     /**
      * Do before updating posts
      */
     protected function doBeforeUpdatingPosts()
     {
-        add_action('wp_insert_post', [$this, 'maybeRevertPageTemplate'], 10, 3);
         $this->setIsUpdatingAuthors(true);
     }
     
@@ -333,42 +370,7 @@ class PrimeMoverUserFunctions
      */
     protected function doAfterUpdatingPosts()
     {
-        remove_action('wp_insert_post', [$this, 'maybeRevertPageTemplate'], 10, 3);
         $this->setIsUpdatingAuthors(false);
-    }
-    
-    /**
-     * Make sure that page templates in original site is used on target restored site
-     * This can be overwritten during update.
-     * For example, in cases of custom page templates created by third party plugin (e.g. Elementor) that is still inactive while restoration is ongoing.
-     * @param number $post_ID
-     * @param WP_Post $post
-     * @param boolean $update
-     * Hooked to wp_insert_post action
-     */
-    public function maybeRevertPageTemplate($post_ID = 0, WP_Post $post, $update = false)
-    {
-        if (!$this->getIsUpdatingAuthors()) {
-            return;    
-        }        
-        $post_ID = (int)$post_ID;       
-        if (!$post_ID) {            
-            return;
-        }
-        if (!$update) {
-            return;
-        }
-        if (!isset($post->page_template)) {
-            return;
-        }
-        $original_template = $post->page_template;
-        if (!$original_template) {
-            return;
-        }
-        if (!$this->isPageTemplateOverwritten($original_template, $post)) {
-            return;
-        }
-        update_post_meta($post_ID, '_wp_page_template', $original_template);
     }
     
     /**

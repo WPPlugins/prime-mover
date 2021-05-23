@@ -2,6 +2,12 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.3.1 =
+
+* Fixed: Overwritten page template during restore.
+* Usability: Improve UX on package manager screen for ease of use.
+* Fixed: Updated automated tests for ease of maintenance.
+
 = 1.3.0 =
 
 * Fixed: Export and restore AJAX not working due to cross-site origin issues.
