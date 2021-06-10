@@ -12,7 +12,7 @@ namespace Codexonics\PrimeMoverFramework\classes;
  */
 
 use Codexonics\PrimeMoverFramework\interfaces\PrimeMoverExport;
-use Ifsnop\Mysqldump as IMysqldump;
+use Codexonics\PrimeMoverFramework\build\Ifsnop\Mysqldump as IMysqldump;
 use Codexonics\PrimeMoverFramework\streams\PrimeMoverStreamFilters;
 use Exception;
 use Codexonics\PrimeMoverFramework\streams\PrimeMoverIterators;

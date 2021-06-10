@@ -12,6 +12,7 @@ namespace Codexonics\PrimeMoverFramework\utilities;
  */
 
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization;
+use Codexonics\PrimeMoverFramework\build\WPConfigTransformer as WPConfigTransformer;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -531,6 +532,6 @@ class PrimeMoverConfigUtilities
         }
         
         $configuration_path = primeMoverGetConfigurationPath();
-        return new \WPConfigTransformer($configuration_path);
+        return new WPConfigTransformer($configuration_path);
     }   
 }

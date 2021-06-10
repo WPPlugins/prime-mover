@@ -4,34 +4,8 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit31f034dbbbe5d5cebc5275aa7b1f2806
+class ComposerStaticInitcabcb9ffc489ead7fd5a3d7085504fab
 {
-    public static $files = array (
-        'ac949ce40a981819ba132473518a9a31' => __DIR__ . '/..' . '/wp-cli/wp-config-transformer/src/WPConfigTransformer.php',
-    );
-
-    public static $prefixLengthsPsr4 = array (
-        's' => 
-        array (
-            'splitbrain\\PHPArchive\\' => 22,
-        ),
-        'I' => 
-        array (
-            'Ifsnop\\' => 7,
-        ),
-    );
-
-    public static $prefixDirsPsr4 = array (
-        'splitbrain\\PHPArchive\\' => 
-        array (
-            0 => __DIR__ . '/..' . '/splitbrain/php-archive/src',
-        ),
-        'Ifsnop\\' => 
-        array (
-            0 => __DIR__ . '/..' . '/ifsnop/mysqldump-php/src/Ifsnop',
-        ),
-    );
-
     public static $classMap = array (
         'Codexonics\\PrimeMoverFramework\\advance\\PrimeMoverTroubleshooting' => __DIR__ . '/../..' . '/engines/prime-mover-panel/advance/PrimeMoverTroubleshooting.php',
         'Codexonics\\PrimeMoverFramework\\advance\\PrimeMoverUploadSettings' => __DIR__ . '/../..' . '/engines/prime-mover-panel/advance/PrimeMoverUploadSettings.php',
@@ -48,6 +22,28 @@ class ComposerStaticInit31f034dbbbe5d5cebc5275aa7b1f2806
         'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverReset' => __DIR__ . '/../..' . '/engines/prime-mover-panel/app/PrimeMoverReset.php',
         'Codexonics\\PrimeMoverFramework\\app\\PrimeMoverSettings' => __DIR__ . '/../..' . '/engines/prime-mover-panel/app/PrimeMoverSettings.php',
         'Codexonics\\PrimeMoverFramework\\archiver\\PrimeMoverArchiver' => __DIR__ . '/../..' . '/archiver/PrimeMoverArchiver.php',
+        'Codexonics\\PrimeMoverFramework\\build\\Ifsnop\\Mysqldump\\CompressBzip2' => __DIR__ . '/../..' . '/build/ifsnop/mysqldump-php/src/Ifsnop/Mysqldump/Mysqldump.php',
+        'Codexonics\\PrimeMoverFramework\\build\\Ifsnop\\Mysqldump\\CompressGzip' => __DIR__ . '/../..' . '/build/ifsnop/mysqldump-php/src/Ifsnop/Mysqldump/Mysqldump.php',
+        'Codexonics\\PrimeMoverFramework\\build\\Ifsnop\\Mysqldump\\CompressGzipstream' => __DIR__ . '/../..' . '/build/ifsnop/mysqldump-php/src/Ifsnop/Mysqldump/Mysqldump.php',
+        'Codexonics\\PrimeMoverFramework\\build\\Ifsnop\\Mysqldump\\CompressManagerFactory' => __DIR__ . '/../..' . '/build/ifsnop/mysqldump-php/src/Ifsnop/Mysqldump/Mysqldump.php',
+        'Codexonics\\PrimeMoverFramework\\build\\Ifsnop\\Mysqldump\\CompressMethod' => __DIR__ . '/../..' . '/build/ifsnop/mysqldump-php/src/Ifsnop/Mysqldump/Mysqldump.php',
+        'Codexonics\\PrimeMoverFramework\\build\\Ifsnop\\Mysqldump\\CompressNone' => __DIR__ . '/../..' . '/build/ifsnop/mysqldump-php/src/Ifsnop/Mysqldump/Mysqldump.php',
+        'Codexonics\\PrimeMoverFramework\\build\\Ifsnop\\Mysqldump\\Mysqldump' => __DIR__ . '/../..' . '/build/ifsnop/mysqldump-php/src/Ifsnop/Mysqldump/Mysqldump.php',
+        'Codexonics\\PrimeMoverFramework\\build\\Ifsnop\\Mysqldump\\TypeAdapter' => __DIR__ . '/../..' . '/build/ifsnop/mysqldump-php/src/Ifsnop/Mysqldump/Mysqldump.php',
+        'Codexonics\\PrimeMoverFramework\\build\\Ifsnop\\Mysqldump\\TypeAdapterDblib' => __DIR__ . '/../..' . '/build/ifsnop/mysqldump-php/src/Ifsnop/Mysqldump/Mysqldump.php',
+        'Codexonics\\PrimeMoverFramework\\build\\Ifsnop\\Mysqldump\\TypeAdapterFactory' => __DIR__ . '/../..' . '/build/ifsnop/mysqldump-php/src/Ifsnop/Mysqldump/Mysqldump.php',
+        'Codexonics\\PrimeMoverFramework\\build\\Ifsnop\\Mysqldump\\TypeAdapterMysql' => __DIR__ . '/../..' . '/build/ifsnop/mysqldump-php/src/Ifsnop/Mysqldump/Mysqldump.php',
+        'Codexonics\\PrimeMoverFramework\\build\\Ifsnop\\Mysqldump\\TypeAdapterPgsql' => __DIR__ . '/../..' . '/build/ifsnop/mysqldump-php/src/Ifsnop/Mysqldump/Mysqldump.php',
+        'Codexonics\\PrimeMoverFramework\\build\\Ifsnop\\Mysqldump\\TypeAdapterSqlite' => __DIR__ . '/../..' . '/build/ifsnop/mysqldump-php/src/Ifsnop/Mysqldump/Mysqldump.php',
+        'Codexonics\\PrimeMoverFramework\\build\\WPConfigTransformer' => __DIR__ . '/../..' . '/build/wp-cli/wp-config-transformer/src/WPConfigTransformer.php',
+        'Codexonics\\PrimeMoverFramework\\build\\splitbrain\\PHPArchive\\Archive' => __DIR__ . '/../..' . '/build/splitbrain/php-archive/src/Archive.php',
+        'Codexonics\\PrimeMoverFramework\\build\\splitbrain\\PHPArchive\\ArchiveCorruptedException' => __DIR__ . '/../..' . '/build/splitbrain/php-archive/src/ArchiveCorruptedException.php',
+        'Codexonics\\PrimeMoverFramework\\build\\splitbrain\\PHPArchive\\ArchiveIOException' => __DIR__ . '/../..' . '/build/splitbrain/php-archive/src/ArchiveIOException.php',
+        'Codexonics\\PrimeMoverFramework\\build\\splitbrain\\PHPArchive\\ArchiveIllegalCompressionException' => __DIR__ . '/../..' . '/build/splitbrain/php-archive/src/ArchiveIllegalCompressionException.php',
+        'Codexonics\\PrimeMoverFramework\\build\\splitbrain\\PHPArchive\\FileInfo' => __DIR__ . '/../..' . '/build/splitbrain/php-archive/src/FileInfo.php',
+        'Codexonics\\PrimeMoverFramework\\build\\splitbrain\\PHPArchive\\FileInfoException' => __DIR__ . '/../..' . '/build/splitbrain/php-archive/src/FileInfoException.php',
+        'Codexonics\\PrimeMoverFramework\\build\\splitbrain\\PHPArchive\\Tar' => __DIR__ . '/../..' . '/build/splitbrain/php-archive/src/Tar.php',
+        'Codexonics\\PrimeMoverFramework\\build\\splitbrain\\PHPArchive\\Zip' => __DIR__ . '/../..' . '/build/splitbrain/php-archive/src/Zip.php',
         'Codexonics\\PrimeMoverFramework\\classes\\PrimeMover' => __DIR__ . '/../..' . '/classes/PrimeMover.php',
         'Codexonics\\PrimeMoverFramework\\classes\\PrimeMoverErrorHandlers' => __DIR__ . '/../..' . '/classes/PrimeMoverErrorHandlers.php',
         'Codexonics\\PrimeMoverFramework\\classes\\PrimeMoverExporter' => __DIR__ . '/../..' . '/classes/PrimeMoverExporter.php',
@@ -137,9 +133,7 @@ class ComposerStaticInit31f034dbbbe5d5cebc5275aa7b1f2806
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->prefixLengthsPsr4 = ComposerStaticInit31f034dbbbe5d5cebc5275aa7b1f2806::$prefixLengthsPsr4;
-            $loader->prefixDirsPsr4 = ComposerStaticInit31f034dbbbe5d5cebc5275aa7b1f2806::$prefixDirsPsr4;
-            $loader->classMap = ComposerStaticInit31f034dbbbe5d5cebc5275aa7b1f2806::$classMap;
+            $loader->classMap = ComposerStaticInitcabcb9ffc489ead7fd5a3d7085504fab::$classMap;
 
         }, null, ClassLoader::class);
     }

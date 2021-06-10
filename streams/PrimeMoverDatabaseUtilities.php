@@ -110,6 +110,7 @@ class PrimeMoverDatabaseUtilities
      * @param number $port
      * @param array $ret
      * @return number
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverDatabaseUtilities::itInitializesPortForPdo()
      */
     public function initializePortForPDO($port = 0, $ret = [])
     {        
@@ -146,6 +147,7 @@ class PrimeMoverDatabaseUtilities
     
     /**
      * Clean up large array after dB dump.
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverDatabaseUtilities::itCleansUpDbRetArrayDump()
      * @param array $ret
      * @return array
      */
@@ -163,6 +165,7 @@ class PrimeMoverDatabaseUtilities
      * @param array $ret
      * @param string $table
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverDatabaseUtilities::itDumpsDbPrimaryKeys()
      */
     public function dBPrimaryKeysDump($keys = [], $ret = [], $table = '')
     {
@@ -212,6 +215,7 @@ class PrimeMoverDatabaseUtilities
      * Query primary keys given table
      * @param string $table
      * @return array|object|NULL
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverDatabaseUtilities::itQueriesPrimaryKeys()
      */
     protected function queryPrimaryKeys($table = '')
     {

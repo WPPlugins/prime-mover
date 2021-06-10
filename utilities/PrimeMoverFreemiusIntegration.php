@@ -131,6 +131,66 @@ class PrimeMoverFreemiusIntegration
         
         add_action('prime_mover_before_db_processing', [$this, 'backupFreemiusNetworkOptionsImport'], 13);
         add_action('prime_mover_after_db_processing', [$this, 'restoreFremiusNetworkOptionsImport'], 13);
+        
+        $this->injectFreemiusHooks();
+    }
+    
+    /**
+     * Add Freemius customization hooks
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itAddsInitHooks()
+     */
+    protected function injectFreemiusHooks()
+    {
+        $freemius = $this->getFreemius();
+        
+        $freemius->add_action('connect/after_license_input', [$this, 'unableToActivateLicenseAction']);        
+        $freemius->add_filter('known_license_issues_url', [$this, 'filterLicenseIssuesUrl']);
+        $freemius->add_action('after_account_details', [$this, 'unableToActivateLicenseAccountDetails']);
+        
+    }
+
+    /**
+     * Unable to activate license in account details page.
+     */
+    public function unableToActivateLicenseAccountDetails()
+    {
+        ?>
+        <div class="postbox prime-mover-account-details-div">
+             <h3><span class="dashicons dashicons-editor-help"></span><?php esc_html_e('Account FAQ', 'prime-mover'); ?></h3>
+                 <ol>
+                 <li><a class="prime-mover-external-link" target="_blank" href="<?php echo esc_url(CODEXONICS_ACTIVATE_LICENSE_GUIDE);?>">
+                     <?php esc_html_e('How to fix if I cannot activate license? Or if PRO features are not activated?', 'prime-mover'); ?></a></li>
+                 <li><a class="prime-mover-external-link" target="_blank" href="<?php echo esc_url(CODEXONICS_LICENSING_GUIDE);?>">
+                     <?php esc_html_e('Is there a licensing guide?', 'prime-mover'); ?></a></li>
+                 </ol>
+        </div>    
+    <?php     
+    }
+    
+    /**
+     * Filter license issues URL
+     * @return string
+     */
+    public function filterLicenseIssuesUrl()
+    {
+        return esc_url(CODEXONICS_ACTIVATE_LICENSE_GUIDE);
+    }
+    
+    /**
+     * Unable to activate license guide link
+     */
+    public function unableToActivateLicenseAction()
+    {
+    ?>
+        <div class="prime-mover-unable-to-activate-license-help">
+            <p><span class="prime-mover-unable-activate-license-span">
+                <?php esc_html_e('Unable to activate license key?', 'prime-mover'); ?>
+                </span> -  
+                 <a class="prime-mover-external-link" target="_blank" 
+            href="<?php echo esc_url(CODEXONICS_ACTIVATE_LICENSE_GUIDE);?>"><?php esc_html_e("Check this complete guide", "prime-mover");?>
+                 </a></p>
+        </div>            
+    <?php     
     }
     
     /**

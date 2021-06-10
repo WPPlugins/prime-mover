@@ -4,7 +4,7 @@
 Plugin Name: Prime Mover
 Plugin URI: https://codexonics.com/
 Description: The simplest all-around WordPress migration tool/backup plugin. These support multisite backup/migration or clone WP site/multisite subsite.
-Version: 1.3.4
+Version: 1.3.5
 Author: Codexonics
 Author URI: https://codexonics.com/
 Text Domain: prime-mover
@@ -107,6 +107,12 @@ if ( function_exists( 'pm_fs' ) ) {
     if ( !defined( 'CODEXONICS_CONTACT' ) ) {
         define( 'CODEXONICS_CONTACT', 'https://codexonics.com/contact/' );
     }
+    if ( !defined( 'CODEXONICS_ACTIVATE_LICENSE_GUIDE' ) ) {
+        define( 'CODEXONICS_ACTIVATE_LICENSE_GUIDE', 'https://codexonics.com/prime_mover/prime-mover/faq-i-cannot-activate-license-please-help/' );
+    }
+    if ( !defined( 'CODEXONICS_LICENSING_GUIDE' ) ) {
+        define( 'CODEXONICS_LICENSING_GUIDE', 'https://codexonics.com/prime_mover/prime-mover/a-complete-guide-on-using-prime-mover-licenses/' );
+    }
     if ( !defined( 'CODEXONICS_DOCUMENTATION' ) ) {
         define( 'CODEXONICS_DOCUMENTATION', 'https://codexonics.com/prime_mover/prime-mover/' );
     }
@@ -206,7 +212,7 @@ if ( function_exists( 'pm_fs' ) ) {
     if ( !defined( 'PRIME_MOVER_OBJECT_CACHE_FILE' ) ) {
         define( 'PRIME_MOVER_OBJECT_CACHE_FILE', WP_CONTENT_DIR . '/object-cache.php' );
     }
-    define( 'PRIME_MOVER_VERSION', '1.3.4' );
+    define( 'PRIME_MOVER_VERSION', '1.3.5' );
     define( 'PRIME_MOVER_PLUGIN_CODENAME', 'Prime Mover' );
     define( 'PRIME_MOVER_BACKUP_MARKUP_VERSION', '1.1.8' );
     define( 'PRIME_MOVER_MAINPLUGIN_FILE', __FILE__ );

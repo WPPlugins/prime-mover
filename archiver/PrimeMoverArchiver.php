@@ -12,7 +12,7 @@ namespace Codexonics\PrimeMoverFramework\archiver;
  */
 
 use Codexonics\PrimeMoverFramework\cli\PrimeMoverCLIArchive;
-use splitbrain\PHPArchive\Tar;
+use Codexonics\PrimeMoverFramework\build\splitbrain\PHPArchive\Tar;
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverUsers;
 use Codexonics\PrimeMoverFramework\utilities\PrimeMoverOpenSSLUtilities;
 
