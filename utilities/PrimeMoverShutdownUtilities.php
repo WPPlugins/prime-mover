@@ -208,7 +208,7 @@ class PrimeMoverShutdownUtilities
         $processed_paths[] = $this->getSystemInitialization()->getTemporaryImportPackagePath($blog_id);
         $processed_paths[] = $this->getSystemInitialization()->getImportZipPath();
         $processed_paths[] = $this->getSystemInitialization()->getTemporaryExportPackagePath($blog_id);
-        $processed_paths[] = $this->getSystemInitialization()->getExportZipPath();
+        $processed_paths[] = $this->getSystemInitialization()->getExportZipPath($blog_id);
         
         return $processed_paths;
     }

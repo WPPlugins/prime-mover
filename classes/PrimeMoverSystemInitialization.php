@@ -1623,8 +1623,18 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * @compatible 5.6
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsExportZipPath() 
      */
-    public function getExportZipPath() 
+    public function getExportZipPath($export_blogid = 0) 
     {
+        if (!$export_blogid ) {
+            $export_blogid = $this->getExportBlogID();
+        }
+        if (!$this->export_zip_path && $export_blogid) {
+            $ret = apply_filters('prime_mover_get_export_progress', [], $export_blogid);
+            if ( ! empty($ret['target_zip_path']) ) {
+                return $ret['target_zip_path'];
+            }
+        }
+ 
         return $this->export_zip_path;        
     }
     

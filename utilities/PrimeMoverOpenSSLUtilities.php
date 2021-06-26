@@ -381,6 +381,7 @@ class PrimeMoverOpenSSLUtilities
      * Checks if OpenSSL customer
      * @param number $blog_id
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TesPrimeMoverOpenSSLUtilities::itChecksIfOpenSSLCustomer() 
      */
     protected function isOpenSSLCustomer($blog_id = 0)
     {
@@ -401,6 +402,7 @@ class PrimeMoverOpenSSLUtilities
     /**
      * Get cipher
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itReturnsOriginalArraySettingIfNotEncoded()
      */
     public function getCipherMethod()
     {

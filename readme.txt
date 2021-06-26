@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.7
 Requires PHP: 5.6
-Stable tag: 1.3.5
+Stable tag: 1.3.6
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -100,6 +100,12 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.3.6 =
+
+* Fixed: Exception errors when disk is full on export or import.
+* Fixed: Undeleted artifact package on runtime export error to free up disk space.
+* Fixed: Errors due to Dropbox API library conflicts with other plugins.
+
 = 1.3.5 =
 
 * Fixed: Errors due to PHP Archive Library conflict.
@@ -113,15 +119,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Incomplete search and replace rows.
 * Fixed: Performance issues during automated search and replace process.
 * Fixed: Performance issues during post author update.
-
-= 1.3.3 =
-
-* Fixed: Removed dependencies to fileinfo PHP extension.
-* Fixed: Unable to download package from package manager due to header errors.
-* Fixed: Compatibility issues with Local by Flywheel.
-* Fixed: Unable to dump database due to custom MySQL port configuration.
-* Fixed: Inaccurate MySQLDump error erporting.
-* Fixed: Performance issues on user export.
-* Fixed: Responsive mobile issues on upgrade button.
 
 See the previous changelogs in changelog.txt.

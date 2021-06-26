@@ -99,12 +99,12 @@ class PrimeMoverErrorHandlers
         add_action('wp_ajax_prime_mover_check_if_error_log_exist', [$this,'primeMoverLogExist']);        
         add_action('shutdown', [$this,'errorHandler']);
         add_action('prime_mover_shutdown_actions', [$this, 'primeMoverDeleteMaintenanceFile'], 10, 1 );
-        add_action('prime_mover_shutdown_actions', [$this, 'primeMoverDeletePackagePath'], 15 );
+        add_action('prime_mover_shutdown_actions', [$this, 'primeMoverDeletePackagePath'], 15, 1 );
         
         add_action('prime_mover_shutdown_actions', [$this, 'primeMoverLogErrors'], 20, 1 );
         add_action('prime_mover_before_doing_import', [$this, 'primeMoverDeleteErrorLog'], 10, 2 );        
         
-        add_action('init', [$this, 'streamError'], 1);
+        add_action('init', [$this, 'streamError'], 11);
         add_action('prime_mover_before_doing_export', [$this, 'primeMoverDeleteErrorLog'], 10, 2 );
         add_action('prime_mover_log_processed_events', [$this, 'primeMoverLogEvents'], 10, 7);
         
@@ -469,7 +469,8 @@ class PrimeMoverErrorHandlers
         $error_hash_option = $this->getSystemInitialization()->getErrorHashOption();
         
         $errorlogfile = $this->getShutDownUtilities()->getErrorHash($blog_id, $error_hash_option);
-        $this->getSystemFunctions()->restoreCurrentBlog();
+        $this->getSystemFunctions()->restoreCurrentBlog();       
+        do_action('prime_mover_before_streaming_errorlog', $blog_id);
         
         if (file_exists($errorlogfile)) {
             $generatedFilename = $this->getSystemInitialization()->getErrorLogFile($blog_id);
@@ -633,8 +634,9 @@ class PrimeMoverErrorHandlers
      * @compatible 5.6
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDeletesPackageOnFatalError() 
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itDoesNotDeletePackageUserCreatedPackage() 
+     * @param array $error
      */
-    public function primeMoverDeletePackagePath()
+    public function primeMoverDeletePackagePath($error = [])
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
@@ -647,11 +649,44 @@ class PrimeMoverErrorHandlers
         $processed_path = $this->getShutDownUtilities()->primeMoverGetProcessedPath($blog_id);        
         if ( is_array( $processed_path ) ) {
             foreach ( $processed_path as $path_to_delete ) {
-                if ( $wp_filesystem->exists($path_to_delete) && apply_filters('prime_mover_delete_package_on_error', true, $path_to_delete, $blog_id)) {
-                    $this->getSystemFunctions()->primeMoverDoDelete($path_to_delete);
+                if ( $wp_filesystem->exists($path_to_delete) && apply_filters('prime_mover_delete_package_on_error', true, $path_to_delete, $blog_id)) {                    
+                    $this->reallyDeletePackage($path_to_delete, $error);
                 }
             }
         }
+    }
+    
+    /**
+     * Verify if package needs to be deleted
+     * @param string $path_to_delete
+     * @param array $error
+     */
+    protected function reallyDeletePackage($path_to_delete = '', $error = [])
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        global $wp_filesystem;
+        if ( ! $this->getSystemFunctions()->isWpFileSystemUsable($wp_filesystem)) {
+            return;
+        }
+        
+        $del = false;
+        if ($wp_filesystem->is_dir($path_to_delete)) {
+            $del = true;           
+        } 
+        
+        if (!$del && isset($error['diskfull'])) {
+            $del = true; 
+        }
+        
+        if (!$del && !$this->getSystemFunctions()->isReallyValidFormat($path_to_delete)) {
+            $del = true; 
+        }
+        
+        if ($del) {
+            $this->getSystemFunctions()->primeMoverDoDelete($path_to_delete);
+        }       
     }
     
     /**
@@ -677,13 +712,19 @@ class PrimeMoverErrorHandlers
         if ( ! is_array( $error ) || empty( $error['file'] ) || empty( $error['type'] ) ) {
             return;
         }
+        $bailout = false;
         if (E_ERROR !== $error['type']) {
-            return;
+            $bailout = true;
         }        
+        if (apply_filters('prime_mover_bailout_shutdown_procedure', $bailout, $error)) {
+            return;    
+        }
         if (function_exists('wp_raise_memory_limit')) {
             wp_raise_memory_limit();
-        }        
-        do_action( 'prime_mover_shutdown_actions', $error );
+        }  
+       
+        $error = apply_filters('prime_mover_filter_runtime_error', $error);
+        do_action('prime_mover_shutdown_actions', $error);
     }
     
     /**

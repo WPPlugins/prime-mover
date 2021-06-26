@@ -308,6 +308,7 @@ class PrimeMoverDatabaseUtilities
      * Hooked to `prime_mover_before_mysqldump_php` ACTION executed before PHP-MySQL dump process to set reusable object properties
      * @param array $ret
      * @return array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverDatabaseUtilities::itInitializeGetDbPrefixOfSite()
      */
     public function initializeGetDbPrefixOfSite($ret = [])
     {
@@ -323,6 +324,7 @@ class PrimeMoverDatabaseUtilities
     /**
      * Initialize random prefix
      * @param array $ret
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverDatabaseUtilities::itInitializeRandomPrefix()
      * Hooked to `prime_mover_before_mysqldump_php` ACTION executed before PHP-MySQL dump process to set reusable object properties
      * @return array
      */
@@ -452,6 +454,7 @@ class PrimeMoverDatabaseUtilities
     /**
      * Get db prefix of current site
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverDatabaseUtilities::itInitializeGetDbPrefixOfSite()
      */
     public function getDbPrefixOfSite()
     {
@@ -461,6 +464,7 @@ class PrimeMoverDatabaseUtilities
     /**
      * Get random prefix
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverDatabaseUtilities::itInitializeRandomPrefix()
      */
     public function getRandomPrefix()
     {

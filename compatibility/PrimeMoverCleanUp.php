@@ -91,8 +91,95 @@ class PrimeMoverCleanUp
         add_action('prime_mover_load_module_apps', [$this, 'maybeCleanUpRedundantTmpDownload'], 500);
         
         add_action('wp_insert_site', [$this, 'autoCreateExportFolderOnBlogCreation'], 10, 1);
+        add_filter('prime_mover_bailout_shutdown_procedure', [$this, 'cleanUpIfDiskIsFullToLogErrors'], 10, 2);
+        add_filter('prime_mover_filter_runtime_error', [$this, 'userFriendlyNoDiskSpaceError'], 10, 1);
+        
+        add_action('prime_mover_before_streaming_errorlog', [$this, 'maybeCleanUpCorruptedPackage'], 10, 1);
     }
     
+    /**
+     * Clean corrupted package on export
+     * @param number $blog_id
+     */
+    public function maybeCleanUpCorruptedPackage($blog_id = 0)
+    {
+        if (!$blog_id) {
+            return;
+        }
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }  
+        $ret = apply_filters('prime_mover_get_export_progress', [], $blog_id);
+        $tmp_exist = false;
+        if (!empty($ret['target_zip_path']) && $this->getSystemFunctions()->nonCachedFileExists($ret['target_zip_path'])) {
+            $tmp_exist = true;
+        }
+        $path = '';
+        if ($tmp_exist) {
+            $path = $ret['target_zip_path'];
+        }
+        if (!$this->getSystemFunctions()->hasTarExtension($path)) {
+            return;
+        }
+        if ($path && !$this->getSystemFunctions()->isReallyTar($path)) {
+            $this->getSystemFunctions()->unLink($path);
+        }
+    }
+    
+    /**
+     * Make no disk space errors very clear to user.
+     * @param array $error
+     * @return string
+     */
+    public function userFriendlyNoDiskSpaceError($error = [])
+    {
+        if ($this->isDiskSpaceFull($error) && isset($error['message'])) {
+            $error['message'] = esc_html__('ERROR: Insufficient Disk Space. Please contact your host to increase disk space and try again.', 'prime-mover');
+            $error['diskfull'] = true;
+            $error['type'] = 1;
+        }
+        
+        return $error;
+    }
+    
+    /**
+     * Clean up if disk is full to temporarily allow logging of errors for user
+     * @param boolean $bailout
+     * @param array $error
+     * @return string
+     */
+    public function cleanUpIfDiskIsFullToLogErrors($bailout = true, $error = [])
+    {
+        if (false === $bailout) {
+            return $bailout;
+        }       
+        
+        if ($this->isDiskSpaceFull($error)) {
+            $bailout = false;
+        }       
+        
+        return $bailout;
+    }
+    
+    /**
+     * Check if disk is full by analyzing file_put_contents error
+     * @param string $msg
+     * @return boolean
+     */
+    protected function isDiskSpaceFull($error = [])
+    {
+        if (empty($error['message'])) {
+            return false;
+        }
+        
+        $msg = $error['message'];
+        return (false !== strpos($msg, 'possibly out of free disk space') && false !== strpos($msg, 'file_put_contents'));
+    }
+    
+    /**
+     * Auto create export folder on blog creation
+     * @param WP_Site $site_object
+     */
     public function autoCreateExportFolderOnBlogCreation(WP_Site $site_object)
     {
         if (!is_multisite()) {
@@ -111,6 +198,7 @@ class PrimeMoverCleanUp
             wp_mkdir_p($blogexport_path);
         }
     }
+    
     /**
      * Set if subsite
      */
