@@ -2,6 +2,12 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.3.4 =
+
+* Fixed: Incomplete search and replace rows.
+* Fixed: Performance issues during automated search and replace process.
+* Fixed: Performance issues during post author update.
+
 = 1.3.3 =
 
 * Fixed: Removed dependencies to fileinfo PHP extension.

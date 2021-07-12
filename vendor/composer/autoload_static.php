@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInita77e96aa79a5d24b6da2a8335cc2cbb2
+class ComposerStaticInit9b51b519dd805244bc7295d57f71c381
 {
     public static $classMap = array (
         'Codexonics\\PrimeMoverFramework\\advance\\PrimeMoverTroubleshooting' => __DIR__ . '/../..' . '/engines/prime-mover-panel/advance/PrimeMoverTroubleshooting.php',
@@ -63,6 +63,7 @@ class ComposerStaticInita77e96aa79a5d24b6da2a8335cc2cbb2
         'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverCleanUp' => __DIR__ . '/../..' . '/compatibility/PrimeMoverCleanUp.php',
         'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverCompatibility' => __DIR__ . '/../..' . '/compatibility/PrimeMoverCompatibility.php',
         'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverElementorCompat' => __DIR__ . '/../..' . '/compatibility/PrimeMoverElementorCompat.php',
+        'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverFreemiusCompat' => __DIR__ . '/../..' . '/compatibility/PrimeMoverFreemiusCompat.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverBackupManagement' => __DIR__ . '/../..' . '/engines/prime-mover-panel/helpers/PrimeMoverBackupManagement.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverCustomExportDirectory' => __DIR__ . '/../..' . '/engines/prime-mover-panel/helpers/PrimeMoverCustomExportDirectory.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverDownloadAuthentication' => __DIR__ . '/../..' . '/engines/prime-mover-panel/helpers/PrimeMoverDownloadAuthentication.php',
@@ -133,7 +134,7 @@ class ComposerStaticInita77e96aa79a5d24b6da2a8335cc2cbb2
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->classMap = ComposerStaticInita77e96aa79a5d24b6da2a8335cc2cbb2::$classMap;
+            $loader->classMap = ComposerStaticInit9b51b519dd805244bc7295d57f71c381::$classMap;
 
         }, null, ClassLoader::class);
     }

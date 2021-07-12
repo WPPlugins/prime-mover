@@ -103,6 +103,87 @@ class PrimeMoverDatabaseUtilities
         add_filter('prime_mover_filter_export_db_data', [$this, 'encryptData'], 10, 1);        
         add_filter('prime_mover_cleanup_ret_array_afterdump', [$this, 'cleanUpDbRetArrayDump'], 10, 1);
         add_filter('prime_mover_filter_db_port', [$this, 'initializePortForPDO'], 10, 2);
+        
+        add_action('prime_mover_before_doing_export', [$this, 'maybeFixedCorruptedUserMetaTable'], 99, 2);
+        add_action('prime_mover_before_doing_import', [$this, 'maybeFixedCorruptedUserMetaTable'], 99, 2);        
+    }
+ 
+    /**
+     * Maybe fix corrupted user meta table before any import/export process
+     * @param number $blog_id
+     * @param boolean $process_initiated
+     */
+    public function maybeFixedCorruptedUserMetaTable($blog_id = 0, $process_initiated = false)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        if ($process_initiated) {
+            return;
+        }
+        if (!$this->isUserMetaTableCorrupted()) {
+            return;
+        }
+       
+        $this->reEnableAutoIncrementUserMeta();       
+    }
+    
+    /**
+     * Re-enable auto-increment on user meta table if needed
+     */
+    protected function reEnableAutoIncrementUserMeta()
+    {
+        global $wpdb;
+        $usermeta_table = $this->getSystemFunctions()->getUserMetaTableName();
+        
+        $umeta_id_max = $wpdb->get_var("SELECT max(umeta_id) FROM `{$usermeta_table}`");
+        $umeta_id_max = (int)$umeta_id_max;       
+        if (!$umeta_id_max) {
+            return;
+        }
+        
+        $new_max = $umeta_id_max + 20;        
+        $res = $wpdb->query(
+            $wpdb->prepare(
+                "ALTER TABLE `{$usermeta_table}`
+                 AUTO_INCREMENT = %d,
+                 CHANGE COLUMN `umeta_id` `umeta_id` BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT",
+                 $new_max                
+                )
+        );
+        
+        if (false === $res) {
+            $this->terminatedBProcess(sprintf(
+                esc_html__("%s database table is corrupted. umeta_id field is not using AUTO_INCREMENT. Please check this with your WordPress administrator or hosting company.", 'prime-mover'), 
+                $usermeta_table));
+        }
+    }
+    
+    /**
+     * Terminate dB process
+     * @param string $errors
+     */
+    protected function terminatedBProcess($errors = '')
+    {
+        do_action('prime_mover_shutdown_actions', [
+            'type' => 1,
+            'message' => $errors
+        ]);    
+    
+        wp_die();
+    }
+    
+    /**
+     * Return TRUE when site user meta table is corrupted
+     * @return boolean
+     */
+    protected function isUserMetaTableCorrupted()
+    {
+        global $wpdb;
+        $usermeta_table = $this->getSystemFunctions()->getUserMetaTableName();
+        $columns = $wpdb->get_results("SHOW COLUMNS FROM `{$usermeta_table}` WHERE Extra = 'auto_increment'", ARRAY_A);
+        
+        return (is_array($columns) && empty($columns));        
     }
     
     /**

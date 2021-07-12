@@ -3,9 +3,9 @@ Contributors: codexonics, freemius
 Donate link: https://codexonics.com
 Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backup, database backup, migration
 Requires at least: 4.9.8
-Tested up to: 5.7
+Tested up to: 5.8
 Requires PHP: 5.6
-Stable tag: 1.3.6
+Stable tag: 1.3.7
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -100,6 +100,15 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.3.7 =
+
+* Fixed: Export and import failed errors due to corrupted usermeta table.
+* Fixed: PHP Notice:  Undefined index: prime-mover in class-freemius.php
+* Fixed: Uncaught TypeError: Argument 1 passed to Freemius::get_api_user_scope_by_user() must be an instance of FS_User.
+* Fixed: License activation hang and fatal error.
+* Fixed: Corrupted Freemius data when site is deleted.
+* Fixed: Compatibility with WordPress 5.8.
+
 = 1.3.6 =
 
 * Fixed: Exception errors when disk is full on export or import.
@@ -113,11 +122,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Errors due to PHP MySQLDump Library conflict.
 * Usability: Added licensing guide on account details page.
 * Usability: Added licensing guide on license key activation dialog.
-
-= 1.3.4 =
-
-* Fixed: Incomplete search and replace rows.
-* Fixed: Performance issues during automated search and replace process.
-* Fixed: Performance issues during post author update.
 
 See the previous changelogs in changelog.txt.

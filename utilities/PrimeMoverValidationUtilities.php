@@ -112,11 +112,25 @@ class PrimeMoverValidationUtilities
         add_filter("prime_mover_get_validation_id_disable_session", [$this, 'returnValidationAjaxActions'], 10);
         
         add_filter("prime_mover_get_validation_id_delete_tmp_file", [$this, 'returnValidationProtocolDeleteZipInTmpDir'], 10); 
-        add_filter("prime_mover_get_validation_id_prime_mover_backups", [$this, 'returnValidationProtocolBackupsMenu'], 10);
+        add_filter("prime_mover_get_validation_id_prime_mover_backups", [$this, 'returnValidationProtocolBackupsMenu'], 10);        
+        add_filter("prime_mover_get_validation_id_prime_mover_free_deactivation", [$this, 'returnValidationFreeActivation'], 10);        
         
         add_filter("prime_mover_get_validation_id_gearbox_screen_option", [$this, 'returnValidationGearBoxScreenOption']);
         add_filter("prime_mover_get_validation_id_prime_mover_refresh_backups", [$this, 'returnValidationRefreshBackups']);
         add_filter("prime_mover_get_validation_id_initialize_usertaxonomy_subsite", [$this, 'returnValidationUserTaxHeaders'], 10);
+    }
+    
+    /**
+     * Return validation free activation
+     * @return string[]|string[][]
+     */
+    public function returnValidationFreeActivation()
+    {
+        return [
+            'action' => ['deactivate', 'activate'],
+            'plugin' => [PRIME_MOVER_DEFAULT_FREE_BASENAME, PRIME_MOVER_DEFAULT_PRO_BASENAME],
+            '_wpnonce' => 'nonce'
+        ];
     }
     
     /**

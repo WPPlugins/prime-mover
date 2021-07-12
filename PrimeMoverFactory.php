@@ -55,6 +55,7 @@ use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverElementorCompat;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCachingCompat;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCleanUp;
 use Codexonics\PrimeMoverFramework\streams\PrimeMoverDatabaseUtilities;
+use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverFreemiusCompat;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -253,6 +254,9 @@ class PrimeMoverFactory
                
         $backup_menu = new PrimeMoverBackupMenus($prime_mover, $utilities);
         $backup_menu->initHooks();        
+                
+        $fcompat = new PrimeMoverFreemiusCompat($prime_mover, $utilities, $pm_fs);
+        $fcompat->registerHooks();
         
         do_action( 'prime_mover_load_module_apps', $prime_mover, $utilities);        
     }

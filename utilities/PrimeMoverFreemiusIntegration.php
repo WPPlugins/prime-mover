@@ -145,10 +145,50 @@ class PrimeMoverFreemiusIntegration
         
         $freemius->add_action('connect/after_license_input', [$this, 'unableToActivateLicenseAction']);        
         $freemius->add_filter('known_license_issues_url', [$this, 'filterLicenseIssuesUrl']);
-        $freemius->add_action('after_account_details', [$this, 'unableToActivateLicenseAccountDetails']);
         
+        $freemius->add_action('after_account_details', [$this, 'unableToActivateLicenseAccountDetails']);
+        $freemius->add_action('after_network_account_connection', [$this, 'maybeRedirectToAccountPage'], 10, 1);        
     }
 
+    /**
+     * Maybe redirect to account page
+     * Hooked to `after_network_account_connection` action
+     * @param boolean $user
+     */
+    public function maybeRedirectToAccountPage($user = false)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        
+        if (false !== $user ) {
+            return;
+        }
+        
+        if (!function_exists('fs_is_network_admin')) {
+            return;
+        }
+        
+        if (!fs_is_network_admin()) {
+            return;
+        }
+                
+        $result['success'] = true;
+        $result['next_page'] = esc_url_raw(network_admin_url( 'admin.php?page=migration-panel-settings-account'));
+        
+        $this->jsonEncode($result);
+    }
+    
+    /**
+     * Output json code
+     * @param array $result
+     */
+    protected function jsonEncode($result = [])
+    {
+        echo json_encode($result);
+        exit; 
+    }
+     
     /**
      * Unable to activate license in account details page.
      */

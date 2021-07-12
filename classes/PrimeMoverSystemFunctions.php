@@ -3333,4 +3333,20 @@ class PrimeMoverSystemFunctions
         }
         return $wp_filesystem->is_dir($path);
     }
+    
+    /**
+     * Multisite/single-site compatible way of getting user meta table name
+     * @return string
+     */
+    public function getUserMetaTableName()
+    {
+        global $wpdb;
+        $main_site_id = 1;
+        if (is_multisite()) {
+            $main_site_id = $this->getSystemInitialization()->getMainSiteBlogId();
+        }
+        
+        $db_prefix = $wpdb->get_blog_prefix($main_site_id);         
+        return "{$db_prefix}usermeta";       
+    }
 }
