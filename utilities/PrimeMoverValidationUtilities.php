@@ -118,6 +118,19 @@ class PrimeMoverValidationUtilities
         add_filter("prime_mover_get_validation_id_gearbox_screen_option", [$this, 'returnValidationGearBoxScreenOption']);
         add_filter("prime_mover_get_validation_id_prime_mover_refresh_backups", [$this, 'returnValidationRefreshBackups']);
         add_filter("prime_mover_get_validation_id_initialize_usertaxonomy_subsite", [$this, 'returnValidationUserTaxHeaders'], 10);
+        
+        add_filter("prime_mover_get_validation_id_prime_mover_activate_validate", [$this, 'returnValidationActivation'], 10);        
+    }
+    
+    /**
+     * Return activation validation
+     * @return string[][]
+     */
+    public function returnValidationActivation()
+    {
+        return [
+            'activate' => ['true', 'false'],
+        ];
     }
     
     /**

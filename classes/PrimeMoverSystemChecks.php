@@ -937,7 +937,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         $pluginfile = basename($plugin_file);
         $pluginuri	= $plugin_data['PluginURI'];
         if ($this->getSystemInitialization()->getPluginUri() === $pluginuri && $this->getSystemInitialization()->getPluginFile() === $pluginfile) {
-            $actions[] = '<a class="edit" href="' . esc_url_raw(network_admin_url('sites.php')) . '">' . esc_html__('Migrate/Backup Sites', 'prime-mover') . '</a>';
+            $actions[$this->getSystemInitialization()->getPrimeMoverActionLink()] = '<a class="edit" href="' . esc_url_raw(network_admin_url('sites.php')) . '">' . esc_html__('Migrate/Backup Sites', 'prime-mover') . '</a>';
         }
         return $actions;
     }

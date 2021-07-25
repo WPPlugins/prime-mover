@@ -2,6 +2,14 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.3.5 =
+
+* Fixed: Errors due to PHP Archive Library conflict.
+* Fixed: Errors due to WP Config Transformer library conflict.
+* Fixed: Errors due to PHP MySQLDump Library conflict.
+* Usability: Added licensing guide on account details page.
+* Usability: Added licensing guide on license key activation dialog.
+
 = 1.3.4 =
 
 * Fixed: Incomplete search and replace rows.

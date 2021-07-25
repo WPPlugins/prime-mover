@@ -95,6 +95,22 @@ class PrimeMoverCleanUp
         add_filter('prime_mover_filter_runtime_error', [$this, 'userFriendlyNoDiskSpaceError'], 10, 1);
         
         add_action('prime_mover_before_streaming_errorlog', [$this, 'maybeCleanUpCorruptedPackage'], 10, 1);
+        add_action('prime_mover_deactivated', [$this, 'maybeCleanupMuScript']);
+    }
+    
+    /**
+     * Cleanup MU script on deactivation
+     */
+    public function maybeCleanupMuScript()
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        $must_use_cli_script = $this->getSystemInitialization()->getCliMustUsePluginPath();
+        if (!$this->getSystemFunctions()->nonCachedFileExists($must_use_cli_script)) {
+            return;
+        }
+        $this->getSystemFunctions()->primeMoverDoDelete($must_use_cli_script, true);
     }
     
     /**

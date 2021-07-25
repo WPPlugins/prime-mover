@@ -1,16 +1,17 @@
 <?php
-/** 
- * MUST USE PLUGIN
- * This is automatically added by Prime Mover Plugin to the 'mu-plugins' directory
- * 
- * This code will only run when doing export and import process in CLI mode with Prime Mover
- * This is automatically updated also when Prime Mover plugin is updated.
+/**
+ * This is automatically added by Prime Mover to the must use plugins directory. This code will only run when doing export process with Prime Mover. This will be deleted automatically when plugin is deactivated.
  */
-if (! defined('PRIME_MOVER_DEFAULT_FREE_BASENAME')) {
+
+if (defined('PRIME_MOVER_OVERRIDE_PLUGIN_MANAGER') && PRIME_MOVER_OVERRIDE_PLUGIN_MANAGER) {
+    return;
+}
+
+if (!defined('PRIME_MOVER_DEFAULT_FREE_BASENAME')) {
     define('PRIME_MOVER_DEFAULT_FREE_BASENAME', 'prime-mover/prime-mover.php');
 }
 
-if (! defined('PRIME_MOVER_DEFAULT_PRO_BASENAME')) {
+if (!defined('PRIME_MOVER_DEFAULT_PRO_BASENAME')) {
     define('PRIME_MOVER_DEFAULT_PRO_BASENAME', 'prime-mover-pro/prime-mover.php');
 }
 
@@ -23,7 +24,7 @@ if (primeMoverMaybeLoadPluginManager()) {
     
     function loadOnlyPrimeMoverPlugin($plugins)
     {        
-        $required = [PRIME_MOVER_DEFAULT_PRO_BASENAME, PRIME_MOVER_DEFAULT_FREE_BASENAME, 'memory-usage/memory_usage.php'];
+        $required = [PRIME_MOVER_DEFAULT_PRO_BASENAME, PRIME_MOVER_DEFAULT_FREE_BASENAME];
         
         if ('site_option_active_sitewide_plugins' === current_filter()) {            
             $plugins = array_filter(
@@ -37,17 +38,14 @@ if (primeMoverMaybeLoadPluginManager()) {
         
         if ('option_active_plugins' === current_filter()) {
             $plugins = array_filter($plugins, function($plugin) {
-                return (in_array($plugin, [PRIME_MOVER_DEFAULT_PRO_BASENAME, PRIME_MOVER_DEFAULT_FREE_BASENAME, 'memory-usage/memory_usage.php']));
+                return (in_array($plugin, [PRIME_MOVER_DEFAULT_PRO_BASENAME, PRIME_MOVER_DEFAULT_FREE_BASENAME]));
             });
         }
         
-        $mode = 'AJAX';
-        if ('cli' == php_sapi_name()) {
-            $mode = 'CLI';
-        }
-            
-        @error_log("Filtered plugins in $mode mode: " . PRIME_MOVER_SHELL_PROCESS_MODE . PHP_EOL, 3, PRIME_MOVER_SHELL_ERROR_LOG_FILE);
-        @error_log(print_r($plugins, true)  . PHP_EOL, 3, PRIME_MOVER_SHELL_ERROR_LOG_FILE);
+        if (defined('PRIME_MOVER_PLUGIN_MANAGER_LOG') && PRIME_MOVER_PLUGIN_MANAGER_LOG && file_exists(PRIME_MOVER_PLUGIN_MANAGER_LOG)) {
+            file_put_contents(PRIME_MOVER_PLUGIN_MANAGER_LOG, "Filtered plugins in export mode." . PHP_EOL, FILE_APPEND | LOCK_EX);
+            file_put_contents(PRIME_MOVER_PLUGIN_MANAGER_LOG, print_r($plugins, true)  . PHP_EOL, FILE_APPEND | LOCK_EX);
+        } 
         
         return $plugins;   
     }
@@ -55,12 +53,12 @@ if (primeMoverMaybeLoadPluginManager()) {
 
 function primeMoverMaybeLoadPluginManager()
 {    
-    if ('cli' == php_sapi_name() && defined('PRIME_MOVER_COPY_MEDIA_SHELL_USER') && defined('PRIME_MOVER_DOING_SHELL_ARCHIVE') && PRIME_MOVER_DOING_SHELL_ARCHIVE &&
-        defined('PRIME_MOVER_SHELL_ERROR_LOG_FILE') && PRIME_MOVER_SHELL_ERROR_LOG_FILE && defined('PRIME_MOVER_SHELL_PROCESS_MODE') && PRIME_MOVER_SHELL_PROCESS_MODE) {
+    $input_post = filter_input_array(INPUT_POST, FILTER_SANITIZE_STRING);
+    $input_get = filter_input_array(INPUT_GET, FILTER_SANITIZE_STRING);
+    if (!wp_doing_ajax() && isset($input_get['prime_mover_export_hash']) && isset($input_get['prime_mover_blogid'])) {
         return true;
     }
-    $input_post = filter_input_array(INPUT_POST, FILTER_SANITIZE_STRING);
-    if ( defined( 'DOING_AJAX' ) && DOING_AJAX && isset($input_post['action'] ) && in_array($input_post['action'], PRIME_MOVER_CORE_EXPORT_PROCESSES)) {
+    if (wp_doing_ajax() && isset($input_post['action']) && in_array($input_post['action'], PRIME_MOVER_CORE_EXPORT_PROCESSES)) {
         return true;
     }
     

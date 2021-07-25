@@ -197,6 +197,8 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /** @var boolean */
     private $prime_mover_is_subsite;
     
+    private $prime_mover_action_link;
+    
     /**
      * Constructor
      * @param PrimeMoverSystemAuthorization $system_authorization
@@ -209,6 +211,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->multisite_export_folder_path = '';
         $this->plugin_uri = PRIME_MOVER_PLUGIN_URI;
         $this->plugin_file = PRIME_MOVER_PLUGIN_FILE;
+        $this->prime_mover_action_link = 'prime_mover_backup_sites_action_link';
         
         $this->multisite_export_folder_created		= false;
         $this->multisite_wp_filesystem_initialized	= false;
@@ -237,6 +240,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->using_dev_args = false;
         $this->uploaderidentity = '';
         $this->upload_tmp_path_slug = 'prime-mover-import-files';
+        $this->prime_mover_user_understand_mainsite_only = 'prime_mover_user_understand_mainsite_only';
         
         $this->dev_args = [];
         $this->dev_args['reject_unsafe_urls'] = false;
@@ -337,6 +341,16 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             'importing_plugins_started',
             'unzipping_main_directory_started'           
         ];
+    }
+
+    /**
+     * Get Prime Mover action link
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsPrimeMoverActionLink() 
+     */
+    public function getPrimeMoverActionLink()
+    {
+        return $this->prime_mover_action_link;
     }
     
     /**
@@ -2455,5 +2469,15 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         }
         
         return $defaults;
+    }
+    
+    /**
+     * 
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsUserUnderstandMainSiteOnly()
+     */
+    public function getUserUnderstandMainSiteOnly()
+    {
+        return $this->prime_mover_user_understand_mainsite_only;
     }
 }

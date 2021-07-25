@@ -3220,6 +3220,7 @@ class PrimeMoverSystemFunctions
     
     /**
      * Returns TRUE if its a Prime Mover settings page OR migration tools/Sites page
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfPrimeMoverPage()
      */
     public function isPrimeMoverPage()
     {
@@ -3240,6 +3241,7 @@ class PrimeMoverSystemFunctions
     
     /**
      * Maybe reset opcache
+     * @codeCoverageIgnore
      */
     public function maybeResetOpCache()
     {
@@ -3259,6 +3261,7 @@ class PrimeMoverSystemFunctions
      * @param string $plugin
      * @param boolean $network_activated
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itActivatesPlugin() 
      */
     public function activatePlugin($blog_id = 0, $plugin_path_target = '', $plugin = '', $network_activated = false)
     {
@@ -3310,6 +3313,7 @@ class PrimeMoverSystemFunctions
      * File get contents wrapper for reading small strings.
      * @param string $path
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsFileContents()
      */
     public function fileGetContents($path = '')
     {
@@ -3321,6 +3325,7 @@ class PrimeMoverSystemFunctions
     
     /**
      * Checks if resource is directory
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfDirectoryIsResource()
      */
     public function isDir($path = '')
     {
@@ -3337,6 +3342,7 @@ class PrimeMoverSystemFunctions
     /**
      * Multisite/single-site compatible way of getting user meta table name
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsUserMetaTableName()
      */
     public function getUserMetaTableName()
     {

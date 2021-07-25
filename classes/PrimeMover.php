@@ -470,18 +470,25 @@ class PrimeMover
     }
     
     /**
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itInitializeCliMustUsePlugin() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itInitializesCliMustUsePlugin()
      */
     public function initializeCliMustUsePlugin()
     {
-        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
+        
         $must_use_cli_script = $this->getSystemInitialization()->getCliMustUsePluginPath();
-        if (!$this->getSystemFunctions()->nonCachedFileExists($must_use_cli_script)) {
+        if ($this->getSystemFunctions()->nonCachedFileExists($must_use_cli_script) && $this->getSystemFunctions()->getMd5File($must_use_cli_script) === $this->getSystemFunctions()->getMd5File(PRIME_MOVER_MUST_USE_PLUGIN_SCRIPT)) {
             return;
         }
-        $this->getSystemFunctions()->primeMoverDoDelete($must_use_cli_script, true);
+        global $wp_filesystem;
+        if ( ! $this->getSystemFunctions()->isWpFileSystemUsable($wp_filesystem)) {
+            return;
+        }
+        if (wp_mkdir_p(WPMU_PLUGIN_DIR)) {
+            $wp_filesystem->copy(PRIME_MOVER_MUST_USE_PLUGIN_SCRIPT, $must_use_cli_script, true);
+        }
     }
     
     /************
