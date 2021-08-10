@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.8
 Requires PHP: 5.6
-Stable tag: 1.3.8
+Stable tag: 1.3.9
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -100,6 +100,14 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.3.9 =
+
+* Fixed: Issues with package download due to SSL mixed content issues.
+* Fixed: Incorrect ABSPATH computation in export.
+* Fixed: Incompatibility issues with sites using custom wp-content directory.
+* Fixed: Incompatibility issues with sites using custom uploads directory.
+* Fixed: Incompatibility issues with WordPress installed on its own different directory.
+
 = 1.3.8 =
 
 * Fixed: Block third party code from interfering export process.
@@ -119,11 +127,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: License activation hang and fatal error.
 * Fixed: Corrupted Freemius data when site is deleted.
 * Fixed: Compatibility with WordPress 5.8.
-
-= 1.3.6 =
-
-* Fixed: Exception errors when disk is full on export or import.
-* Fixed: Undeleted artifact package on runtime export error to free up disk space.
-* Fixed: Errors due to Dropbox API library conflicts with other plugins.
 
 See the previous changelogs in changelog.txt.

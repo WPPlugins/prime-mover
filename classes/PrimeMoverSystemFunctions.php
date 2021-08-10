@@ -305,33 +305,38 @@ class PrimeMoverSystemFunctions
         if ( ! empty($ret['imported_package_footprint']['alternative_upload_information_url'])) {
             $add_alternative = true;
         }
+ 
+        $add_edge_canonical = false;
+        if ( ! empty($ret['imported_package_footprint']['edge_canonical_upload_information_url'])) {
+            $add_edge_canonical = true;
+        }
+        
+        $upload_phrase = [ 'wpupload_path' => [
+            'search' => $source_site_upload_path,
+            'replace' => $target_site_upload_path
+        ] ]
+        +
+        [ 'wpupload_url' => [
+            'search' => $source_site_upload_url,
+            'replace' => $target_site_upload_url
+        ] ];
         
         if ($add_alternative) {
-            $upload_phrase = [ 'wpupload_path' => [
-                'search' => $source_site_upload_path,
-                'replace' => $target_site_upload_path
-            ] ]
-            +
-            [ 'wpupload_url' => [
-                'search' => $source_site_upload_url,
-                'replace' => $target_site_upload_url
-            ] ]
+            $upload_phrase = $upload_phrase
             +
             [ 'alternative_wpupload_url' => [
                 'search' => $ret['imported_package_footprint']['alternative_upload_information_url'],
                 'replace' => $target_site_upload_url
-            ] ];
-            
-        } else {
-            $upload_phrase = [ 'wpupload_path' => [
-                'search' => $source_site_upload_path,
-                'replace' => $target_site_upload_path
-            ] ]
+            ] ];            
+        }
+        
+        if ($add_edge_canonical && $add_alternative) {
+            $upload_phrase = $upload_phrase
             +
-            [ 'wpupload_url' => [
-                'search' => $source_site_upload_url,
+            [ 'alternative_edge_wpupload_url' => [
+                'search' => $ret['imported_package_footprint']['edge_canonical_upload_information_url'],
                 'replace' => $target_site_upload_url
-            ] ];
+            ] ];  
         }
         
         $basic_parameters = [
@@ -3354,5 +3359,71 @@ class PrimeMoverSystemFunctions
         
         $db_prefix = $wpdb->get_blog_prefix($main_site_id);         
         return "{$db_prefix}usermeta";       
+    }
+    
+    /**
+     * Get abspath value
+     * @return mixed
+     */
+    public function getAbsPath()
+    {   
+        $abspath = ABSPATH;
+        if (defined('PRIME_MOVER_ABSPATH') && PRIME_MOVER_ABSPATH) {
+            $abspath = PRIME_MOVER_ABSPATH;
+        }
+    
+        $abspath = trailingslashit($abspath);        
+        return str_replace( '\\', '/', $abspath);
+    }
+    
+    /**
+     * Compute wp-content info
+     * No trailing slash at the end
+     * No URL scheme also.
+     * @return string[]|
+     */
+    public function getWpContentInfo()
+    {
+        global $wp_filesystem;
+        if ( ! $this->isWpFileSystemUsable($wp_filesystem)) {
+            return ['content_url' => '', 'content_path' => ''];
+        }
+        
+        $content_url = untrailingslashit($this->removeSchemeFromUrl(content_url()));
+        $content_dir = untrailingslashit($wp_filesystem->wp_content_dir());
+        
+        return [$content_url, $content_dir];
+    }
+    
+    /**
+     * Remove scheme from URL
+     * @param string $given_url
+     * @return string
+     */
+    public function removeSchemeFromUrl($given_url = '')
+    {
+        $url_parsed = parse_url($given_url);
+        $given_url_parsed = '';
+        if ((isset($url_parsed['host'])) && (!empty($url_parsed['host']))) {
+            $given_url_parsed .= $url_parsed['host'];
+        }
+        if ((isset($url_parsed['path'])) && (!empty($url_parsed['path']))) {
+            $given_url_parsed .= $url_parsed['path'];
+        }
+        
+        return $given_url_parsed;
+    }
+    
+    /**
+     * Get URL scheme of this site
+     * @return string
+     */
+    public function getUrlSchemeOfThisSite()
+    {
+        if (is_ssl()) {
+            return PRIME_MOVER_SECURE_PROTOCOL;
+        } else {
+            return PRIME_MOVER_NON_SECURE_PROTOCOL;
+        }
     }
 }

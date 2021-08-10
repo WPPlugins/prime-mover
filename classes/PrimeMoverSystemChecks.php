@@ -228,12 +228,9 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         }
         if (! $blogid_to_export || empty($footprint)) {
             return $footprint;
-        }
-        if (is_ssl()) {
-            $footprint['scheme'] = PRIME_MOVER_SECURE_PROTOCOL;
-        } else {
-            $footprint['scheme'] = PRIME_MOVER_NON_SECURE_PROTOCOL;
-        }
+        }      
+        
+        $footprint['scheme'] = $this->getSystemFunctions()->getUrlSchemeOfThisSite();        
         return $footprint;
     }
 
@@ -337,21 +334,14 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         $footprint['template'][ $theme_template ] =	$theme_template_version;
         $footprint['using_child_theme'] = $using_child_theme;
         
-        $site_url =	$this->getSystemFunctions()->getBlogOption($blogid_to_export, 'siteurl');
-        $url_parsed = parse_url($site_url);
-        $site_url_parsed = '';
-        if ((isset($url_parsed['host'])) && (!empty($url_parsed['host']))) {
-            $site_url_parsed .= $url_parsed['host'];
-        }
-        if ((isset($url_parsed['path'])) && (!empty($url_parsed['path']))) {
-            $site_url_parsed .= $url_parsed['path'];
-        }
+        $site_url =	$this->getSystemFunctions()->getBlogOption($blogid_to_export, 'siteurl');        
+        $site_url_parsed = $this->getSystemFunctions()->removeSchemeFromUrl($site_url);
         if (!empty($site_url)) {
             $footprint['site_url'] = $site_url_parsed;
         }
         
         if (defined('ABSPATH')) {
-            $footprint['wp_root'] = get_home_path();
+            $footprint['wp_root'] = $this->getSystemFunctions()->getAbsPath();
         }
 
         $db_prefix = $this->getSystemFunctions()->getDbPrefixOfSite($blogid_to_export);

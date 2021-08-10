@@ -40,8 +40,12 @@ class PrimeMoverSearchReplaceUtilities
             'wpupload_path',
             'wpupload_url',
             'alternative_wpupload_url',
+            'alternative_edge_wpupload_url',
             'wpupload_url_alternative', 
             'wproot_slash_appended',
+            'wpcontent_urls',
+            'alt_wpcontent_urls',
+            'wpcontent_dirs',
             'removed_trailing_slash_wproot',
             'scheme_replace',
             'legacybase_url',
@@ -50,7 +54,7 @@ class PrimeMoverSearchReplaceUtilities
             'wpupload_url_mixed_content'
         ];
         
-        $this->missing_backlash = ['alternative_wpupload_url', 'wpupload_url'];
+        $this->missing_backlash = ['alternative_wpupload_url', 'alternative_edge_wpupload_url', 'wpupload_url'];
     }
     
     /**
@@ -126,15 +130,146 @@ class PrimeMoverSearchReplaceUtilities
     {
         add_filter('prime_mover_filter_replaceables', [$this, 'adjustLegacySSLReplace'], 999, 2);
         add_filter('prime_mover_skip_search_replace', [$this, 'skipSearchReplaceWhenSiteParametersSame'], 9999, 4);
+        add_filter('prime_mover_filter_upload_phrase', [$this, 'customWpContentCompatibility'], 0, 3);
         
         add_filter('prime_mover_filter_export_footprint', [$this, 'addAlternativeUploadInfoToSystemFootprint'], 1000, 1);
         add_filter('prime_mover_filter_upload_phrase', [$this, 'maybeAdjustForMixedContent'], 1, 4);
         
         add_filter('prime_mover_filter_upload_phrase', [$this, 'adjustLegacyRootSearchReplace'], 999, 5);
         add_filter('prime_mover_filter_final_replaceables', [$this, 'pageBuildersCompatibility'], 10, 4);
+        add_filter('prime_mover_filter_export_footprint', [$this, 'addWpContentdInfoToExportFootprint'], 2000, 3);
         
         add_filter('prime_mover_append_edge_builder_replaceables', [$this, 'handleMissingBackSlash'], 10, 4);
         add_filter('prime_mover_input_footprint_package_array', [$this, 'normalizeUploadInformationPath'], 10, 1);
+        add_filter('prime_mover_filter_export_footprint', [$this, 'addEdgeCanonicalUploadInfoToFootprint'], 1500, 1);
+    }
+    
+    /**
+     * Custom wp-content compatibility search and replace protocol
+     * This is used on restore end.
+     * @param array $upload_phrase
+     * @param array $ret
+     * @param array $replaceables
+     * @return array
+     */
+    public function customWpContentCompatibility($upload_phrase = [], $ret = [], $replaceables = [])
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || empty($upload_phrase)) {
+            return $upload_phrase;
+        }
+        
+        if (empty($ret['imported_package_footprint']['source_content_url']) || empty($ret['imported_package_footprint']['source_content_dir'])) {
+            return $upload_phrase;
+        }
+        
+        list($target_content_url, $target_content_dir) = $this->getSystemFunctions()->getWpContentInfo();
+        $protocol = $this->getSystemFunctions()->getUrlSchemeOfThisSite();
+        $target_content_url = $protocol . $target_content_url;
+               
+        $source_content_url = $ret['imported_package_footprint']['source_content_url'];
+        $source_content_dir = $ret['imported_package_footprint']['source_content_dir'];
+        
+        $upload_phrase['wpcontent_urls'] = [
+            'search' => $source_content_url,
+            'replace' => $target_content_url            
+            ];        
+        
+        if (!empty($ret['imported_package_footprint']['source_alt_content_url'])) {
+            $upload_phrase['alt_wpcontent_urls'] = [
+                'search' => $ret['imported_package_footprint']['source_alt_content_url'],
+                'replace' => $target_content_url 
+            ];
+        }
+        
+        $upload_phrase['wpcontent_dirs'] = [
+            'search' => $source_content_dir,
+            'replace' => $target_content_dir
+        ];
+        
+        return $upload_phrase;
+    }
+    
+    /**
+     * Add wp-content info to export footprint
+     * @param array $footprint
+     * @param array $ret
+     * @param number $blog_id
+     * @return array
+     */
+    public function addWpContentdInfoToExportFootprint($footprint = [], $ret = [], $blog_id = 0)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || !$blog_id) {
+            return $footprint;
+        }
+        if (!is_array($footprint)) {
+            return $footprint;
+        }
+        if (empty($footprint['site_url']) || empty($footprint['scheme'])) {
+            return $footprint;
+        }
+        list($content_url, $content_dir) = $this->getSystemFunctions()->getWpContentInfo();
+        if (empty($content_url) || empty($content_dir)) {
+            return $footprint;
+        }
+        
+        $scheme = $footprint['scheme'];
+        $footprint['source_content_url'] = $scheme . $content_url; 
+        $footprint['source_content_dir'] = $content_dir;
+        
+        if (!is_multisite()) {
+            return $footprint;
+        }
+
+        $main_site_url = $this->getSystemFunctions()->removeSchemeFromUrl(get_option('siteurl')); 
+        $exported_site_url = $footprint['site_url'];
+        if ($main_site_url === $exported_site_url) {
+            return $footprint;
+        }
+        
+        $alt_content_url = str_ireplace($main_site_url, $exported_site_url, $content_url);
+        if ($alt_content_url !== $content_url) {
+            $footprint['source_alt_content_url'] = $scheme . $alt_content_url; 
+        }
+        
+        return $footprint;
+    }
+    
+    /**
+     * Add "edge" canonical upload info to system footprint
+     * @param array $footprint
+     * @return array
+     */
+    public function addEdgeCanonicalUploadInfoToFootprint($footprint = [])
+    {        
+        if (!is_multisite()) {
+            return $footprint;
+        }
+        
+        if (empty($footprint['alternative_upload_information_url'])) {
+            return $footprint;
+        }      
+        
+        $home = set_url_scheme(get_option('home'), 'http');
+        $siteurl = set_url_scheme(get_option( 'siteurl' ), 'http');        
+        $compare = strcasecmp($home, $siteurl);       
+        
+        if (0 === $compare) {
+            return $footprint;
+        }
+        
+        if ($compare > 0) {
+            return $footprint;
+        }
+        
+        $wp_path_rel_to_home = str_ireplace( $home, '', $siteurl ); 
+        $alternative_url = $footprint['alternative_upload_information_url'];
+        $edge_canonical = str_ireplace($wp_path_rel_to_home, '', $alternative_url); 
+        if ($alternative_url === $edge_canonical) {
+            return $footprint;
+        }
+        
+        $footprint['edge_canonical_upload_information_url'] = $edge_canonical;         
+        return $footprint;
     }
     
     /**

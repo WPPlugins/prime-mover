@@ -1232,7 +1232,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         if (empty($upload_dir['baseurl'])) {
             return '';
         } else {
-            return trailingslashit($upload_dir['baseurl']) . $this->tmp_downloads_folder;
+            return trailingslashit(set_url_scheme($upload_dir['baseurl'])) . $this->tmp_downloads_folder;
         }
     }
     

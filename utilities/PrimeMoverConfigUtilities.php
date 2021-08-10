@@ -27,6 +27,7 @@ class PrimeMoverConfigUtilities
 {        
     private $import_utilities;
     private $doing_devpackage_migration;
+    private $content_config_constants;
     
     const AUTOADJUSTMENT_ATTACHMENT_ENABLED = 'prime_mover_autoadjust_attachment';
     const PRIME_MOVER_OLD_ATTACHMENT = '_prime_mover_old_attachment';
@@ -40,6 +41,21 @@ class PrimeMoverConfigUtilities
     {
         $this->import_utilities = $import_utilities;
         $this->doing_devpackage_migration = false;
+        $this->content_config_constants = [
+            'WP_CONTENT_FOLDERNAME',
+            'WP_CONTENT_DIR',
+            'WP_CONTENT_URL',
+            'UPLOADS'
+        ];
+    }
+    
+    /**
+     * Get wp-content config constants
+     * @return string[]
+     */
+    public function getContentConfigConstants()
+    {
+        return $this->content_config_constants;
     }
     
     /**
@@ -72,7 +88,23 @@ class PrimeMoverConfigUtilities
         add_filter('wp_calculate_image_srcset', [$this, 'autoAdjustmentOldSrcSets'], 10, 5);        
         
         add_action('prime_mover_before_doing_import', [$this, 'appendSiteURLToWPConfigSiteRestore'], 10, 2);
+        add_action('prime_mover_append_other_config_constants', [$this, 'maybeAppendCustomWpContentUploadsConstants'], 10, 2);
     }    
+    
+    /**
+     * Append custom wp-content CONFIG constants IF set.
+     * @param WPConfigTransformer $config_transformer
+     * @param array $custom_values
+     */
+    public function maybeAppendCustomWpContentUploadsConstants(WPConfigTransformer $config_transformer, $custom_values = [])
+    {       
+        foreach ($this->getContentConfigConstants() as $constant) {
+            if ($config_transformer->exists('constant', $constant) && !empty($custom_values[$constant])) {
+                $config_transformer->remove('constant', $constant);
+                $config_transformer->add('constant', $constant, $custom_values[$constant], ["anchor" => '$table_prefix']);
+            }
+        }
+    }
     
     /**
      * Append site URL and home URL to WP Config to avoid breaking ajax requests during restoration dB processing.
@@ -112,6 +144,7 @@ class PrimeMoverConfigUtilities
         if ( ! $config_transformer ) {
             return;
         }
+        $custom_values = $this->computeCustomConfigConstants();
         if ( $config_transformer->exists( 'constant', 'WP_SITEURL' ) ) {
             
             $config_transformer->remove( 'constant', 'WP_SITEURL' );
@@ -129,6 +162,45 @@ class PrimeMoverConfigUtilities
         } else {
             $config_transformer->add( 'constant', 'WP_HOME', $home_url, ["anchor" => '$table_prefix']);
         }
+        
+        $custom_values['site_url'] = $site_url;
+        $custom_values['home_url'] = $home_url;
+        
+        do_action('prime_mover_append_other_config_constants', $config_transformer, $custom_values);                
+    }
+    
+    /**
+     * Compute custom wp-content config constants
+     * @return NULL[]|string[]
+     */
+    protected function computeCustomConfigConstants()
+    {
+        $wpcontent_foldername = '';
+        if (defined('WP_CONTENT_FOLDERNAME') && WP_CONTENT_FOLDERNAME) {
+            $wpcontent_foldername = WP_CONTENT_FOLDERNAME;
+        }
+        
+        $wpcontent_dir = '';
+        if (defined('WP_CONTENT_DIR') && WP_CONTENT_DIR) {
+            $wpcontent_dir = WP_CONTENT_DIR;
+        }
+        
+        $wpcontent_url = '';
+        if (defined('WP_CONTENT_URL') && WP_CONTENT_URL) {
+            $wpcontent_url = WP_CONTENT_URL;
+        }
+        
+        $uploads = '';
+        if (defined('UPLOADS') && UPLOADS) {
+            $$uploads = UPLOADS;
+        }
+        
+        return [
+            'WP_CONTENT_FOLDERNAME' => $wpcontent_foldername,
+            'WP_CONTENT_DIR' => $wpcontent_dir,
+            'WP_CONTENT_URL' => $wpcontent_url,
+            'UPLOADS' => $uploads             
+        ];
     }
     
     /**
