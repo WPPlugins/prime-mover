@@ -565,15 +565,13 @@ class PrimeMoverImportUtilities
      * @return string|WP_Error|number|boolean
      */
     private function handleThemeImport($template_path_wpcontent = '', $template_path_package = '', $blog_id = 0, $start = 0, $processed = 0, $import_data  = [], $copying_what = 'parent')
-    {
-        global $wp_filesystem;
-        
+    {        
         $this->getImporter()->getSystemFunctions()->enableMaintenanceDuringImport();        
         if (!$processed) {
             $this->getImporter()->getSystemFunctions()->primeMoverDoDelete($template_path_wpcontent);
         }      
         if (!$processed) {
-            $theme_make_directory_result = $wp_filesystem->mkdir($template_path_wpcontent);
+            $theme_make_directory_result = wp_mkdir_p($template_path_wpcontent);
             if (false === $theme_make_directory_result) {
                 
                 $import_data['error'] = esc_html__('Cannot create theme directory, please check permissions', 'prime-mover');

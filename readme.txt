@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.8
 Requires PHP: 5.6
-Stable tag: 1.3.9
+Stable tag: 1.4.0
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -100,6 +100,14 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.4.0 =
+
+* Fixed: Runtime error with theme import for nested themes.
+* Fixed: Removed dependency with writable WordPress root directory.
+* Fixed: Improved compatibility with Managed WordPress hosting setups.
+* Fixed: Performance issues during package upload.
+* Fixed: Unable to complete package upload due to third party plugin conflicts.
+
 = 1.3.9 =
 
 * Fixed: Issues with package download due to SSL mixed content issues.
@@ -118,14 +126,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Usability issue on plugin action links.
 * Fixed: Freemius incompatibility issues.
 * Fixed: Usability issues when multisite only has a main site as the site.
-
-= 1.3.7 =
-
-* Fixed: Export and import failed errors due to corrupted usermeta table.
-* Fixed: PHP Notice:  Undefined index: prime-mover in class-freemius.php
-* Fixed: Uncaught TypeError: Argument 1 passed to Freemius::get_api_user_scope_by_user() must be an instance of FS_User.
-* Fixed: License activation hang and fatal error.
-* Fixed: Corrupted Freemius data when site is deleted.
-* Fixed: Compatibility with WordPress 5.8.
 
 See the previous changelogs in changelog.txt.

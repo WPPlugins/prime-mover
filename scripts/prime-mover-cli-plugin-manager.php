@@ -16,6 +16,7 @@ if (!defined('PRIME_MOVER_DEFAULT_PRO_BASENAME')) {
 }
 
 const PRIME_MOVER_CORE_EXPORT_PROCESSES = ['prime_mover_process_export', 'prime_mover_monitor_export_progress', 'prime_mover_shutdown_export_process'];
+const PRIME_MOVER_CORE_UPLOAD_PROCESSES = ['prime_mover_process_uploads'];
 
 if (primeMoverMaybeLoadPluginManager()) {    
   
@@ -62,5 +63,12 @@ function primeMoverMaybeLoadPluginManager()
         return true;
     }
     
+    $bypass_upload_plugin_control = false;
+    if (defined('PRIME_MOVER_BYPASS_UPLOAD_PLUGIN_CONTROL') && true === PRIME_MOVER_BYPASS_UPLOAD_PLUGIN_CONTROL) {
+        $bypass_upload_plugin_control = true;
+    }
+    if (wp_doing_ajax() && isset($input_post['action']) && in_array($input_post['action'], PRIME_MOVER_CORE_UPLOAD_PROCESSES) & false === $bypass_upload_plugin_control) {
+        return true;
+    }
     return false;
 }

@@ -1789,7 +1789,9 @@ class PrimeMoverExporter implements PrimeMoverExport
         $exportdir_slug = $this->getSystemInitialization()->getMultisiteExportFolderSlug();        
         $importdir_slug = $this->getSystemInitialization()->getUploadTmpPathSlug();
         $download_tmp_slug = $this->getSystemInitialization()->getTmpDownloadsFolderSlug();
-        $skip = [$exportdir_slug, $importdir_slug, $download_tmp_slug];
+        $lock_files_slug = $this->getSystemInitialization()->getLockFilesFolderSlug();
+        
+        $skip = [$exportdir_slug, $importdir_slug, $download_tmp_slug, $lock_files_slug];
         
         if (is_multisite() && !$this->getSystemFunctions()->isMultisiteMainSite($blogid_to_export)) {
             $skip = [];

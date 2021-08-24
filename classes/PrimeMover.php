@@ -155,7 +155,8 @@ class PrimeMover
         
         /** System Initialization hooks */
         add_action('init', [$this, 'primeMoverCreateFolder'], 1);
-        add_action('init', [$this, 'primeMoverCreateTmpDownloadsFolder'], 1);        
+        add_action('init', [$this, 'primeMoverCreateTmpDownloadsFolder'], 1); 
+        add_action('init', [$this, 'primeMoverCreateLockFilesFolder'], 1); 
         add_action('admin_init', [$this, 'multisiteInitializeWpFilesystemApi']);
         add_action('init', [$this, 'multisiteInitializeWpFilesystemApiCli']);
         add_action('admin_init', [$this, 'initializeSiteExportDirectory'], 10);
@@ -411,6 +412,14 @@ class PrimeMover
     public function primeMoverCreateTmpDownloadsFolder()
     {
         $this->getSystemInitialization()->primeMoverCreateTmpDownloadsFolder();
+    }
+
+    /**
+     * Create lock files folder
+     */
+    public function primeMoverCreateLockFilesFolder()
+    {
+        $this->getSystemInitialization()->primeMoverCreateLockFilesFolder();
     }
     
     /**

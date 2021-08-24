@@ -27,6 +27,7 @@ class PrimeMoverCleanUp
 {     
     private $prime_mover;
     private $alert_network_admin;
+    private $lock_files;
     
     /**
      * Construct
@@ -37,6 +38,20 @@ class PrimeMoverCleanUp
     {
         $this->prime_mover = $prime_mover;
         $this->alert_network_admin = false;
+        $this->lock_files = [
+            '.prime_mover_processing_plugin',
+            '.prime_mover_uploading_dropbox',
+            '.prime_mover_uploading_gdrive'
+            ];
+    }
+    
+    /**
+     * Get lock files
+     * @return string[]
+     */
+    public function getLockFiles()
+    {
+        return $this->lock_files;
     }
     
     /**
@@ -96,6 +111,42 @@ class PrimeMoverCleanUp
         
         add_action('prime_mover_before_streaming_errorlog', [$this, 'maybeCleanUpCorruptedPackage'], 10, 1);
         add_action('prime_mover_deactivated', [$this, 'maybeCleanupMuScript']);
+        add_action('admin_init', [$this, 'maybeCleanUpOutdatedLockFiles'], 0);
+    }
+    
+    /**
+     * Maybe clean outdated lock files
+     */
+    public function maybeCleanUpOutdatedLockFiles()
+    {
+        if (wp_doing_ajax()) {
+            return;
+        }
+        
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }       
+        
+        if (!$this->getSystemInitialization()->getLockFolderCreated()) {
+            return;     
+        }
+        $this->getSystemFunctions()->initializeFs(false);
+        global $wp_filesystem;  
+        if (!$this->getSystemFunctions()->isWpFileSystemUsable($wp_filesystem)) {
+            return;
+        }
+ 
+        $abspath = $wp_filesystem->abspath();
+        if (!wp_is_writable($abspath)) {
+            return;
+        }
+        
+        foreach ($this->getLockFiles() as $lock_file) {
+            $path = $abspath . $lock_file;
+            if ($this->getSystemFunctions()->nonCachedFileExists($path)) {
+                $this->getSystemFunctions()->primeMoverDoDelete($path);
+            }           
+        }       
     }
     
     /**
@@ -315,7 +366,7 @@ Prime Mover plugin will auto-delete this wrong export directory. Thank you!', 'p
         if (false === $this->validateRedundantDirsProcessing()) {
             return;
         }
-        $this->initializeFs(); 
+        $this->getSystemFunctions()->initializeFs(); 
         $downloads_folder = $this->getSystemInitialization()->getTmpDownloadsFolder();
         if (!$this->getSystemFunctions()->nonCachedFileExists($downloads_folder)) {
             return;
@@ -323,16 +374,6 @@ Prime Mover plugin will auto-delete this wrong export directory. Thank you!', 'p
         $this->deleteRedundantDirs($downloads_folder, $this->getSystemInitialization()->getTmpDownloadsFolderSlug());
     }
     
-    protected function initializeFs()
-    {
-        if (is_admin()) {
-            return;    
-        }
-        global $wp_filesystem;
-        if (!$this->getSystemFunctions()->isWpFileSystemUsable($wp_filesystem)) {
-            $this->getSystemInitialization()->multisiteInitializeWpFilesystemApiCli(false);
-        }
-    }
     /**
      * Maybe cleanup redundant export dirs
      * Hooked to `admin_init`
@@ -343,7 +384,7 @@ Prime Mover plugin will auto-delete this wrong export directory. Thank you!', 'p
             return;    
         }
         
-        $this->initializeFs();   
+        $this->getSystemFunctions()->initializeFs();   
         $blog_id = get_current_blog_id();
         
         $export_folder = $this->getSystemInitialization()->getMultisiteExportFolder('', false);

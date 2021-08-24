@@ -2,6 +2,15 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.3.7 =
+
+* Fixed: Export and import failed errors due to corrupted usermeta table.
+* Fixed: PHP Notice:  Undefined index: prime-mover in class-freemius.php
+* Fixed: Uncaught TypeError: Argument 1 passed to Freemius::get_api_user_scope_by_user() must be an instance of FS_User.
+* Fixed: License activation hang and fatal error.
+* Fixed: Corrupted Freemius data when site is deleted.
+* Fixed: Compatibility with WordPress 5.8.
+
 = 1.3.6 =
 
 * Fixed: Exception errors when disk is full on export or import.

@@ -91,11 +91,8 @@ class PrimeMoverCachingCompat
     public function initHooks()
     {
         add_filter('prime_mover_after_user_diff_confirmation', [$this, 'disableCachingDuringRestore'], 10, 2);  
-        add_action('prime_mover_after_actual_import', [$this, 'maybeRestoreWpCacheConstant'], 10, 2);        
-        add_filter('prime_mover_ajax_rendered_js_object', [$this, 'maybeBlockRestoreIfCacheEnabled'], 75, 1 );
-        
+        add_action('prime_mover_after_actual_import', [$this, 'maybeRestoreWpCacheConstant'], 10, 2);                
         add_action('prime_mover_dosomething_freerestore_form', [$this, 'addBlockFreeRestoreCachingEnabled']);
-        add_filter('prime_mover_js_backups_renderer', [$this, 'maybeBlockRestoreIfCacheEnabled'], 10, 1);
     }   
     
     /**
@@ -127,11 +124,21 @@ class PrimeMoverCachingCompat
     }
     
     /**
+     * Returns TRUE if config file is writable and caching constant enabled
+     * @return boolean
+     */
+    protected function isCachingEnabledAndConfigWritable()
+    {
+        return ($this->getSystemFunctions()->isConfigFileWritable() && defined('WP_CACHE') && WP_CACHE);
+    }
+    
+    /**
      * Maybe block restore if caching enabled
      * This is only used when wp-config is not writable.
      * @param array $args
      * @return array
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCachingCompat::itMaybeBlockRestoreIfCachingEnabled()
+     * @deprecated
      */
     public function maybeBlockRestoreIfCacheEnabled(array $args)
     {
@@ -152,7 +159,7 @@ class PrimeMoverCachingCompat
      * @param array $ret
      * @param number $blog_id
      * @return void
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCachingCompat::itMaybeRestoreWpCacheConstant() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCachingCompat::itMaybeRestoreWpCacheConstant()
      */
     public function maybeRestoreWpCacheConstant($ret = [], $blog_id = 0)
     {
@@ -185,20 +192,20 @@ class PrimeMoverCachingCompat
      * Disable caching during site restore
      * @param array $ret
      * @param number $blog_id
-     * @return $re
+     * @return array
      */
     public function disableCachingDuringRestore($ret = [], $blog_id = 0)
     {
         if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             return $ret;
         }
-        $caching = false;          
-        if (defined('WP_CACHE') && WP_CACHE) {
+        $caching = false;   
+        if ($this->isCachingEnabledAndConfigWritable()) {
             $caching = true;
         }
         
         if (!$caching) {
-            do_action('prime_mover_log_processed_events', 'Target site does not use caching, skipping...', $blog_id, 'import', __FUNCTION__, $this);
+            do_action('prime_mover_log_processed_events', 'Target site does not use writable caching, skipping...', $blog_id, 'import', __FUNCTION__, $this);
             return $ret;            
         }
         
@@ -209,6 +216,7 @@ class PrimeMoverCachingCompat
         
         $ret = $this->removeWpCacheConstant($ret, $blog_id);
         $this->maybeRemovedBCacheFile($blog_id);
+        
         $this->maybeRemoveObjectCacheFile($blog_id);
         $this->getPrimeMover()->getSystemFunctions()->maybeResetOpCache();   
         
@@ -218,6 +226,7 @@ class PrimeMoverCachingCompat
     /**
      * Maybe remove db.php in wp-content dir
      * @param number $blog_id
+     * 
      */
     protected function maybeRemovedBCacheFile($blog_id = 0)
     {

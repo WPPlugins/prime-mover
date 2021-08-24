@@ -3417,6 +3417,7 @@ class PrimeMoverSystemFunctions
     /**
      * Get URL scheme of this site
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsUrlSchemeOfThisSite()
      */
     public function getUrlSchemeOfThisSite()
     {
@@ -3424,6 +3425,22 @@ class PrimeMoverSystemFunctions
             return PRIME_MOVER_SECURE_PROTOCOL;
         } else {
             return PRIME_MOVER_NON_SECURE_PROTOCOL;
+        }
+    }
+    
+    /**
+     * Initialize WP Filesystem during cleanup
+     * @param boolean $admin_check
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itInitializesFs()
+     */
+    public function initializeFs($admin_check = true)
+    {
+        if (is_admin() && $admin_check) {
+            return;
+        }
+        global $wp_filesystem;
+        if (!$this->isWpFileSystemUsable($wp_filesystem)) {
+            $this->getSystemInitialization()->multisiteInitializeWpFilesystemApiCli(false);
         }
     }
 }

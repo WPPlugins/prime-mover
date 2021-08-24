@@ -32,6 +32,9 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /** @var boolean export folder created */
     private $multisite_export_folder_created;
     
+    /** @var boolean lock files folder */
+    private $lock_folder_created;
+    
     /** @var string export folder path */
     private $multisite_export_folder_path;
         
@@ -197,7 +200,11 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /** @var boolean */
     private $prime_mover_is_subsite;
     
+    /** @var string */
     private $prime_mover_action_link;
+    
+    /** @var string */
+    private $lock_files_folder;
     
     /**
      * Constructor
@@ -208,13 +215,15 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->system_authorization = $system_authorization;
         $this->multisite_export_folder = 'prime-mover-export-files';
         $this->tmp_downloads_folder = 'prime-mover-tmp-downloads';
+        $this->lock_files_folder = 'prime-mover-lock-files';
         $this->multisite_export_folder_path = '';
         $this->plugin_uri = PRIME_MOVER_PLUGIN_URI;
         $this->plugin_file = PRIME_MOVER_PLUGIN_FILE;
         $this->prime_mover_action_link = 'prime_mover_backup_sites_action_link';
         
-        $this->multisite_export_folder_created		= false;
-        $this->multisite_wp_filesystem_initialized	= false;
+        $this->multisite_export_folder_created = false;
+        $this->lock_folder_created = false;
+        $this->multisite_wp_filesystem_initialized = false;
         $this->encrypt_export_data = false;
         $this->zip_mime_types = ['application/x-zip', 'application/zip', 'application/x-zip-compressed', 'application/octet-stream'];
         $this->randomize_db_prefix = false;
@@ -1162,6 +1171,54 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             wp_mkdir_p($downloads_folder);
         }
     }
+
+    /**
+     * Get lock folder created
+     * @return boolean
+     */
+    public function getLockFolderCreated()
+    {
+        return $this->lock_folder_created;
+    }
+    
+    /**
+     * Create lock files directory
+     * Hooked on `init` - priority 1
+     */
+    public function primeMoverCreateLockFilesFolder()
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+                
+        $lock_folder = $this->getLockFilesFolder();
+        if (false === $this->getIsSubsite() && $lock_folder && wp_mkdir_p($lock_folder)) {
+            $this->lock_folder_created = true;
+        }
+    }
+ 
+    /**
+     * Get lock files folder slug
+     * @return string
+     */
+    public function getLockFilesFolderSlug()
+    {
+        return $this->lock_files_folder;
+    }
+    
+    /**
+     * Get lock files folder path
+     * @return string
+     */
+    public function getLockFilesFolder()
+    {
+        $basedir = $this->getBackupBaseDirectory(false);
+        if ($basedir) {
+            $lockfiledir = $basedir . DIRECTORY_SEPARATOR . $this->lock_files_folder;
+            return  $lockfiledir . DIRECTORY_SEPARATOR;
+        }
+        return '';
+    }
     
     /**
      * Get folder path
@@ -1684,8 +1741,8 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getProcessingPluginPath() 
     {
-        global $wp_filesystem;        
-        return $wp_filesystem->abspath() . '.prime_mover_processing_plugin';
+        $lock_files_directory = trailingslashit(wp_normalize_path($this->getLockFilesFolder()));
+        return $lock_files_directory . '.prime_mover_processing_plugin';
     }
     
     /**
