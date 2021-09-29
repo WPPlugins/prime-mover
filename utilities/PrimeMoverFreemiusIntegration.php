@@ -825,7 +825,7 @@ class PrimeMoverFreemiusIntegration
         if (!$network) {
             $this->getSystemFunctions()->switchToBlog($blog_id);
         }
-        global $wpdb;
+        global $wpdb;        
         $affected_options = [];
         if ($network) {
             $options_query = "SELECT meta_key FROM {$wpdb->sitemeta} WHERE meta_key LIKE 'fs_%'";  

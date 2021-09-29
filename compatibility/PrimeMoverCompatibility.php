@@ -258,7 +258,7 @@ class PrimeMoverCompatibility
         }
         
         if (true === $ret['mainsite_maintenance_mode_enabled']) {
-            $mainsite_id = $this->getSystemInitialization()->getMainSiteBlogId();
+            $mainsite_id = $this->getSystemInitialization()->getMainSiteBlogId(true);
             $this->getProgressHandlers()->deleteMaintenanceOption($mainsite_id);
             unset($ret['mainsite_maintenance_mode_enabled']);
         }
@@ -277,8 +277,8 @@ class PrimeMoverCompatibility
         if (!is_multisite() || empty($ret['mainsite_deactivated_template']) || empty($ret['mainsite_deactivated_stylesheet'])) {
             return $ret;
         }
-       
-        $mainsite_id = $this->getSystemInitialization()->getMainSiteBlogId();
+        
+        $mainsite_id = $this->getSystemInitialization()->getMainSiteBlogId(true);
         $this->getProgressHandlers()->putPublicSiteToMaintenance($mainsite_id);
         
         return $ret;
@@ -320,11 +320,11 @@ class PrimeMoverCompatibility
             return $ret;
         }
         
-        if ($this->getSystemFunctions()->isMultisiteMainSite($blog_id)) {
+        if ($this->getSystemFunctions()->isMultisiteMainSite($blog_id, false, true)) {
             return $ret;
         }
         
-        $mainsite_id = $this->getSystemInitialization()->getMainSiteBlogId();
+        $mainsite_id = $this->getSystemInitialization()->getMainSiteBlogId(true);
         if (!$mainsite_id) {
             return $ret;
         }
@@ -367,7 +367,7 @@ class PrimeMoverCompatibility
             return $ret;
         }
         
-        $mainsite_id = $this->getSystemInitialization()->getMainSiteBlogId();
+        $mainsite_id = $this->getSystemInitialization()->getMainSiteBlogId(true);
         $template = $ret['mainsite_deactivated_template'];
         $stylesheet = $ret['mainsite_deactivated_stylesheet'];     
         
@@ -406,11 +406,11 @@ class PrimeMoverCompatibility
         }
         
         $network_activated = $import_data['deactivated_plugin']['network']; 
-        $mainsite_activated = $import_data['deactivated_plugin']['mainsite'];        
-        $main_site_id = $this->getSystemInitialization()->getMainSiteBlogId();        
+        $mainsite_activated = $import_data['deactivated_plugin']['mainsite'];     
+        $main_site_id = $this->getSystemInitialization()->getMainSiteBlogId(true);        
         $activated = false;               
-      
-        if ($mainsite_activated && !$this->getSystemFunctions()->isMultisiteMainSite($blog_id)) {
+        
+        if ($mainsite_activated && !$this->getSystemFunctions()->isMultisiteMainSite($blog_id, false, true)) {
             $activated = $this->getSystemFunctions()->activatePlugin($main_site_id, $plugin_path_target, $plugin, $network_activated);
         }
         
@@ -450,8 +450,8 @@ class PrimeMoverCompatibility
             $network_active = true;
             $plugin_active = true;
         }
-       
-        $mainsite_id = $this->getSystemInitialization()->getMainSiteBlogId();
+        
+        $mainsite_id = $this->getSystemInitialization()->getMainSiteBlogId(true);
         $this->getSystemFunctions()->switchToBlog($mainsite_id);
      
         if (is_plugin_active($plugin)) {

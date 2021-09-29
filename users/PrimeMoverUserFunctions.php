@@ -342,7 +342,7 @@ class PrimeMoverUserFunctions
      */
     private function updateAuthorBySQL($post_id = 0, $new_author = 0)
     {
-        global $wpdb;        
+        global $wpdb; 
         $prep = $wpdb->prepare("
             UPDATE $wpdb->posts
             SET post_author = %d
@@ -544,10 +544,10 @@ class PrimeMoverUserFunctions
         
         global $wpdb;      
         $escaped_like = $wpdb->esc_like($given_db_prefix);
-        $target_prefix = $escaped_like . '%';
-        
+        $target_prefix = $escaped_like . '%';        
         $usermeta_table = $this->getSystemFunctions()->getUserMetaTableName();
-        if ($this->getSystemFunctions()->isMultisiteMainSite($blog_id)) {
+        
+        if ($this->getSystemFunctions()->isMultisiteMainSite($blog_id, true)) {
             $regex = $escaped_like . '[0-9]+';
             $db_search = "SELECT DISTINCT meta_key FROM {$usermeta_table} where meta_key LIKE %s AND meta_key NOT REGEXP %s";
             $prepared = $wpdb->prepare($db_search, $target_prefix, $regex);

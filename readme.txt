@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.8
 Requires PHP: 5.6
-Stable tag: 1.4.0
+Stable tag: 1.4.1
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -23,9 +23,10 @@ The simplest all-around WordPress migration tool/backup plugin. These support mu
 *   WordPress backup and restore packages within single-site or multisite.
 *   Backup WordPress subsite (in multisite).
 *   You can backup the WordPress database within admin before testing something and restore it with one click.
-*   Cross-platform compatible (Nginx / Apache / Microsoft IIS / Localhost).
+*   Cross-platform compatible (Nginx / Apache / Litespeed / Microsoft IIS / Localhost).
 *   Clone single site and restore it to any server.
 *   Clone subsite in multisite and restore it as single-site or multisite.
+*   Supports legacy multisites.
 *   Debug package.
 
 https://youtu.be/QAVVXcoQU8g
@@ -100,6 +101,14 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.4.1 =
+
+* Feature: Added support for multisites that don't use main site as blog ID 1.
+* Feature: Added support for multisites that uses different DOMAIN_CURRENT_SITE site from the main site.
+* Fixed: Restore hang on user import due to overwritten administrator caps.
+* Fixed: Issue on search and replace related to domain name.
+* Usability: Refactored main plugin file for code readability.
+
 = 1.4.0 =
 
 * Fixed: Runtime error with theme import for nested themes.
@@ -115,16 +124,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Incompatibility issues with sites using custom wp-content directory.
 * Fixed: Incompatibility issues with sites using custom uploads directory.
 * Fixed: Incompatibility issues with WordPress installed on its own different directory.
-
-= 1.3.8 =
-
-* Fixed: Block third party code from interfering export process.
-* Fixed: Incompatibility with Advanced Scripts plugin.
-* Fixed: Incompatibility with WP All-In-One Security.
-* Fixed: Incompatibility with Xcloner backup plugin.
-* Fixed: Performance issues on export process.
-* Fixed: Usability issue on plugin action links.
-* Fixed: Freemius incompatibility issues.
-* Fixed: Usability issues when multisite only has a main site as the site.
 
 See the previous changelogs in changelog.txt.

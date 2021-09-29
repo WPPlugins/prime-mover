@@ -56,6 +56,7 @@ use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCachingCompat;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCleanUp;
 use Codexonics\PrimeMoverFramework\streams\PrimeMoverDatabaseUtilities;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverFreemiusCompat;
+use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCustomMultisite;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -242,6 +243,9 @@ class PrimeMoverFactory
         
         $cleanup = new PrimeMoverCleanUp($prime_mover, $utilities);
         $cleanup->initHooks();
+        
+        $custom_mu = new PrimeMoverCustomMultisite($prime_mover, $utilities);
+        $custom_mu->initHooks();
         
         $db_utilities = new PrimeMoverDatabaseUtilities($prime_mover, $utilities);
         $db_utilities->initHooks();

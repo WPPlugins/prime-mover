@@ -75,21 +75,24 @@ class PrimeMoverUserUtilities
     
     /**
      * Exclude user meta keys
+     * @param number $user_id_updated
+     * @param string $meta_key
      * @return mixed|NULL|array
      */
-    public function getExcludedUserMetaKeys()
-    {
-        return apply_filters('prime_mover_excluded_meta_keys', ['session_tokens']);
+    public function getExcludedUserMetaKeys($user_id_updated = 0, $meta_key = '')
+    {        
+        return apply_filters('prime_mover_excluded_meta_keys', ['session_tokens'], $user_id_updated, $meta_key);
     }
     
     /**
      * Checks if user meta is excluded
      * @param string $meta_key
+     * @param number $user_id_updated
      * @return boolean
      */
-    public function isUserMetaExcluded($meta_key = '')
+    public function isUserMetaExcluded($meta_key = '', $user_id_updated = 0)
     {
-       return in_array($meta_key, $this->getExcludedUserMetaKeys());    
+        return in_array($meta_key, $this->getExcludedUserMetaKeys($user_id_updated, $meta_key));    
     }
            
     /**
@@ -597,7 +600,8 @@ class PrimeMoverUserUtilities
         
         if ($do_meta_loops) {
             foreach($user_array as $meta_key => $meta_value) {
-                if ($this->isUserMetaExcluded($meta_key)) {
+                if ($this->isUserMetaExcluded($meta_key, $user_id_updated)) {
+                    do_action('prime_mover_log_processed_events', "$meta_key - user meta key excluded for user $user_id_updated." , $blog_id, 'import', __FUNCTION__, $this);
                     continue;
                 }
                 $this->maybeTestUserMetaDelay();

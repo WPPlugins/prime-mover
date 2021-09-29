@@ -1301,10 +1301,7 @@ class PrimeMoverSystemFunctions
         $target_wp_root = $ret['target_wp_root'];
         $rtrimmed_origin_wp_root = rtrim($origin_wp_root, '/');
         $rtrimmed_target_wp_root = rtrim($target_wp_root, '/');
-        $add_slashed_origin_wp_root = str_replace('/', '\/', $origin_wp_root);
-        $add_slashed_target_wp_root = str_replace('/', '\/', $target_wp_root);
-        $add_slashed_origin_wp_root_trim = str_replace('/', '\/', $rtrimmed_origin_wp_root);
-        $add_slashed_target_wp_root_trim = str_replace('/', '\/', $rtrimmed_target_wp_root);
+
         $original_host = $ret['origin_site_url'];
         $target_host = $ret['target_site_url'];
         
@@ -1561,7 +1558,7 @@ class PrimeMoverSystemFunctions
      */
     public function cleanDbTablesForExporting($inputs = [], $blog_id = 0, \wpdb $wpdb, $mode = 'export')
     {
-        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
         
@@ -1569,9 +1566,12 @@ class PrimeMoverSystemFunctions
         $excluded = [];
         $multisite = false;
         $separator = '';
-        
-        if (is_multisite() && !$this->isMultisiteMainSite($blog_id)) {
-            $multisite = true;            
+            
+        if (is_multisite()) {
+            $multisite = true;
+        }
+            
+        if ($multisite && !$this->isMultisiteMainSite($blog_id, true)) {           
             $separator = '_';
         } 
         
@@ -1580,7 +1580,7 @@ class PrimeMoverSystemFunctions
             $match_prefix = $db_prefix;
             
             if ($multisite) {
-                $match_prefix = $db_prefix . $blog_id;
+                $match_prefix = apply_filters('prime_mover_filter_match_prefix', $db_prefix . $blog_id, $wpdb, $blog_id);
             }
             
             $users_table = $match_prefix . $separator . 'users';
@@ -1591,7 +1591,8 @@ class PrimeMoverSystemFunctions
         if (empty($inputs) || ! is_array($inputs)) {
             return $table_names;
         }
-        foreach ($inputs as $k => $table_detail) {
+        
+        foreach ($inputs as $table_detail) {
             if (is_array($table_detail)) {
                 $table_to_export = reset($table_detail);
                 if ( ! in_array($table_to_export, $excluded)) {
@@ -1726,30 +1727,18 @@ class PrimeMoverSystemFunctions
     /**
      * Single-site compatible switch to blog
      * @param number $blog_id
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itSwitchesToBlogWhenMultisite()
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotSwitchBlogWhenSingleSite()
      */
     public function switchToBlog($blog_id = 0)
     {
-        if (is_multisite() && $blog_id) {
-            switch_to_blog($blog_id);
-        } else {
-            return;
-        }
+        $this->getSystemInitialization()->switchToBlog($blog_id);
     }
     
     /**
      * Single-site compatible restoreCurrentBlog
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itRestoresCurrentBlogOnMultisite()
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itSkipsCurrentRestoreBlogOnSingleSite()
      */
     public function restoreCurrentBlog()
     {
-        if (is_multisite()) {
-            restore_current_blog();
-        } else {
-            return;
-        }
+        $this->getSystemInitialization()->restoreCurrentBlog();
     }
     
     /**
@@ -3127,19 +3116,43 @@ class PrimeMoverSystemFunctions
     }
     
     /**
-     * It checks if multisite main site
-     * @param number $blog_id
-     * @return boolean
+     * It checks if multisite main site 
+     * When $force_one is TRUE - returns true for original main site (usually blog id of 1 for default/standard multisite compatibility)
+     * When $force_domain_current_site is TRUE - returns TRUE if $blog_id is the current DOMAIN_CURRENT_SITE
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfMultisiteMainSite()
+     * @param number $blog_id
+     * @param boolean $force_one
+     * @param boolean $force_domain_current_site
+     * @return boolean
      */
-    public function isMultisiteMainSite($blog_id = 0)
+    public function isMultisiteMainSite($blog_id = 0, $force_one = false, $force_domain_current_site = false)
     {
         if (!$blog_id || !is_multisite() ) {
             return false;
         }
         $blog_id = (int)$blog_id;
         $main_site_blog_id = (int)$this->getSystemInitialization()->getMainSiteBlogId();
+        $force_one_is_set = false;
+        if ($main_site_blog_id > 1 && true === $force_one) {
+            $force_one_is_set = true;
+        }
         
+        if ($force_one_is_set && 1 === $blog_id) {
+            return true;
+        }
+        
+        if ($force_one_is_set && $main_site_blog_id === $blog_id) {
+            return false;
+        }
+        
+        $domain_current_site_id = 0;
+        if ($force_domain_current_site && defined('DOMAIN_CURRENT_SITE') && DOMAIN_CURRENT_SITE) {
+            $domain_current_site_id = (int)get_blog_id_from_url(DOMAIN_CURRENT_SITE);
+        }
+        if ($force_domain_current_site) {
+            return ($domain_current_site_id === $blog_id);
+        }
+
         return ($blog_id === $main_site_blog_id);       
     }
     
@@ -3175,7 +3188,7 @@ class PrimeMoverSystemFunctions
         global $wpdb;
         $all_tables	= [];
         
-        if ($this->isMultisiteMainSite($blog_id)) {            
+        if ($this->isMultisiteMainSite($blog_id, true)) {            
             $target_prefix = $wpdb->prefix;
             $escaped_like = $wpdb->esc_like($target_prefix);
             $target_prefix = $escaped_like . '%';
@@ -3357,6 +3370,10 @@ class PrimeMoverSystemFunctions
             $main_site_id = $this->getSystemInitialization()->getMainSiteBlogId();
         }
         
+        if ($main_site_id > 1) {
+            $main_site_id = 1;
+        }
+        
         $db_prefix = $wpdb->get_blog_prefix($main_site_id);         
         return "{$db_prefix}usermeta";       
     }
@@ -3442,5 +3459,47 @@ class PrimeMoverSystemFunctions
         if (!$this->isWpFileSystemUsable($wp_filesystem)) {
             $this->getSystemInitialization()->multisiteInitializeWpFilesystemApiCli(false);
         }
+    }
+    
+    /**
+     * Returns TRUE if site uses root uploads
+     * Returns FALSE if site does not use root uploads
+     * Returns NULL if undefined and insensible.
+     * @return NULL|boolean
+     */
+    public function maybeCreateFoldersInMu()
+    {
+        if (!is_multisite()) {
+            return null;
+        }
+        
+        $main_site_id = $this->getSystemInitialization()->getMainSiteBlogId();
+        $current_blog_id = get_current_blog_id();        
+        $main_site_id = (int)$main_site_id;
+        $current_blog_id =(int)$current_blog_id;
+        
+        if (!$main_site_id || !$current_blog_id) {
+            return null;
+        }
+        
+        if ($main_site_id === $current_blog_id) {
+            return true;
+        }
+        
+        if (!defined('DOMAIN_CURRENT_SITE')) {
+            return null;
+        }
+        $domain_current_site = trim(DOMAIN_CURRENT_SITE);
+        if (!$domain_current_site) {
+            return null;
+        }
+        
+        $domain_current_site = DOMAIN_CURRENT_SITE;
+        $domain_current_site_id = (int)get_blog_id_from_url($domain_current_site);        
+        if ($domain_current_site_id === $current_blog_id) {
+            return true;
+        }
+        
+        return false;        
     }
 }

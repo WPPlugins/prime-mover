@@ -230,7 +230,8 @@ class PrimeMoverValidationHandlers
         if ( ! $this->getMultisteMigration()->getSystemFunctions()->nonCachedFileExists($input_data)) {
             return false;
         }
-        $uploads = wp_upload_dir();
+        
+        $uploads = $this->getMultisteMigration()->getSystemInitialization()->getInitializedWpRootUploads();
         $basedir = $uploads['basedir'];
         $upload_path_slug = $this->getMultisteMigration()->getSystemInitialization()->getUploadTmpPathSlug();
         $target_directory = $basedir . DIRECTORY_SEPARATOR . $upload_path_slug;        

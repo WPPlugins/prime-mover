@@ -1206,6 +1206,7 @@ class PrimeMoverImporter implements PrimeMoverImport
         }
         $exportdir_slug = $this->getSystemInitialization()->getMultisiteExportFolderSlug();
         $skip = [$exportdir_slug];
+        
         if (is_multisite() && !$this->getSystemFunctions()->isMultisiteMainSite($blogid_to_import)) {
             $skip = [];
         }
@@ -1379,7 +1380,7 @@ class PrimeMoverImporter implements PrimeMoverImport
                 $drop_query = sprintf(
                     "DROP TABLE IF EXISTS `%s`;",
                     $t
-                    );                
+                    );     
                 $wpdb->query($drop_query);
             } 
 
@@ -1593,6 +1594,7 @@ class PrimeMoverImporter implements PrimeMoverImport
                     $max_allowed_packet_error = true;
                     break;
                 }
+                
                 $wpdb->query($templine);                
                 $templine = '';
                 $executed = true;                
@@ -1706,7 +1708,6 @@ class PrimeMoverImporter implements PrimeMoverImport
                     );
                 
                 do_action('prime_mover_log_processed_events', "Renaming $original_table_name TO $new_table_name", $blog_id, 'import', __FUNCTION__, $this);
-                
                 $drop_result = $wpdb->query($drop_query);       
                 
                 if (true === $drop_result) {
@@ -1739,7 +1740,6 @@ class PrimeMoverImporter implements PrimeMoverImport
     protected function killBlockingProcesses()
     {       
         global $wpdb;
-        
         $result = $wpdb->get_results("SHOW PROCESSLIST", ARRAY_A); 
         if ( ! is_array($result)) {
             return;
@@ -1955,7 +1955,7 @@ class PrimeMoverImporter implements PrimeMoverImport
             return $affected_options;
         }
 
-        $this->getSystemFunctions()->switchToBlog($blogid_to_import);        
+        $this->getSystemFunctions()->switchToBlog($blogid_to_import); 
         global $wpdb;
         
         $options_query = "SELECT option_name FROM {$wpdb->prefix}options WHERE option_name LIKE %s";
@@ -2130,7 +2130,7 @@ class PrimeMoverImporter implements PrimeMoverImport
             $table_rows_count = [];
         }        
         
-        global $wpdb;       
+        global $wpdb;     
         foreach ($all_tables as $k => $table) {   
             
             $table_rows_count[$table] = $wpdb->get_var("SELECT count(*) FROM {$table}");

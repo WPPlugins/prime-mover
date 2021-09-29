@@ -286,6 +286,7 @@ class PrimeMoverValidationUtilities
         }
         if ($source === 'dumpDbForExport') {
             global $wpdb;
+            
             $log = str_replace($wpdb->dbuser, 'XXXXXXX', $log);
             $log = str_replace($wpdb->dbpassword, 'XXXXXXX', $log);
             $log = str_replace($wpdb->dbhost, 'XXXXXXX', $log);

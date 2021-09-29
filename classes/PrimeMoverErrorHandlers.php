@@ -464,7 +464,7 @@ class PrimeMoverErrorHandlers
             return;
         }
         
-        $mainsite_blog_id = $this->getSystemInitialization()->getMainSiteBlogId();
+        $mainsite_blog_id = $this->getSystemInitialization()->getMainSiteBlogId(true);
         $this->getSystemFunctions()->switchToBlog($mainsite_blog_id);
         $error_hash_option = $this->getSystemInitialization()->getErrorHashOption();
         

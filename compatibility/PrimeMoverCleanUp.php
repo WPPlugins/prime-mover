@@ -271,7 +271,7 @@ class PrimeMoverCleanUp
      */
     public function maybeSetIfSubsite()
     {
-        if (is_multisite() && !is_main_site()) {
+        if (is_multisite() && false === $this->getSystemFunctions()->maybeCreateFoldersInMu()) {
             $this->getSystemInitialization()->setIsSubsite(true);
         }
     }
@@ -313,7 +313,7 @@ Prime Mover plugin will auto-delete this wrong export directory. Thank you!', 'p
      */
     protected function getExportPathForCleanup($blog_id = 0)
     {
-        return trailingslashit(wp_normalize_path($this->getSystemInitialization()->getMultisiteExportFolder('', false))) . trailingslashit($blog_id); 
+        return trailingslashit(wp_normalize_path($this->getSystemInitialization()->getMultisiteExportFolder('', false, true))) . trailingslashit($blog_id); 
     }
     
     /**
@@ -387,7 +387,7 @@ Prime Mover plugin will auto-delete this wrong export directory. Thank you!', 'p
         $this->getSystemFunctions()->initializeFs();   
         $blog_id = get_current_blog_id();
         
-        $export_folder = $this->getSystemInitialization()->getMultisiteExportFolder('', false);
+        $export_folder = $this->getSystemInitialization()->getMultisiteExportFolder('', false, true);
         $package_folder = $this->getExportPathForCleanup($blog_id);
         
         if (!$this->getSystemFunctions()->nonCachedFileExists($export_folder)) {

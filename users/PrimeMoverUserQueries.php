@@ -342,6 +342,7 @@ class PrimeMoverUserQueries
         }
         $result = false;
         global $wpdb;
+        
         $data = ['object_id' => $object_id, 'term_taxonomy_id' => $term_taxonomy_id];
         $format = ['%d','%d'];
         
@@ -419,9 +420,7 @@ class PrimeMoverUserQueries
     protected function getTermTaxonomyId($taxonomy = '', $offset = 0)
     {        
         global $wpdb;
-        /**
-         * query ok
-         */
+        
         $query = "SELECT term_taxonomy_id FROM {$wpdb->term_taxonomy} WHERE taxonomy = %s ORDER BY term_taxonomy_id ASC LIMIT %d, 1";
         $prepared = $wpdb->prepare($query, $taxonomy, $offset);
         $results = $wpdb->get_results($prepared, ARRAY_A);        
@@ -438,7 +437,7 @@ class PrimeMoverUserQueries
     protected function getUsersInTerms($term_taxonomy_id = 0, $offset = 0)
     {
         global $wpdb;
-       
+        
         $query = "SELECT object_id FROM {$wpdb->term_relationships} WHERE term_taxonomy_id = %d ORDER BY object_id ASC LIMIT %d, 5";
         $prepared = $wpdb->prepare($query, $term_taxonomy_id, $offset);
         $results = $wpdb->get_results($prepared, ARRAY_A);        
@@ -571,6 +570,7 @@ class PrimeMoverUserQueries
         if ( ! is_multisite() && ! $single_site ) {
             return true;
         }
+        
         if (is_multisite() && is_main_site()) {
             return true;
         }

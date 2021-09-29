@@ -218,6 +218,7 @@ class PrimeMoverHookedMethods
 			<?php do_action('prime_mover_do_after_export_button', $blog_id); ?>
 			<?php
             }
+            
             if (!$rendered && $this->getSystemFunctions()->isMultisiteMainSite($blog_id) && $this->isColumnsMatched('export', $column_name, $blog_id)) {
                 $upgrade_url = network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
             ?>	
@@ -283,6 +284,7 @@ class PrimeMoverHookedMethods
 	    	<?php do_action('prime_mover_do_after_import_button', $blog_id); ?>		    
 	<?php
             }
+            
             if (!$rendered && $this->getSystemFunctions()->isMultisiteMainSite($blog_id) && $this->isColumnsMatched('import', $column_name, $blog_id)) {
                 $upgrade_url = network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
                 ?>

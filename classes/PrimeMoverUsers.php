@@ -91,7 +91,29 @@ class PrimeMoverUsers
         add_action('wp_loaded', [$this, 'maybeSaveUserTaxonomy']);  
         
         add_filter('prime_mover_tables_for_replacement', [$this, 'excludeUsersTableSrchReplace'], 10, 1);
+        add_filter('prime_mover_excluded_meta_keys', [$this, 'excludeAdministratorCapKeys'], 99, 3);
     }   
+    
+    /**
+     * Exclude administrator capability keys from restore
+     * @param array $excluded
+     * @param number $user_id
+     * @param string $processed_meta_key
+     * @return array
+     */
+    public function excludeAdministratorCapKeys($excluded = [], $user_id = 0, $processed_meta_key = '')
+    {
+        if (is_multisite() || !$this->getSystemAuthorization()->isPrimeMoverUser($user_id)) {
+            return $excluded;
+        }
+        
+        global $wpdb;
+        if ($processed_meta_key === $wpdb->base_prefix . 'capabilities' || $processed_meta_key === $wpdb->base_prefix . 'user_level') {
+            $excluded[] = $processed_meta_key;
+        }       
+        
+        return $excluded;
+    }
     
     /**
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverUsers::itExcludesUsersInSearchReplace()

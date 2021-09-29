@@ -473,7 +473,7 @@ class PrimeMoverUploadUtilities
         $this->getSystemInitialization()->setUploaderIdentity(true);
         add_filter('upload_dir', [ $this, 'setSpecificUploadPathForChunk' ], PHP_INT_MAX, 1);
         
-        $uploads = wp_upload_dir();
+        $uploads = $this->getSystemInitialization()->getInitializedWpRootUploads();
         $target_file_path = $uploads['path'] . DIRECTORY_SEPARATOR . $fileName;
         global $wp_filesystem;
         

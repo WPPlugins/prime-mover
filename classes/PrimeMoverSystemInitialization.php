@@ -857,15 +857,21 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
 
     /**
      * Get main site blog ID of the multisite network
-     * @return number
      * @tested PrimeMoverFramework\Tests\TestPrimeMoverErrorHandlers::itStreamsErrorLog() 
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itReturnsOneAsMainSiteIdIfSingleSite()
      * @mainsitesupport_affected
      * In multisite, the main site might not be using 1 as the blog ID
      * Rely on the function to get the correct value.
+     * @param boolean $force_domain_current_site
+     * @return number
      */
-    public function getMainSiteBlogId()
+    public function getMainSiteBlogId($force_domain_current_site = false)
     {
+        if ($force_domain_current_site && is_multisite() && defined('DOMAIN_CURRENT_SITE') && DOMAIN_CURRENT_SITE) {
+            $domain_current_site_id = (int)get_blog_id_from_url(DOMAIN_CURRENT_SITE);
+            return $domain_current_site_id;
+        }
+        
         if (is_multisite()) {
             return get_network()->site_id;
         } else {
@@ -1118,7 +1124,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getDefaultBaseBackupDir() 
     {
-        $upload_dir = wp_upload_dir();
+        $upload_dir = $this->getInitializedWpRootUploads();
         return $this->realPath($upload_dir['basedir']);
     }
     
@@ -1237,12 +1243,13 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsMultisiteExportFolderFromInput() 
      * @param string $basedir
      * @param boolean $allow_filters
+     * @param boolean $force_subsite
      * @return string
      */
-    public function getMultisiteExportFolder($basedir = '', $allow_filters = true) 
+    public function getMultisiteExportFolder($basedir = '', $allow_filters = true, $force_subsite = false) 
     {
         if (empty($basedir)) {
-            $basedir = $this->getBackupBaseDirectory($allow_filters);
+            $basedir = $this->getBackupBaseDirectory($allow_filters, $force_subsite);
         }        
         if ($basedir) {
             $exportbasedir = $basedir . DIRECTORY_SEPARATOR . $this->multisite_export_folder;            
@@ -1285,7 +1292,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getTmpDownloadsUrl()
     {        
-        $upload_dir = wp_upload_dir();
+        $upload_dir = $this->getInitializedWpRootUploads();
         if (empty($upload_dir['baseurl'])) {
             return '';
         } else {
@@ -1295,16 +1302,23 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     
     /**
      * Get base backup directory
-     * @param boolean $allow_filters
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsBaseBackupDirectoryWithAllowFiltersFalse() 
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsBaseBackupDirectoryFromWpUploadsDir() 
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itReturnsEmptyBaseBackupDirectoryIfNotSet()
+     * 
+     * @param boolean $allow_filters
+     * @param boolean $force_subsite_load
      * @return string
      */
-    public function getBackupBaseDirectory($allow_filters = true) 
+    public function getBackupBaseDirectory($allow_filters = true, $force_subsite_load = false) 
     {
         $ret = '';
-        $upload_dir = wp_upload_dir();
+        if ($force_subsite_load && is_multisite()) {
+            $upload_dir = wp_upload_dir();
+        } else {
+            $upload_dir = $this->getInitializedWpRootUploads();
+        }
+        
         if (empty($upload_dir['basedir'])) {
             return $ret;
         }
@@ -1321,6 +1335,26 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         } else {
             return $upload_dir['basedir'];
         }
+    }
+    
+    /**
+     * Returns the TRUE WordPress root wp_uploads_dir information that is compatible to both single-site/multisite 
+     * and even non-standard/customized multisite configurations
+
+     * @return array|mixed|string|NULL
+     */
+    public function getInitializedWpRootUploads()
+    {
+        $main_site_blog_id = 0;
+        if (is_multisite()) {
+            $main_site_blog_id = $this->getMainSiteBlogId();            
+        }
+        
+        $this->switchToBlog($main_site_blog_id);
+        $upload_dir = wp_upload_dir();
+        
+        $this->restoreCurrentBlog();        
+        return $upload_dir;
     }
     
     /**
@@ -1539,6 +1573,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     {
         $connection = null;
         global $wpdb;
+        
         $use_mysqli_defined	= $wpdb->__get('use_mysqli');
         if ($use_mysqli_defined) {
             $connection	=$wpdb->dbh;
@@ -2536,5 +2571,34 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     public function getUserUnderstandMainSiteOnly()
     {
         return $this->prime_mover_user_understand_mainsite_only;
+    }
+    
+    /**
+     * Single-site compatible switch to blog
+     * @param number $blog_id
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itSwitchesToBlogWhenMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotSwitchBlogWhenSingleSite()
+     */
+    public function switchToBlog($blog_id = 0)
+    {
+        if (is_multisite() && $blog_id) {
+            switch_to_blog($blog_id);
+        } else {
+            return;
+        }
+    }
+    
+    /**
+     * Single-site compatible restoreCurrentBlog
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itRestoresCurrentBlogOnMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itSkipsCurrentRestoreBlogOnSingleSite()
+     */
+    public function restoreCurrentBlog()
+    {
+        if (is_multisite()) {
+            restore_current_blog();
+        } else {
+            return;
+        }
     }
 }

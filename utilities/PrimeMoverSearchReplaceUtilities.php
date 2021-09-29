@@ -49,9 +49,14 @@ class PrimeMoverSearchReplaceUtilities
             'removed_trailing_slash_wproot',
             'scheme_replace',
             'legacybase_url',
-            'httpblogsdir_url',
+            'httpblogsdir_url',            
             'httpfiles_url',
-            'wpupload_url_mixed_content'
+            'wpupload_url_compat',
+            'wpupload_url_mixed_content',
+            'wpupload_url_alt_mixed_content',
+            'domain_replace_uri_http',
+            'domain_replace_uri_https'
+            
         ];
         
         $this->missing_backlash = ['alternative_wpupload_url', 'alternative_edge_wpupload_url', 'wpupload_url'];
@@ -130,7 +135,7 @@ class PrimeMoverSearchReplaceUtilities
     {
         add_filter('prime_mover_filter_replaceables', [$this, 'adjustLegacySSLReplace'], 999, 2);
         add_filter('prime_mover_skip_search_replace', [$this, 'skipSearchReplaceWhenSiteParametersSame'], 9999, 4);
-        add_filter('prime_mover_filter_upload_phrase', [$this, 'customWpContentCompatibility'], 0, 3);
+        add_filter('prime_mover_filter_upload_phrase', [$this, 'customWpContentCompatibility'], 9999, 3);
         
         add_filter('prime_mover_filter_export_footprint', [$this, 'addAlternativeUploadInfoToSystemFootprint'], 1000, 1);
         add_filter('prime_mover_filter_upload_phrase', [$this, 'maybeAdjustForMixedContent'], 1, 4);
@@ -142,6 +147,90 @@ class PrimeMoverSearchReplaceUtilities
         add_filter('prime_mover_append_edge_builder_replaceables', [$this, 'handleMissingBackSlash'], 10, 4);
         add_filter('prime_mover_input_footprint_package_array', [$this, 'normalizeUploadInformationPath'], 10, 1);
         add_filter('prime_mover_filter_export_footprint', [$this, 'addEdgeCanonicalUploadInfoToFootprint'], 1500, 1);
+        
+        add_filter('prime_mover_filter_replaceables', [$this, 'maybeAddDomainReplaceUri'], 11, 2);
+        add_filter('prime_mover_filter_final_replaceables', [$this, 'maybeRemoveBroadDomainReplaceProtocol'], 9999, 4);
+    }
+    
+    /**
+     * Maybe remove broad domain replace protocol
+     * @param array $replaceables
+     * @param array $ret
+     * @param boolean $retries
+     * @param number $blogid_to_import
+     * @return array
+     */
+    public function maybeRemoveBroadDomainReplaceProtocol($replaceables = [], $ret = [], $retries = false, $blogid_to_import = 0)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || empty($replaceables) || !isset($replaceables['domain_replace'])) {
+            return $replaceables;
+        }
+        if (defined('PRIME_MOVER_FORCE_DOMAIN_REPLACE') && PRIME_MOVER_FORCE_DOMAIN_REPLACE) {
+            return $replaceables;
+        }
+        
+        unset($replaceables['domain_replace']);
+        return $replaceables;
+    }
+    
+    /**
+     * Maybe add domain replace URI in search - replace protocol
+     * @param array $replaceables
+     * @param array $ret
+     * @return array
+     */
+    public function maybeAddDomainReplaceUri($replaceables = [], $ret = [])
+    {
+        if (defined('PRIME_MOVER_FORCE_DOMAIN_REPLACE') && PRIME_MOVER_FORCE_DOMAIN_REPLACE) {
+            return $replaceables;
+        }
+        
+        $target_key = 'domain_replace';        
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || empty($replaceables) || empty($replaceables[$target_key]) || empty($ret['imported_package_footprint']['scheme'])) {
+            return $replaceables;
+        }
+        
+        $source_scheme = $ret['imported_package_footprint']['scheme'];
+        $source_site = $replaceables['domain_replace']['search'];
+        $target_site = $replaceables['domain_replace']['replace'];        
+        
+        $source_site_http = PRIME_MOVER_NON_SECURE_PROTOCOL . $source_site;
+        $source_site_https = PRIME_MOVER_SECURE_PROTOCOL . $source_site;
+
+        if (is_ssl()) {
+            $target_site_scheme = PRIME_MOVER_SECURE_PROTOCOL . $target_site;
+            
+        } else {
+            $target_site_scheme = PRIME_MOVER_NON_SECURE_PROTOCOL . $target_site;
+        }
+        
+        $source_http = ['domain_replace_uri_http' => [
+            'search' => $source_site_http,
+            'replace' => $target_site_scheme
+        ]];
+        
+        $source_https = [];
+        if (PRIME_MOVER_SECURE_PROTOCOL === $source_scheme) {
+            $source_https = ['domain_replace_uri_https' => [
+                'search' => $source_site_https,
+                'replace' => $target_site_scheme
+            ]];            
+        }       
+        
+        $offset = array_search($target_key, array_keys($replaceables)) + 1;   
+        $first_block = array_slice($replaceables, 0, $offset, true);
+        $second_block = $source_http;
+        $third_block = $source_https;
+        $fourth_block = array_slice($replaceables, $offset, null, true);
+        
+        $replaceables = $first_block;
+        $replaceables = $replaceables + $second_block;
+        if (PRIME_MOVER_SECURE_PROTOCOL === $source_scheme) {
+            $replaceables = $replaceables + $third_block;
+        }
+        
+        $replaceables = $replaceables + $fourth_block;       
+        return $replaceables;
     }
     
     /**

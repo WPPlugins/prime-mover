@@ -836,14 +836,12 @@ class PrimeMoverExporter implements PrimeMoverExport
         $this->getSystemInitialization()->setRandomizeDbPrefix($randomize_db_prefix);
         $random_string = wp_generate_password( 7, false, false );
         $updated_prefix = $random_string . '_';
-                
-        if (is_multisite() && !$this->getSystemFunctions()->isMultisiteMainSite($blogid_to_export)) {               
-                $updated_prefix = $updated_prefix . $blogid_to_export . '_'; 
-        }
         
+        $original_prefix = $updated_prefix;
+        $updated_prefix = apply_filters('prime_mover_computed_updated_prefix', $updated_prefix, $blogid_to_export, $original_prefix);        
         $updated_prefix = strtolower($updated_prefix);
-        $this->getSystemInitialization()->setRandomDbPrefix($updated_prefix);
         
+        $this->getSystemInitialization()->setRandomDbPrefix($updated_prefix);        
         $ret['mayberandomizedbprefix'] = $randomize_db_prefix;
         $ret['randomizedbprefixstring'] = $updated_prefix;
         
@@ -1509,7 +1507,7 @@ class PrimeMoverExporter implements PrimeMoverExport
         $escaped_like = $wpdb->esc_like($target_prefix);
         $target_prefix = $escaped_like . '%';        
         
-        if ($this->getSystemFunctions()->isMultisiteMainSite($blogid_to_export)) {              
+        if ($this->getSystemFunctions()->isMultisiteMainSite($blogid_to_export, true)) {              
             $regex = $escaped_like . '[0-9]+';
             $table_name = DB_NAME;            
             $db_search = $this->getSystemFunctions()->getMultisiteMainSiteTableQuery($table_name);
@@ -1792,7 +1790,6 @@ class PrimeMoverExporter implements PrimeMoverExport
         $lock_files_slug = $this->getSystemInitialization()->getLockFilesFolderSlug();
         
         $skip = [$exportdir_slug, $importdir_slug, $download_tmp_slug, $lock_files_slug];
-        
         if (is_multisite() && !$this->getSystemFunctions()->isMultisiteMainSite($blogid_to_export)) {
             $skip = [];
         }        

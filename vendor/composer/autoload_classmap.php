@@ -61,6 +61,7 @@ return array(
     'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverCachingCompat' => $baseDir . '/compatibility/PrimeMoverCachingCompat.php',
     'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverCleanUp' => $baseDir . '/compatibility/PrimeMoverCleanUp.php',
     'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverCompatibility' => $baseDir . '/compatibility/PrimeMoverCompatibility.php',
+    'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverCustomMultisite' => $baseDir . '/compatibility/PrimeMoverCustomMultisite.php',
     'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverElementorCompat' => $baseDir . '/compatibility/PrimeMoverElementorCompat.php',
     'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverFreemiusCompat' => $baseDir . '/compatibility/PrimeMoverFreemiusCompat.php',
     'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverBackupManagement' => $baseDir . '/engines/prime-mover-panel/helpers/PrimeMoverBackupManagement.php',

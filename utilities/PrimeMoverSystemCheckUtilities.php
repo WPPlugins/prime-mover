@@ -413,6 +413,7 @@ class PrimeMoverSystemCheckUtilities
     {
         global $wp_filesystem, $wpdb;
         $executable = '';
+        
         $result = $wpdb->get_results("SHOW VARIABLES WHERE Variable_name = 'basedir'", ARRAY_N);
         if ( ! is_array($result) ) {
             return;

@@ -599,6 +599,7 @@ class PrimeMoverProgressHandlers
         if (wp_doing_ajax()) {
             return;
         }
+        
         $blog_id = 1;
         if (is_multisite()) {
             $blog_id = get_current_blog_id();

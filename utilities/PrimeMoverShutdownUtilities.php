@@ -72,7 +72,10 @@ class PrimeMoverShutdownUtilities
         $error_hash_option = $this->getSystemInitialization()->getErrorHashOption();
         $log_option = $error_hash_option . $blog_id;
         
+        $mainsite_blog_id = $this->getSystemInitialization()->getMainSiteBlogId(true);
+        $this->getSystemFunctions()->switchToBlog($mainsite_blog_id);
         delete_option($log_option);
+        $this->getSystemFunctions()->restoreCurrentBlog();        
     }
     
     /**
@@ -186,7 +189,8 @@ class PrimeMoverShutdownUtilities
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        $mainsite_blog_id = $this->getSystemInitialization()->getMainSiteBlogId();
+        
+        $mainsite_blog_id = $this->getSystemInitialization()->getMainSiteBlogId(true);
         $this->getSystemFunctions()->switchToBlog($mainsite_blog_id);
         
         update_option( $hash_option . $blog_id, $error_hash );
