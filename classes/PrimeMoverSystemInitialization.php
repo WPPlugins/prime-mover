@@ -213,9 +213,11 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     public function __construct(PrimeMoverSystemAuthorization $system_authorization)
     {
         $this->system_authorization = $system_authorization;
-        $this->multisite_export_folder = 'prime-mover-export-files';
-        $this->tmp_downloads_folder = 'prime-mover-tmp-downloads';
-        $this->lock_files_folder = 'prime-mover-lock-files';
+        $this->multisite_export_folder = PRIME_MOVER_EXPORT_DIR_SLUG;
+        $this->tmp_downloads_folder = PRIME_MOVER_TMP_DIR_SLUG;
+        $this->lock_files_folder = PRIME_MOVER_LOCK_DIR_SLUG;
+        $this->upload_tmp_path_slug = PRIME_MOVER_IMPORT_DIR_SLUG;
+        
         $this->multisite_export_folder_path = '';
         $this->plugin_uri = PRIME_MOVER_PLUGIN_URI;
         $this->plugin_file = PRIME_MOVER_PLUGIN_FILE;
@@ -247,8 +249,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->css_body_class = 'prime-mover-sites-page';
         $this->is_network_sites = false;
         $this->using_dev_args = false;
-        $this->uploaderidentity = '';
-        $this->upload_tmp_path_slug = 'prime-mover-import-files';
+        $this->uploaderidentity = '';        
         $this->prime_mover_user_understand_mainsite_only = 'prime_mover_user_understand_mainsite_only';
         
         $this->dev_args = [];
@@ -2396,7 +2397,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         } 
         
         if ($forcecreate) {            
-            $media_tmp_file = wp_tempnam();
+            $media_tmp_file = $this->wpTempNam();
         }        
         if ($media_tmp_file) {
             $tmpdir = dirname($media_tmp_file);
@@ -2600,5 +2601,20 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         } else {
             return;
         }
+    }
+    
+    /**
+     * Prime Mover wp_tempnam() version
+     * @param string $filename
+     * @param string $dir
+     * @return string
+     */
+    public function wpTempNam($filename = '', $dir = '')
+    {        
+        if (!$dir) {
+            $dir = trailingslashit(wp_normalize_path($this->getLockFilesFolder()));
+        }
+      
+        return wp_tempnam($filename, $dir);
     }
 }

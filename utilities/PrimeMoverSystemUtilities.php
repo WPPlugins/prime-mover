@@ -121,7 +121,7 @@ class PrimeMoverSystemUtilities
     }
     
     /**
-     * Delete tmp files in tmp directory created by wp_tempnam
+     * Delete tmp files in tmp directory created by PrimeMoverSystemInitialization::wpTempNam()
      * @param string $results
      * @param string $hash
      * @param number $blogid_to_export

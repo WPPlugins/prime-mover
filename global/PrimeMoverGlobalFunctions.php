@@ -90,3 +90,18 @@ if ( !function_exists( 'primeMoverGetUploadsDirectoryInfo' ) ) {
     }
 
 }
+if ( !function_exists( 'primeMoverIsShaString' ) ) {
+    function primeMoverIsShaString( $string = '', $mode = 256 )
+    {
+        if ( !$string ) {
+            return false;
+        }
+        $lengths = [
+            256 => 64,
+            512 => 128,
+        ];
+        $length = $lengths[$mode];
+        return (bool) preg_match( '/^[0-9a-f]{' . $length . '}$/i', $string );
+    }
+
+}

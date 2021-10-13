@@ -517,7 +517,7 @@ class PrimeMoverImporter implements PrimeMoverImport
     protected function createTmpShellFile($extracting_tar = false)
     {
         if ($this->getCliArchiver()->maybeArchiveMediaByShell() && !$extracting_tar) {
-            return wp_tempnam();
+            return $this->getSystemInitialization()->wpTempNam();
         }
     }
     

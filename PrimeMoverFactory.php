@@ -57,13 +57,14 @@ use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCleanUp;
 use Codexonics\PrimeMoverFramework\streams\PrimeMoverDatabaseUtilities;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverFreemiusCompat;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCustomMultisite;
+use wpdb;
 
 if (! defined('ABSPATH')) {
     exit;
 }
 
 /**
- *  Instantiate new plugin object
+ *  Instantiate new plugin object and uninstallation methods.
  */
 class PrimeMoverFactory
 {
@@ -266,18 +267,242 @@ class PrimeMoverFactory
     }
     
     /**
-     * Uninstall must-use plugin cleanup
+     * Uninstall sequence
+     * Only happens when user uninstalls Prime Mover
      */
     public function primeMoverCleanUpOnUninstall()
     {
-        $mu = trailingslashit(WPMU_PLUGIN_DIR) . 'prime-mover-cli-plugin-manager.php';
-        if (! file_exists($mu) ) {
+        if (!current_user_can('delete_plugins')) {
             return;
         }
-        /**
-         * Delete must-use plugin script that comes with Prime Mover
-         */
+        $this->removePluginManagerOnUninstall();
+        $this->removePrimeMoverDirectoriesOnUninstall();
+        $this->removePrimeMoverOptionsInDb();
+    }
+    
+    /**
+     * Delete Prime Mover option
+     * @param string $option
+     * @param number $user_id
+     * @param boolean $network
+     */
+    private function deletePrimeMoverOption($option = '', $user_id = 0, $network = false)
+    {
+        if (in_array($option, ['prime_mover_control_panel_settings', 'prime_mover_backup_auth'])) {
+            return;
+        }
+        if ($user_id) {
+            delete_user_meta($user_id, $option);
+            return;
+        }
+        if ($network) {
+            delete_site_option($option);
+        } else {
+            delete_option($option);
+        }
+        if (primeMoverIsShaString($option)) {
+            if ($network) {
+                delete_site_option($option . '_filename');
+            } else {
+                delete_option($option . '_filename');
+            }
+        }        
+    }
+    
+    /**
+     * Remove Prime Mover options in dB
+     */
+    private function removePrimeMoverOptionsInDb()
+    {
+        global $wpdb;
+        $user_id = get_current_user_id();
+        $user_id = (int)$user_id;
+    
+        foreach ($this->getPrimeMoverHashedOptions($wpdb->options, 'option_name', $wpdb) as $option) {
+            $this->deletePrimeMoverOption($option);
+        }        
+        if (is_multisite()) {
+            foreach ($this->getPrimeMoverHashedOptions($wpdb->sitemeta, 'meta_key', $wpdb) as $option) {
+                $this->deletePrimeMoverOption($option, 0, true);
+            }
+        }      
+        foreach ($this->getPrimeMoverHashedOptions($wpdb->usermeta, 'meta_key', $wpdb, $user_id) as $option) {
+            $this->deletePrimeMoverOption($option, $user_id);
+        } 
+    }
+    
+    /**
+     * Return option query
+     * @param string $field
+     * @param string $table
+     * @return string
+     */
+    private function returnOptionQuery($field = '', $table = '', $user_id = 0)
+    {         
+        $user_id_query = '';
+        $user_id = (int)$user_id;
+        if ($user_id) {
+            $user_id_query = "AND user_id = $user_id";
+        }
+        
+        return "SELECT {$field} FROM {$table}
+        WHERE CHAR_LENGTH({$field}) = 64 {$user_id_query} OR ({$field} LIKE '%prime_mover_%' OR {$field} LIKE '%wprime_%' OR {$field} LIKE '%_filename')";
+    }
+    
+    /**
+     * Get Prime Mover options for uninstallation/cleanup
+     * @param string $table
+     * @param string $field
+     * @param wpdb $wpdb
+     * @param number $user_id
+     * @return array|array
+     */
+    private function getPrimeMoverHashedOptions($table = '', $field = '', wpdb $wpdb, $user_id = 0)
+    {     
+        $valid_tb = [$wpdb->options, $wpdb->usermeta];
+        if (is_multisite()) {
+            $valid_tb[] = $wpdb->sitemeta;
+        }
+        $valid_fields = ['option_name', 'meta_key'];
+        if (!in_array($field, $valid_fields) || !in_array($table, $valid_tb)) {
+            return [];
+        }        
+        
+        $results = $wpdb->get_results($this->returnOptionQuery($field, $table, $user_id), ARRAY_A);                 
+        if (!is_array($results)) {
+            return [];
+        }        
+        return array_filter(wp_list_pluck($results, $field), function($string) {            
+            if (false !== strpos($string, 'wprime_') || false !== strpos($string, 'prime_mover_')) {
+                return true;
+            }             
+            $exploded = false;
+            if (false !== strpos($string, '_filename')) {
+                $exploded = explode("_", $string);
+            }
+            if (is_array($exploded) && isset($exploded[0])) {
+                $string = $exploded[0];
+            }
+            return primeMoverIsShaString($string);
+        });
+    }
+    
+    /**
+     * Remove plugin manager on uninstall
+     */
+    private function removePluginManagerOnUninstall()
+    {
+        $mu = trailingslashit(WPMU_PLUGIN_DIR) . 'prime-mover-cli-plugin-manager.php';
+        if (!file_exists($mu)) {
+            return;
+        }
         unlink($mu);
+    }
+    
+    /**
+     * Remove Prime Mover directories on uninstall
+     */
+    private function removePrimeMoverDirectoriesOnUninstall()
+    {
+        $upload_dir = wp_upload_dir();
+        if (!isset($upload_dir['basedir'])) {
+            return;
+        }
+        global $wp_filesystem;
+        if (!is_object($wp_filesystem)) {
+            return;
+        }
+        $basedir = trailingslashit($upload_dir['basedir']);
+        if (!$basedir) {
+            return;
+        }
+        $this->removePrimeMoverTmpDownloads($basedir, $wp_filesystem);
+        $this->removePrimeMoverLockDir($basedir, $wp_filesystem);
+        $this->removePrimeMoverImportDir($basedir, $wp_filesystem);
+        $this->removePrimeMoverExportDir($basedir, $wp_filesystem);        
+    }
+    
+    /**
+     * Remove Prime Mover import directory on uninstall
+     * @param string $basedir
+     * @param $wp_filesystem
+     */
+    private function removePrimeMoverImportDir($basedir = '', $wp_filesystem = null)
+    {
+        $this->uninstallDir($wp_filesystem, $basedir, PRIME_MOVER_IMPORT_DIR_SLUG);
+    }
+    
+    /**
+     * Remove Prime Mover export dir IF no packages on it.
+     * @param string $basedir
+     * @param $wp_filesystem
+     */
+    private function removePrimeMoverExportDir($basedir = '', $wp_filesystem = null)
+    {
+        $exportdir = wp_normalize_path($basedir . PRIME_MOVER_EXPORT_DIR_SLUG);
+        if (!file_exists($exportdir)) {
+            return;
+        }
+        
+        if ($this->exportDirHasPackage($basedir)) {
+            return;
+        }
+        
+        $this->uninstallDir($wp_filesystem, $basedir, PRIME_MOVER_EXPORT_DIR_SLUG);
+    }
+    
+    /**
+     * Check if default export dir has package before uninstallation
+     * @param string $basedir
+     * @return void|boolean
+     */
+    private function exportDirHasPackage($basedir = '')
+    {
+        $files = list_files($basedir . PRIME_MOVER_EXPORT_DIR_SLUG, 2);
+        if (!is_array($files)) {
+            return;
+        }
+        
+        $output = array_filter($files, function($filename) {            
+            return ('wprime' === strtolower(pathinfo($filename, PATHINFO_EXTENSION)));
+        });
+        
+        return (count($output) > 0);        
+    }
+    
+    /**
+     * Remove Prime Mover tmp download directory
+     * @param string $basedir
+     * @param $wp_filesystem
+     */
+    private function removePrimeMoverTmpDownloads($basedir = '', $wp_filesystem = null)
+    {
+        $this->uninstallDir($wp_filesystem, $basedir, PRIME_MOVER_TMP_DIR_SLUG);
+    }
+    
+    /**
+     * Remove Prime Mover lock directory
+     * @param string $basedir
+     * @param $wp_filesystem
+     */
+    private function removePrimeMoverLockDir($basedir = '', $wp_filesystem = null)
+    {
+        $this->uninstallDir($wp_filesystem, $basedir, PRIME_MOVER_LOCK_DIR_SLUG);
+    }
+    
+    /**
+     * Uninstall directory
+     * @param $wp_filesystem
+     * @param string $basedir
+     * @param string $slug
+     */
+    private function uninstallDir($wp_filesystem = null, $basedir = '', $slug = '')
+    {
+        $dir = wp_normalize_path($basedir . $slug);
+        if (!file_exists($dir)) {
+            return;
+        }
+        $wp_filesystem->delete($dir, true);
     }
 }
 

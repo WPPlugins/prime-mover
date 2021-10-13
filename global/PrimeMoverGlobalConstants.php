@@ -8,7 +8,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('PRIME_MOVER_VERSION', '1.4.1');
+define('PRIME_MOVER_VERSION', '1.4.2');
 define('PRIME_MOVER_PLUGIN_CODENAME', 'Prime Mover');
 define('PRIME_MOVER_BACKUP_MARKUP_VERSION', '1.1.8');
 define('PRIME_MOVER_PLUGIN_PATH', plugin_dir_path(PRIME_MOVER_MAINPLUGIN_FILE));
@@ -19,6 +19,10 @@ define('PRIME_MOVER_WPRIME_CONFIG', 'wprime-config.json');
 define('PRIME_MOVER_WPRIME_CLOSED_IDENTIFIER', 'wprime-readme.txt');
 define('PRIME_MOVER_PLUGIN_UTILITIES_PATH', PRIME_MOVER_PLUGIN_PATH. 'utilities' . DIRECTORY_SEPARATOR);
 define('PRIME_MOVER_THEME_CORE_PATH', get_theme_root());
+define('PRIME_MOVER_EXPORT_DIR_SLUG', 'prime-mover-export-files');
+define('PRIME_MOVER_TMP_DIR_SLUG', 'prime-mover-tmp-downloads');
+define('PRIME_MOVER_LOCK_DIR_SLUG', 'prime-mover-lock-files');
+define('PRIME_MOVER_IMPORT_DIR_SLUG', 'prime-mover-import-files');
 
 if (!defined('PRIME_MOVER_DONT_TRACK_USERIP')) {
     define('PRIME_MOVER_DONT_TRACK_USERIP', true);
@@ -38,6 +42,10 @@ if (!defined('CODEXONICS_ACTIVATE_LICENSE_GUIDE')) {
 
 if (!defined('CODEXONICS_LICENSING_GUIDE')) {
     define('CODEXONICS_LICENSING_GUIDE', 'https://codexonics.com/prime_mover/prime-mover/a-complete-guide-on-using-prime-mover-licenses/');
+}
+
+if (!defined('CODEXONICS_ACTIVATE_PRO_GUIDE')) {
+    define('CODEXONICS_ACTIVATE_PRO_GUIDE', 'https://codexonics.com/prime_mover/prime-mover/faq-how-to-activate-prime-mover-pro/');
 }
 
 if (!defined('CODEXONICS_DOCUMENTATION')) {

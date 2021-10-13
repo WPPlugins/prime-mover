@@ -633,10 +633,18 @@ class PrimeMoverArchiver
             return $ret;
         }
         $rootpath = wp_normalize_path($rootpath);
-        if (!file_exists($filelist) || ! $tar_path || !file_exists($rootpath)) {
-            $ret['error'] = esc_html__("Incorrect WPRIME add directory configuration.", 'prime-mover');
+        if (!file_exists($filelist)) {
+            $ret['error'] = esc_html__("ERROR: Missing file list - unable to add directory to archive.", 'prime-mover');
             return $ret;
-        }        
+        }
+        if (!$tar_path) {
+            $ret['error'] = esc_html__("ERROR: Tar path undefined - unable to add directory to archive.", 'prime-mover');
+            return $ret;
+        }
+        if (!file_exists($rootpath)) {
+            $ret['error'] = esc_html__("ERROR: Missing root path - unable to add directory to archive.", 'prime-mover');
+            return $ret;
+        }
         $handle = fopen($filelist, 'rb');        
         list($list_position, $file_position, $bytes_written, $files_archived, $initialization_vector) = $this->getResumePositions($resume_positions);
         

@@ -3094,12 +3094,7 @@ class PrimeMoverSystemFunctions
      */
     public function isShaString($string = '', $mode = 256)
     {
-        if ( ! $string ) {
-            return false;
-        }
-        $lengths = [256 => 64, 512 => 128];
-        $length = $lengths[$mode];
-        return (bool) preg_match('/^[0-9a-f]{' . $length . '}$/i', $string);
+        return primeMoverIsShaString($string, $mode);
     }
     
     /**

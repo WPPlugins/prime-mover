@@ -665,8 +665,8 @@ class PrimeMoverCLIArchive
         if ( ! $copymediabyshell ) {
             return $ret;
         }
-        $ret['master_tmp_shell_files'] = wp_normalize_path(wp_tempnam());
-        $ret['master_tmp_shell_dirs'] = wp_normalize_path(wp_tempnam());
+        $ret['master_tmp_shell_files'] = wp_normalize_path($this->getSystemInitialization()->wpTempNam());
+        $ret['master_tmp_shell_dirs'] = wp_normalize_path($this->getSystemInitialization()->wpTempNam());
         
         $blog_id = $ret['original_blogid'];
         $values = [$ret['master_tmp_shell_files'], $ret['master_tmp_shell_dirs']];

@@ -1624,7 +1624,7 @@ class PrimeMoverExporter implements PrimeMoverExport
     protected function createTmpShellFile()
     {
         if ($this->getCliArchiver()->maybeArchiveMediaByShell()) {
-            return wp_tempnam();
+            return $this->getSystemInitialization()->wpTempNam();
         }
     }
     

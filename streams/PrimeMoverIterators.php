@@ -53,6 +53,15 @@ class PrimeMoverIterators extends SplHeap
         return $this->getSystemFunctions()->getSystemAuthorization();
     }
     
+    /**
+     * Get system initialization
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization
+     */
+    public function getSystemInitialization()
+    {
+        return $this->getSystemFunctions()->getSystemInitialization();
+    }
+    
      /**
      * Insert items to heap
      * @param SplFixedArray $iterator
@@ -102,7 +111,7 @@ class PrimeMoverIterators extends SplHeap
         }
         $mode = 'wb';
         if (empty($ret['copymedia_shell_tmp_list'])) {
-            $tmpfname = wp_tempnam();
+            $tmpfname = $this->getSystemInitialization()->wpTempNam();
         } else {
             $tmpfname = $ret['copymedia_shell_tmp_list'];
             $mode = 'ab';

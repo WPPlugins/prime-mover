@@ -404,8 +404,8 @@ class PrimeMoverUserUtilities
     {
         if (isset($ret['user_import_tmp_log']) ) {
             $tmp = $ret['user_import_tmp_log'];
-        } else {
-            $tmp = wp_tempnam();
+        } else {            
+            $tmp = $this->getSystemInitialization()->wpTempNam();
             $ret['user_import_tmp_log'] = $tmp;
         } 
         
@@ -554,7 +554,7 @@ class PrimeMoverUserUtilities
         $user_meta_tmp = '';
         $db_encryption_key = $this->getSystemInitialization()->getDbEncryptionKey();
         if ($user_meta_timeout) {
-            $user_meta_tmp = wp_tempnam();            
+            $user_meta_tmp = $this->getSystemInitialization()->wpTempNam();            
             $encoded_metas = apply_filters('prime_mover_force_encrypt_data', json_encode($user_array));
             $user_meta_written = $this->getSystemFunctions()->filePutContentsAppend($user_meta_tmp, $encoded_metas . PHP_EOL);             
         }

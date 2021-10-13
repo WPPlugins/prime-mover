@@ -18,7 +18,7 @@ class PrimeMoverPHPCoreFunctionDependencies
      * Required core extensions
      * @var array
      */
-    private $required_extensions = array('mbstring', 'pdo_mysql');
+    private $required_extensions = array('mbstring', 'pdo_mysql', 'ctype');
     
     /**
      * Missing functions

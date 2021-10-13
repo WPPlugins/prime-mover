@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.8
 Requires PHP: 5.6
-Stable tag: 1.4.1
+Stable tag: 1.4.2
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -101,6 +101,14 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.4.2 =
+
+* Fixed: Export file lists gets deleted by hosts.
+* Fixed: Complete uninstallation procedures.
+* Fixed: Missing required ctype PHP extension dependency.
+* Fixed: Search and replace issue with binary data.
+* Usability: Added link to activate PRO version on account page.
+
 = 1.4.1 =
 
 * Feature: Added support for multisites that don't use main site as blog ID 1.
@@ -116,13 +124,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Improved compatibility with Managed WordPress hosting setups.
 * Fixed: Performance issues during package upload.
 * Fixed: Unable to complete package upload due to third party plugin conflicts.
-
-= 1.3.9 =
-
-* Fixed: Issues with package download due to SSL mixed content issues.
-* Fixed: Incorrect ABSPATH computation in export.
-* Fixed: Incompatibility issues with sites using custom wp-content directory.
-* Fixed: Incompatibility issues with sites using custom uploads directory.
-* Fixed: Incompatibility issues with WordPress installed on its own different directory.
 
 See the previous changelogs in changelog.txt.

@@ -66,6 +66,10 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
         'numeric'       
     ];
     
+    private static $binary_types = [
+        'binary'
+        ];
+    
     /**
      * Get num types
      * @return string[]
@@ -73,6 +77,15 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
     private static function getNumTypes()
     {
         return self::$num_types;
+    }
+    
+    /**
+     * Get binary types
+     * @return string[]
+     */
+    private static function getBinaryTypes()
+    {
+        return self::$binary_types;
     }
     
     /**
@@ -151,7 +164,11 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
             }
             $columns[$column['Field']] = $primary_key;
             if ($primary_key) {
-                $primary_keys[$column['Field']] = self::isNumericPrimaryKey($column);
+                if (self::isBinaryPrimaryKey($column)) {
+                    $primary_keys[$column['Field']] = 'bin';
+                } else {
+                    $primary_keys[$column['Field']] = self::isNumericPrimaryKey($column);
+                }                
             }
         }
         
@@ -164,6 +181,33 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
         
         return [$columns, $primary_keys, $ret];
     }
+ 
+    /**
+     * Checks if primary key is binary in nature
+     * @param array $colType
+     * @return boolean
+     */
+    private static function isBinaryPrimaryKey($colType = [])
+    {
+        $datatype = self::parseDataType($colType);          
+        return (in_array($datatype, self::getBinaryTypes()));
+    }
+    
+    /**
+     * Parse data type
+     * @param array $colType
+     * @return string
+     */
+    private static function parseDataType($colType = [])
+    {
+        $colParts = explode(" ", $colType['Type']);
+        if ($fparen = strpos($colParts[0], "(")) {
+            $datatype = substr($colParts[0], 0, $fparen);
+        } else {
+            $datatype = $colParts[0];
+        }
+        return $datatype;
+    }
     
     /**
      * Checks if primary key is numeric in nature
@@ -172,13 +216,7 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
      */
     private static function isNumericPrimaryKey($colType = [])
     {        
-        $colParts = explode(" ", $colType['Type']);        
-        if ($fparen = strpos($colParts[0], "(")) {
-            $datatype = substr($colParts[0], 0, $fparen);
-        } else {
-            $datatype = $colParts[0];
-        }        
-        
+        $datatype = self::parseDataType($colType);        
         return (in_array($datatype, self::getNumTypes()));
     }
   
@@ -374,8 +412,8 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
         $elapsed = microtime(true) - $start_time;        
         $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, 'searchAndReplace');        
         if ($elapsed > $retry_timeout) {
-            do_action('prime_mover_log_processed_events', "Retry search replace after $elapsed seconds elapsed time with the following parameters : " , $ret['blog_id'], 'import', 'doRetrySearchReplace', 'PrimeMoverSearchReplace');
-            do_action('prime_mover_log_processed_events', $ret , $ret['blog_id'], 'import', 'doRetrySearchReplace', 'PrimeMoverSearchReplace');
+            do_action('prime_mover_log_processed_events', "Retry search replace after $elapsed seconds elapsed time with the following parameters : " , $ret['blog_id'], 'import', 'isTimeOut', 'PrimeMoverSearchReplace');
+            do_action('prime_mover_log_processed_events', $ret , $ret['blog_id'], 'import', 'isTimeOut', 'PrimeMoverSearchReplace');
             return true;
         }        
         return false;
@@ -413,15 +451,15 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
      */
     private static function generateSelectSql($colList = '', $table = '', $start = 0, $offset = 0, $ret = [], $left_off = [], $tbl_primary_keys = [], $primary_keys = [], $dbh)
     {               
-        if (empty($tbl_primary_keys)) {            
+        if (empty($tbl_primary_keys)) {  
             $sql = sprintf("SELECT {$colList} FROM `%s` LIMIT %d, %d", $table, $start, $offset);            
             return $sql;
         } 
         
         $where = self::generateWhereToSeekCondition($left_off, $table, $primary_keys, $dbh);
-        $orderby = self::generateOrderByClause($tbl_primary_keys); 
+        $orderby = self::generateOrderByClause($tbl_primary_keys);        
+        $sql = @sprintf("SELECT {$colList} FROM `%s` {$where} {$orderby} LIMIT %d", $table, $offset);    
         
-        $sql = sprintf("SELECT {$colList} FROM `%s` {$where} {$orderby} LIMIT %d", $table, $offset);    
         return $sql;
     }
 
@@ -518,9 +556,10 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
      * @param array $ret
      * @param array $tbl_primary_keys
      * @param string $table
+     * @param array $primary_keys
      * @return array[]
      */
-    private static function getLeftOffToResume($resume_mode = false, $ret = [], $tbl_primary_keys = [], $table = '')
+    private static function getLeftOffToResume($resume_mode = false, $ret = [], $tbl_primary_keys = [], $table = '', $primary_keys = [])
     {
         $left_off = [];
         if (empty($tbl_primary_keys)) {
@@ -529,6 +568,7 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
         
         if ($resume_mode && isset($ret['ongoing_src_rplc_leftoff'])) {
             $left_off = $ret['ongoing_src_rplc_leftoff'];
+            $left_off = self::maybeDecodeBinaryLeftOff($left_off, $table, $primary_keys);
             unset($ret['ongoing_src_rplc_leftoff']);            
             
         } else {
@@ -541,8 +581,36 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
         
         self::setLeftOff(null);          
         return [$left_off, $ret];
+    }  
+    
+    /**
+     * Maybe decode binary left off data
+     * @param array $left_off
+     * @param string $table
+     * @param array $primary_keys
+     * @return array
+     */
+    private static function maybeDecodeBinaryLeftOff($left_off = [], $table = '', $primary_keys = [])
+    {
+        if (!isset($left_off[$table])) {
+            return $left_off;
+        }
+        
+        $left_off_data = $left_off[$table];        
+        foreach ($left_off_data as $field => $value) {
+            if (empty($primary_keys[$field])) {
+               continue;
+            }
+            if ('bin' !== $primary_keys[$field]) {
+                continue;
+            }
+            
+            $left_off[$table][$field] = base64_decode($value);
+        }
+        
+        return $left_off;        
     }
-  
+    
     /**
      * Do search and replace
      * @param resource $dbh
@@ -584,8 +652,11 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
                     list($resume_mode, $ret, $start) = self::getResumeMode($ret, $page, $page_size, $table);                    
                     $current_row = self::getAdjustedCurrentRow($resume_mode, $start, $current_row);
                     
-                    list($left_off, $ret) = self::getLeftOffToResume($resume_mode, $ret, $tbl_primary_keys, $table);
-                    $sql = self::generateSelectSql('*', $table, $start, $offset, $ret, $left_off, $tbl_primary_keys, $primary_keys, $dbh);                       
+                    list($left_off, $ret) = self::getLeftOffToResume($resume_mode, $ret, $tbl_primary_keys, $table, $primary_keys);
+                    $sql = self::generateSelectSql('*', $table, $start, $offset, $ret, $left_off, $tbl_primary_keys, $primary_keys, $dbh); 
+                    if (empty($sql)) {
+                        continue;
+                    }
                     $data = self::getRowsDataFromDb($ret, $sql, $dbh);
                                       
                     list($datacount, $monitornumrows) = self::initializeTotalDataCount($data);
@@ -607,7 +678,7 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
                     
                     @mysqli_free_result($data);                     
                     if ($is_already_timeout) {
-                        return self::doRetrySearchReplace($page, $pages, $tables, $key, $importer, $ret, $total_rows_processed, $current_row);       
+                        return self::doRetrySearchReplace($page, $pages, $tables, $key, $importer, $ret, $total_rows_processed, $current_row, $primary_keys, $table);       
                     }              
                 }                 
                 list($tables, $ret) = self::unSetTables($tables, $key, $table, $ret);
@@ -757,10 +828,12 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
      * @param array $ret
      * @param number $total_rows_processed
      * @param number $current_row
+     * @param array $primary_keys
+     * @param string $table
      * @return string
      * @codeCoverageIgnore
      */
-    private static function doRetrySearchReplace($page = 0, $pages = 0, $tables = [], $key = 0, PrimeMoverImporter $importer, $ret = [], $total_rows_processed = 0, $current_row = 0)
+    private static function doRetrySearchReplace($page = 0, $pages = 0, $tables = [], $key = 0, PrimeMoverImporter $importer, $ret = [], $total_rows_processed = 0, $current_row = 0, $primary_keys = [], $table = '')
     {        
         $ret['ongoing_srch_rplc_page_to_resume'] = $page;        
         if ($current_row) {
@@ -789,11 +862,58 @@ final class PrimeMoverSearchReplace extends DupxUpdateEngine
         $ret['ongoing_srch_rplc_rows_processed'] = $total_rows_processed;       
         
         $left_off = self::getLeftOff();
+        $left_off = self::maybeEncodeBinaryLeftOff($left_off, $primary_keys, $table);
         if (is_array($left_off) && !empty($left_off)) {
             $ret['ongoing_src_rplc_leftoff'] = $left_off; 
         }
         
         return $ret;
+    }
+    
+    /**
+     * Maybe encode binary left off data
+     * @param array $left_off
+     * @param array $primary_keys
+     * @param string $table
+     * @return array
+     */
+    private static function maybeEncodeBinaryLeftOff($left_off = [], $primary_keys = [] , $table = '')
+    {
+        if (!is_array($left_off)) {
+            return $left_off;
+        }
+        
+        if (empty($left_off)) {
+            return $left_off;
+        }
+        
+        if (!isset($left_off[$table])) {
+            return $left_off;
+        }
+        
+        $left_off_val = $left_off[$table];
+        if (!is_array($left_off_val)) {
+            return $left_off;
+        }
+        if (empty($left_off_val)) {
+            return $left_off;
+        }
+        
+        foreach ($left_off_val as $field => $value) {
+            if (empty($primary_keys[$field])) {
+                continue;
+            }
+            
+            $field_type = $primary_keys[$field];
+            if ('bin' !== $field_type) {
+                continue;
+            }
+            
+            $encoded = base64_encode($value);
+            $left_off[$table][$field] = $encoded;
+        }
+        
+        return $left_off;
     }
     
     /**
