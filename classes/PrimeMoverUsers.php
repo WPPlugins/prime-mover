@@ -28,6 +28,7 @@ class PrimeMoverUsers
     private $user_utilities;
     private $is_exporting_user;
     private $left_off;
+    private $core_user_metas;
     
     /**
      * Constructor
@@ -38,8 +39,41 @@ class PrimeMoverUsers
         $this->user_utilities = $user_utilities;   
         $this->is_exporting_user = false;
         $this->left_off = 0;
+        $this->core_user_metas = [
+            'dashboard_quick_press_last_post_id',
+            'user-settings',
+            'user-settings-time',
+            'media_library_mode'            
+        ];
+        
+        $this->plugin_user_metas = [
+            'yoast_notifications',
+            'metronet_avatar_override',
+            'woocommerce_product_import_mapping',
+            'tablepress_user_options',
+            'elementor_connect_common_data',
+            'metronet_post_id',
+            'metronet_image_id'
+        ];
     }   
     
+    /**
+     * Get plugin metas
+     * @return string[]
+     */
+    public function getPluginUserMetas()
+    {
+        return $this->plugin_user_metas;
+    }
+    
+    /**
+     * Get core metas
+     * @return string[]
+     */
+    public function getCoreUserMetas()
+    {
+        return $this->core_user_metas;
+    }
     /**
      * Check if we are exporting user
      * @return boolean
@@ -84,15 +118,71 @@ class PrimeMoverUsers
     {
         add_filter('prime_mover_filter_user_metas', [$this, 'changeUserCapToCorrectPrefix'], 10, 3);
         add_filter('prime_mover_filter_user_metas', [$this, 'changeOtherUserMetaPrefixesToCorrectPrefix'], 20, 3);
-        add_action('prime_mover_after_user_export', [$this, 'writeSpecialUserMetasToJson'], 10, 1);     
-        
+        add_filter('prime_mover_filter_user_metas', [$this, 'removeRedundantUserMetas'], 999, 3);
+                   
         add_filter('prime_mover_after_user_meta_import', [$this, 'correctUserCapAfterMetaImport'], 10, 6);        
         add_filter('prime_mover_after_user_meta_import', [$this, 'correctOtherUserMetaPrefixes'], 20, 6);
         add_action('wp_loaded', [$this, 'maybeSaveUserTaxonomy']);  
         
         add_filter('prime_mover_tables_for_replacement', [$this, 'excludeUsersTableSrchReplace'], 10, 1);
         add_filter('prime_mover_excluded_meta_keys', [$this, 'excludeAdministratorCapKeys'], 99, 3);
+        add_action('prime_mover_after_user_export', [$this, 'writeSpecialUserMetasToJson'], 10, 1);  
     }   
+
+    /**
+     * One shot loop to fix all redundant user metas
+     * This improves user import perfornance and fixes capability isues.
+     * @param array $user_meta
+     * @param array $ret
+     * @param number $blog_id
+     * @return array
+     * Hooked to `prime_mover_filter_user_metas`
+     */
+    public function removeRedundantUserMetas($user_meta = [], $ret = [], $blog_id = 0)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return $user_meta;
+        }
+        
+        if (empty($ret['randomizedbprefixstring']) || ! $blog_id) {
+            return $user_meta;
+        }
+        $target_prefix = $ret['randomizedbprefixstring'];
+        $target = $this->getUserUtilities()->getUserCapabilityMetas($target_prefix);
+        if (empty($target)) {
+            return $user_meta;
+        }
+        
+        list($target_cap_prefix, $target_level_prefix) = $target;   
+        foreach(array_keys($user_meta) as $key) {
+            if (!isset($user_meta[$key][0])) {
+                continue;
+            }            
+            if ($this->getSystemFunctions()->endsWith($key, '_capabilities') && $key !== $target_cap_prefix && is_serialized($user_meta[$key][0])) {
+                unset($user_meta[$key]);
+            }  
+            if  ($this->getSystemFunctions()->endsWith($key, '_user_level') && $key !== $target_level_prefix && (ctype_digit(strval($user_meta[$key][0])))) {
+                unset($user_meta[$key]);
+            }
+            foreach ($this->getCoreUserMetas() as $coremeta) {
+                if (($this->getSystemFunctions()->endsWith($key, '_' . $coremeta) && $key !== $target_prefix . $coremeta)) {
+                    unset($user_meta[$key]);
+                }                 
+            }
+            
+            foreach ($this->getPluginUserMetas() as $plugin_usermeta) {
+                if (($this->getSystemFunctions()->endsWith($key, '_' . $plugin_usermeta) && $key !== $target_prefix . $plugin_usermeta)) {
+                    unset($user_meta[$key]);
+                }
+            }
+            
+            if (primeMoverIsShaString($key) && is_serialized($user_meta[$key][0])) {
+                unset($user_meta[$key]);
+            }  
+        } 
+        
+        return $user_meta;
+    }
     
     /**
      * Exclude administrator capability keys from restore

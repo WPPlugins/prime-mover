@@ -398,11 +398,11 @@ class PrimeMoverDownloadUtilities
      */
     protected function maybeSymlinkDownload($original_path = '', $blog_id = 0, $input_server = [])
     {
-        if ( ! $original_path || ! $blog_id ) {
+        if (!$original_path || !$blog_id ) {
             return false;
         }
         
-        if ( ! empty($input_server['HTTP_X_PRIME_MOVER_DOMAIN']) || ! empty($input_server['HTTP_X_PRIME_MOVER_AUTHORIZATION']) ) {
+        if (!empty($input_server['HTTP_X_PRIME_MOVER_DOMAIN']) || !empty($input_server['HTTP_X_PRIME_MOVER_AUTHORIZATION']) ) {
             return false;
         }
         
@@ -410,7 +410,7 @@ class PrimeMoverDownloadUtilities
         $tmp_downloads_dir = $this->getSystemInitialization()->getTmpDownloadsFolder();
         $tmp_downloads_url = $this->getSystemInitialization()->getTmpDownloadsUrl();
         
-        if ( ! $tmp_downloads_dir || ! $tmp_downloads_url) {
+        if (!$tmp_downloads_dir || !$tmp_downloads_url) {
             return false;
         }
         
@@ -422,10 +422,11 @@ class PrimeMoverDownloadUtilities
         $linkfile = $tmp_downloads_dir . $unique_filename;
         $linkurl = $tmp_downloads_url . $unique_filename;
         
-        if ( ! $this->getSystemFunctions()->nonCachedFileExists($original_path) || ! $this->getSystemFunctions()->nonCachedFileExists($tmp_downloads_dir)) {
+        if (!$this->getSystemFunctions()->nonCachedFileExists($original_path) || !$this->getSystemFunctions()->nonCachedFileExists($tmp_downloads_dir)) {
             return false;
         }
-        if ( ! function_exists('symlink')) {
+        if (!function_exists('symlink')) {
+            do_action('prime_mover_log_processed_events', 'Cannot stream using symlink method - LIMITATION : PHP symlink function does not exists.', $blog_id, 'common', __FUNCTION__, $this);
             return false;
         }
         
@@ -433,15 +434,50 @@ class PrimeMoverDownloadUtilities
         $result = @symlink($original_path, $linkfile);
         
         if (false === $result) {
+            do_action('prime_mover_log_processed_events', 'Cannot stream using symlink method - LIMITATION : Unable to create symlink to target file.', $blog_id, 'common', __FUNCTION__, $this);
             return false; 
         }        
         
         if (false === $this->validateDownloadSymlink($linkfile, $original_path)) {
+            do_action('prime_mover_log_processed_events', 'Cannot stream using symlink method - LIMITATION : symlink validation is false.', $blog_id, 'common', __FUNCTION__, $this);
+            return false;
+        }
+        
+        if (false === $this->isSymlinkPubliclyAccessible($linkurl)) {
+            do_action('prime_mover_log_processed_events', 'Cannot stream using symlink method - LIMITATION : public symlink URL forbidden by host.', $blog_id, 'common', __FUNCTION__, $this);
             return false;
         }
         
         do_action('prime_mover_log_processed_events', 'Stream download request using symlink method.', $blog_id, 'common', __FUNCTION__, $this);
         return $linkurl;        
+    }
+    
+    /**
+     * Checks if symlink is publicly accessible
+     * It's possible a symlink could be created, readable and still valid.
+     * Yet not publicly accessible e.g. 403 forbidden when accessing the URL.
+     * @param string $linkurl
+     * @return boolean
+     */
+    protected function isSymlinkPubliclyAccessible($linkurl = '')
+    {
+        $readable = false;
+        $opts = [
+            "ssl"=> [
+                "verify_peer" => false,
+                "verify_peer_name" => false,
+            ],
+        ];
+        if ($this->getSystemFunctions()->iniGet('allow_url_fopen')) {           
+            $readable = $this->getSystemFunctions()->fOpen($linkurl, "rb", false, $opts);
+        }
+        if (false === $readable) {            
+            return false;
+        }
+        if ($this->getSystemFunctions()->isResource($readable)) {
+            $this->getSystemFunctions()->fClose($readable);
+        }
+        return true;
     }
     
     /**

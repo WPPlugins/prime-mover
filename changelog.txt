@@ -2,6 +2,14 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.4.0 =
+
+* Fixed: Runtime error with theme import for nested themes.
+* Fixed: Removed dependency with writable WordPress root directory.
+* Fixed: Improved compatibility with Managed WordPress hosting setups.
+* Fixed: Performance issues during package upload.
+* Fixed: Unable to complete package upload due to third party plugin conflicts.
+
 = 1.3.9 =
 
 * Fixed: Issues with package download due to SSL mixed content issues.

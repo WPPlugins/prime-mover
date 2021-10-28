@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.8
 Requires PHP: 5.6
-Stable tag: 1.4.2
+Stable tag: 1.4.3
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -101,6 +101,13 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.4.3 =
+
+* Fixed: 403 forbidden error when downloading exported packages.
+* Fixed: Performance issues on user meta import.
+* Fixed: Redundant user metas imported.
+* Fixed: Overwritten user level and capabilities during import.
+
 = 1.4.2 =
 
 * Fixed: Export file lists gets deleted by hosts.
@@ -116,13 +123,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Restore hang on user import due to overwritten administrator caps.
 * Fixed: Issue on search and replace related to domain name.
 * Usability: Refactored main plugin file for code readability.
-
-= 1.4.0 =
-
-* Fixed: Runtime error with theme import for nested themes.
-* Fixed: Removed dependency with writable WordPress root directory.
-* Fixed: Improved compatibility with Managed WordPress hosting setups.
-* Fixed: Performance issues during package upload.
-* Fixed: Unable to complete package upload due to third party plugin conflicts.
 
 See the previous changelogs in changelog.txt.

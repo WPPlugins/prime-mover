@@ -3497,4 +3497,81 @@ class PrimeMoverSystemFunctions
         
         return false;        
     }
+    
+    /**
+     * ini_get wrapper
+     * @param string $directive
+     * @return boolean|string
+     */
+    public function iniGet($directive = '')
+    {
+        if (!$directive) {
+            return false;
+        }
+        
+        return ini_get($directive);
+    }
+    
+    /**
+     * fopen wrapper
+     * @param string $path
+     * @param string $mode
+     * @param boolean $include_path
+     * @param array $context_options
+     * @return boolean|resource
+     */
+    public function fOpen($path = '', $mode = "rb", $include_path = false, $context_options = [])
+    {
+        if (!$path || !$mode) {
+            return false;
+        }
+        
+        if (empty($context_options)) {
+            return @fopen($path, $mode, $include_path);
+        } else {
+            return @fopen($path, $mode, $include_path, stream_context_create($context_options));
+        }
+    }
+    
+    /**
+     * is_resource wrapper
+     * @param resource $readable
+     * @return boolean
+     */
+    public function isResource($readable = null)
+    {
+        if (!$readable) {
+            return false;
+        }
+        
+        return is_resource($readable);
+    }
+    
+    /**
+     * Check if string end with $test
+     * @param string $string
+     * @param string $test
+     * @return boolean
+     * Credits: https://stackoverflow.com/questions/619610/whats-the-most-efficient-test-of-whether-a-php-string-ends-with-another-string
+     */
+    public function endsWith($string = '', $test = '') {
+        $strlen = strlen($string);
+        $testlen = strlen($test);
+        if ($testlen > $strlen) return false;
+        return substr_compare($string, $test, $strlen - $testlen, $testlen) === 0;
+    }
+    
+    /**
+     * fclose wrapper
+     * @param resource $handle
+     * @return boolean
+     */
+    public function fClose($handle = null)
+    {
+        if (!is_resource($handle)) {
+            return false;    
+        }
+        
+        return @fclose($handle);
+    }
 }
