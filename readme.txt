@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.8
 Requires PHP: 5.6
-Stable tag: 1.4.3
+Stable tag: 1.4.4
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -101,6 +101,17 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.4.4 =
+
+* Fixed: All third party plugins conflict during restoration process.
+* Fixed: Performance issues on file logging causing crash in export/restore process.
+* Fixed: Search and replace issue on custom multisites.
+* Fixed: Generic URL scheme search and replace issue.
+* Fixed: Stuck restoration process due to missing user role on import.
+* Fixed: Search and replace issue when moving site to single-site subdirectory.
+* Fixed: PHP notices on constant already defined.
+* Fixed: Redundant Prime Mover plugin activation during restore.
+
 = 1.4.3 =
 
 * Fixed: 403 forbidden error when downloading exported packages.
@@ -115,13 +126,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Missing required ctype PHP extension dependency.
 * Fixed: Search and replace issue with binary data.
 * Usability: Added link to activate PRO version on account page.
-
-= 1.4.1 =
-
-* Feature: Added support for multisites that don't use main site as blog ID 1.
-* Feature: Added support for multisites that uses different DOMAIN_CURRENT_SITE site from the main site.
-* Fixed: Restore hang on user import due to overwritten administrator caps.
-* Fixed: Issue on search and replace related to domain name.
-* Usability: Refactored main plugin file for code readability.
 
 See the previous changelogs in changelog.txt.

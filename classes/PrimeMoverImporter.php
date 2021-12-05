@@ -1722,14 +1722,35 @@ class PrimeMoverImporter implements PrimeMoverImport
                     $wpdb->query($rename_query);
                 }
                 
-                if ($options_table === $new_table_name) {   
+                if ($options_table === $new_table_name) {                      
                     $this->renameSomeOptions($ret, $blog_id);
+                    $this->maybeRestoreDefaultUserRole($blog_id);
                     $deactivated_plugins = $this->getSystemFunctions()->activatePrimeMoverPluginOnly($blog_id);
                     
                     do_action('prime_mover_log_processed_events', 'Successfully renamed new options table.', $blog_id, 'import', __FUNCTION__, $this);
                     do_action('prime_mover_log_processed_events', "Re-deactivated plugins status is : $deactivated_plugins", $blog_id, 'import', __FUNCTION__, $this);
                 }                
             }
+        }
+    }
+    
+    /**
+     * Restore default user role if imported is not setting it.
+     * @param number $blog_id
+     */
+    protected function maybeRestoreDefaultUserRole($blog_id = 0)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || is_multisite()) {
+            return;
+        }
+        $current_user_id = get_current_user_id();
+        $db_prefix = $this->getSystemFunctions()->getDbPrefixOfSite(1);
+        $current_role_option = $db_prefix . 'user_roles';
+        wp_cache_delete('alloptions', 'options');
+        if (!$this->getSystemFunctions()->getOption($current_role_option)) {
+            $this->getSystemFunctions()->updateOption($current_role_option, get_user_meta($current_user_id, $this->getSystemInitialization()->getDefaultUserRole(), true)); 
+            delete_user_meta($current_user_id, $this->getSystemInitialization()->getDefaultUserRole());
+            do_action('prime_mover_log_processed_events', 'Imported options does not have user role set. Emergency restoration of default user role to avoid breaking restore process.', $blog_id, 'import', __FUNCTION__, $this);
         }
     }
     
@@ -1795,9 +1816,10 @@ class PrimeMoverImporter implements PrimeMoverImport
         $this->getSystemFunctions()->switchToBlog($blogid_to_import);
         $this->getSystemFunctions()->maybeForceDeleteOptionCaches('active_plugins', true, false);
         
-        $active_plugins = get_option('active_plugins', []);
+        $active_plugins = $this->getSystemFunctions()->getOption('active_plugins', []);
         global $wp_filesystem;
         $active_plugins_keys = array_keys($source_site_active_plugins);
+        
         foreach ($active_plugins_keys as $plugin) {
             if (empty($plugin)) {
                 continue;
@@ -1817,7 +1839,7 @@ class PrimeMoverImporter implements PrimeMoverImport
             }
         }
         
-        update_option('active_plugins', $active_plugins);
+        $this->getSystemFunctions()->updateOption('active_plugins', $active_plugins);
         $this->getSystemFunctions()->restoreCurrentBlog();
         
         do_action('prime_mover_after_db_processing', $ret, $blogid_to_import);

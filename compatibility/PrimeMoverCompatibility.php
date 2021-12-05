@@ -446,7 +446,7 @@ class PrimeMoverCompatibility
         $network_active = false;
         $plugin_active = false;
         
-        if (is_plugin_active_for_network($plugin)) {
+        if ($this->getSystemFunctions()->isPluginActive($plugin, true)) {
             $network_active = true;
             $plugin_active = true;
         }
@@ -454,7 +454,7 @@ class PrimeMoverCompatibility
         $mainsite_id = $this->getSystemInitialization()->getMainSiteBlogId(true);
         $this->getSystemFunctions()->switchToBlog($mainsite_id);
      
-        if (is_plugin_active($plugin)) {
+        if ($this->getSystemFunctions()->isPluginActive($plugin)) {
             $plugin_active = true;
         }
         
@@ -465,7 +465,7 @@ class PrimeMoverCompatibility
             $network_deactivate = null;
         }
         if ($plugin_active) {
-            deactivate_plugins($plugin, true, $network_deactivate);
+            $this->getSystemFunctions()->deactivatePlugins($plugin, true, $network_deactivate);
             $deactivate_called = true;
         }        
         
@@ -774,17 +774,17 @@ class PrimeMoverCompatibility
      */
     public function deactivateReallySimpleSSLNonSecureSite($ret = [], $blog_id = 0)
     {
-        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
         $this->getSystemFunctions()->switchToBlog($blog_id);
         $active_plugins = $this->getSystemFunctions()->getActivatedPlugins();
-        if ( ! is_array( $active_plugins ) ) {
+        if (!is_array( $active_plugins ) ) {
             return;
         }
         foreach ($active_plugins as $plugin) {
-            if (false !== strpos($plugin, 'rlrsssl-really-simple-ssl.php') && ! is_ssl() ) {
-                deactivate_plugins($plugin, true);
+            if (false !== strpos($plugin, 'rlrsssl-really-simple-ssl.php') && !is_ssl() ) {
+                $this->getSystemFunctions()->deactivatePlugins($plugin, true);
             }
         }
         $this->getSystemFunctions()->restoreCurrentBlog();

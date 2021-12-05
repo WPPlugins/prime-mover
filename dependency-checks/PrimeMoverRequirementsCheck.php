@@ -170,6 +170,7 @@ class PrimeMoverRequirementsCheck
         if ( defined( 'PRIME_MOVER_MAINPLUGIN_FILE' ) ) {
             $this->handleDeactivateStatus();
             $plugin_basename = plugin_basename(PRIME_MOVER_MAINPLUGIN_FILE);
+            
             deactivate_plugins($plugin_basename);
         }
     }

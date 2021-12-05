@@ -482,9 +482,10 @@ class PrimeMoverFreemiusCompat
         if (!$file) {
             return false;
         }
-        if (is_multisite() && is_plugin_active_for_network($file)) {
+        
+        if (is_multisite() && $this->getSystemFunctions()->isPluginActive($file, true)) {
             return true;
-        } elseif (is_plugin_active($file)) {
+        } elseif ($this->getSystemFunctions()->isPluginActive($file)) {
             return true;
         }
         return false;

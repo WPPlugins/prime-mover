@@ -187,7 +187,7 @@ class PrimeMoverSystemCheckUtilities
 
         foreach ($active_plugins as $k => $active_plugin) {           
             if ( ! in_array($active_plugin, $source_activated )) {
-                deactivate_plugins($active_plugin, true, false);
+                $this->getSystemFunctions()->deactivatePlugins($active_plugin, true, false);
             }
         }        
         $this->getSystemFunctions()->restoreCurrentBlog();
@@ -659,14 +659,14 @@ class PrimeMoverSystemCheckUtilities
             $this->maybeTestSlowCopy($source_id, $blog_id);
             $filename = (string)$filename;
             if ( in_array( $filename, $skip_list, true ) ) {
-                do_action('prime_mover_log_processed_events', "$filename is in skip list, skipping copy.", $blog_id, 'import', __FUNCTION__, $this, true);
+                do_action('prime_mover_log_processed_events', "$filename is in skip list, skipping copy.", $blog_id, 'import', __FUNCTION__, $this);
                 $ret['copydir_processed']++;
                 continue;
             }
             if ( 'f' == $fileinfo['type'] ) {                
                 $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
                 if (in_array($ext, $excluded_filetypes, true)) {
-                    do_action('prime_mover_log_processed_events', "$ext is skip extensions, skipping copy.", $blog_id, 'import', __FUNCTION__, $this, true);
+                    do_action('prime_mover_log_processed_events', "$ext is skip extensions, skipping copy.", $blog_id, 'import', __FUNCTION__, $this);
                     $ret['copydir_processed']++;
                     continue;
                 }             
@@ -690,7 +690,7 @@ class PrimeMoverSystemCheckUtilities
                     
                 } elseif (false === $processfile) {
                     
-                    do_action('prime_mover_log_processed_events', 'ERROR copying file ' . $from . $filename . ", retrying with improved permissions.", $blog_id, 'import', __FUNCTION__, $this, true);
+                    do_action('prime_mover_log_processed_events', 'ERROR copying file ' . $from . $filename . ", retrying with improved permissions.", $blog_id, 'import', __FUNCTION__, $this);
                     $wp_filesystem->chmod( $to . $filename, FS_CHMOD_FILE );
                     if ( ! $this->processFile(
                         $from . $filename,
@@ -703,7 +703,7 @@ class PrimeMoverSystemCheckUtilities
                         $ret
                         )) {
                             
-                        do_action('prime_mover_log_processed_events', 'STILL HAVING ERROR copying file ' . $from . $filename . " , bailing out.", $blog_id, 'import', __FUNCTION__, $this, true);
+                        do_action('prime_mover_log_processed_events', 'STILL HAVING ERROR copying file ' . $from . $filename . " , bailing out.", $blog_id, 'import', __FUNCTION__, $this);
                         return new WP_Error( 'copy_failed_copy_dir', __( 'Could not copy file.' ), $to . $filename );
                     }
                 } else {
@@ -714,7 +714,7 @@ class PrimeMoverSystemCheckUtilities
             } elseif ( 'd' == $fileinfo['type'] ) {
                 if ( ! $wp_filesystem->is_dir( $to . $filename ) ) {
                     if ( ! $wp_filesystem->mkdir( $to . $filename, FS_CHMOD_DIR ) ) {                        
-                        do_action('prime_mover_log_processed_events', 'ERROR: Unable to create directory: ' . $to . $filename . " as requisite for copying, bail out.", $blog_id, 'import', __FUNCTION__, $this, true);
+                        do_action('prime_mover_log_processed_events', 'ERROR: Unable to create directory: ' . $to . $filename . " as requisite for copying, bail out.", $blog_id, 'import', __FUNCTION__, $this);
                         return new WP_Error( 'mkdir_failed_copy_dir', __( 'Could not create directory.' ), $to . $filename );
                     } else {
                         
@@ -736,7 +736,7 @@ class PrimeMoverSystemCheckUtilities
                 }                
                 $result = $this->copyDir( $from . $filename, $to . $filename, $sub_skip_list, $excluded_filetypes, $copy_by_parts, $move, $start, $blog_id, $ret['copydir_processed'], $delete_source, $source_id, $resource, $ret);                                     
                 if (is_wp_error($result))  {
-                    do_action('prime_mover_log_processed_events', 'ERROR: copyDir FROM ' . $from . $filename . ' TO ' . $to . $filename, $blog_id, 'import', __FUNCTION__, $this, true);
+                    do_action('prime_mover_log_processed_events', 'ERROR: copyDir FROM ' . $from . $filename . ' TO ' . $to . $filename, $blog_id, 'import', __FUNCTION__, $this);
                     return $result;                              
                 }
                 if (is_array($result) && isset($result['copychunked_offset'])) {                    

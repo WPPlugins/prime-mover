@@ -27,7 +27,8 @@ class PrimeMoverSearchReplaceUtilities
     private $prime_mover;    
     private $slashed_replaceables;
     private $missing_backlash;
-    
+    private $generics;
+    private $url_translators;
     
     /**
      * Constructor
@@ -39,27 +40,80 @@ class PrimeMoverSearchReplaceUtilities
         $this->slashed_replaceables = [
             'wpupload_path',
             'wpupload_url',
+            'generic_alternative_upload_scheme',
+            'generic_upload_scheme',
             'alternative_wpupload_url',
             'alternative_edge_wpupload_url',
             'wpupload_url_alternative', 
             'wproot_slash_appended',
             'wpcontent_urls',
+            'generic_content_scheme',
             'alt_wpcontent_urls',
             'wpcontent_dirs',
             'removed_trailing_slash_wproot',
             'scheme_replace',
+            'scheme_replace_domain_current_site',
             'legacybase_url',
             'httpblogsdir_url',            
             'httpfiles_url',
+            'generic_legacy_upload_scheme',
             'wpupload_url_compat',
             'wpupload_url_mixed_content',
             'wpupload_url_alt_mixed_content',
             'domain_replace_uri_http',
-            'domain_replace_uri_https'
-            
+            'domain_replace_uri_https',
+            'generic_domain_scheme'            
         ];
         
         $this->missing_backlash = ['alternative_wpupload_url', 'alternative_edge_wpupload_url', 'wpupload_url'];
+        $this->generics = [
+            'generic_legacy_upload_scheme' => 'generic_legacy_upload_scheme_slashedvar',
+            'generic_alternative_upload_scheme' => 'generic_alternative_upload_scheme_slashedvar',
+            'generic_upload_scheme' => 'generic_upload_scheme_slashedvar',
+            'generic_content_scheme' => 'generic_content_scheme_slashedvar'            
+        ];
+        
+        $this->url_translators = [
+            'generic_legacy_upload_scheme' => [
+                'legacybase_url' => 'legacybase_url_slashedvar',
+                'httpfiles_url' => 'httpfiles_url_slashedvar'
+            ],  
+            'generic_alternative_upload_scheme' => [
+                'alternative_wpupload_url' => 'alternative_wpupload_url_slashedvar',
+                'wpupload_url_alt_mixed_content' => 'wpupload_url_alt_mixed_content_slashedvar'
+            ],  
+            'generic_upload_scheme' => [
+                'wpupload_url' => 'wpupload_url_slashedvar',
+                'legacybase_url]' => 'legacybase_url_slashedvar',
+                'httpblogsdir_url' => 'httpblogsdir_url_slashedvar',
+                'httpfiles_url' => 'httpfiles_url_slashedvar',
+                'wpupload_url_mixed_content' => 'wpupload_url_mixed_content_slashedvar',
+                'alternative_wpupload_url' => 'alternative_wpupload_url_slashedvar',
+                'wpupload_url_alt_mixed_content' => 'wpupload_url_alt_mixed_content_slashedvar'
+            ],
+            'generic_content_scheme' => [                
+                'wpcontent_urls' => 'wpcontent_urls_slashedvar',
+                'alt_wpcontent_urls' => 'alt_wpcontent_urls_slashedvar'
+            ]
+        ]; 
+    }
+    
+    /**
+     * Get URL translators
+     * @return string[][]
+     */
+    public function getUrlTranslators()
+    {
+        return $this->url_translators;
+    }
+    
+    /**
+     * Get generic replaceables paths
+     * @return string[]
+     */
+    public function getGenerics()
+    {
+        return $this->generics;
     }
     
     /**
@@ -150,6 +204,213 @@ class PrimeMoverSearchReplaceUtilities
         
         add_filter('prime_mover_filter_replaceables', [$this, 'maybeAddDomainReplaceUri'], 11, 2);
         add_filter('prime_mover_filter_final_replaceables', [$this, 'maybeRemoveBroadDomainReplaceProtocol'], 9999, 4);
+        add_filter('prime_mover_filter_upload_phrase', [$this, 'genericUploadProtocolCompat'], 9998, 3);
+        
+        add_filter('prime_mover_filter_final_replaceables', [$this, 'useOnlyGenericVersions'], 10000, 4);
+    }
+ 
+    /**
+     * Analyze replacebles and return only what is necessary
+     * Designed to be quick and easy
+     * @param array $replaceables
+     * @return array
+     */
+    protected function maybeUseGenericVersions($replaceables = [])
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return $replaceables;
+        }
+        
+        $generics = array_keys($this->getGenerics());
+        $url_translators = $this->getUrlTranslators();
+        foreach ($generics as $generic_key) {
+            if (empty($replaceables[$generic_key]['search']) || empty($replaceables[$generic_key]['replace'])) {
+                continue;
+            }
+            
+            $generic_srch = $this->getSystemFunctions()->removeSchemeFromUrl($replaceables[$generic_key]['search']);
+            if (!isset($url_translators[$generic_key]))  {
+                continue;
+            }
+            
+            $translators = $url_translators[$generic_key];
+            foreach ($translators as $translator_key => $translator_slashed_var) {
+                if (!isset($replaceables[$translator_key]) || !isset($replaceables[$translator_slashed_var])) {
+                    continue;
+                }
+                if (!isset($replaceables[$translator_key]['search']) || !isset($replaceables[$translator_key]['replace'])) {
+                    continue;
+                }
+                
+                $translator_srch = $this->getSystemFunctions()->removeSchemeFromUrl($replaceables[$translator_key]['search']);                
+                if ($translator_srch === $generic_srch) {
+                    unset($replaceables[$translator_key]);
+                    unset($replaceables[$translator_slashed_var]);
+                }
+            }            
+        }
+     
+        return $replaceables;        
+    }
+        
+    /**
+     * Use only generic versions to prevent replacement issues and improve performance
+     * @param array $replaceables
+     * @param array $ret
+     * @param boolean $retries
+     * @param number $blogid_to_import
+     */
+    public function useOnlyGenericVersions($replaceables = [], $ret = [], $retries = false, $blogid_to_import = 0)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return $replaceables;
+        }
+        
+        $replaceables = $this->maybeUseGenericVersions($replaceables);                
+       
+        if (isset($replaceables['domain_replace_uri_http'])) {
+            unset($replaceables['domain_replace_uri_http']);
+        }
+        
+        if (isset($replaceables['domain_replace_uri_http_slashedvar'])) {
+            unset($replaceables['domain_replace_uri_http_slashedvar']);
+        }
+        
+        if (isset($replaceables['domain_replace_uri_https'])) {
+            unset($replaceables['domain_replace_uri_https']);
+        }
+ 
+        if (isset($replaceables['domain_replace_uri_https_slashedvar'])) {
+            unset($replaceables['domain_replace_uri_https_slashedvar']);
+        }
+        
+        return $this->maybeUnsetRedundantGenerics($replaceables);
+    }
+    
+    /**
+     * Check and unset redundant generics due to same domain migration.
+     * @param array $replaceables
+     * @return array
+     */
+    protected function maybeUnsetRedundantGenerics($replaceables = [])
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return $replaceables;
+        }
+        if (empty($replaceables['generic_domain_scheme']['search']) || empty($replaceables['generic_domain_scheme']['replace'])) {
+            return $replaceables;
+        }
+        
+        $generic_srch = $replaceables['generic_domain_scheme']['search'];
+        $generic_rplc = $replaceables['generic_domain_scheme']['replace'];
+        
+        foreach ($this->getGenerics() as $generic_key => $slashed_var) {
+            if (isset($replaceables[$generic_key]) &&
+                !empty($replaceables[$generic_key]['search']) &&
+                !empty($replaceables[$generic_key]['replace']) &&
+                str_replace($generic_srch, "", $replaceables[$generic_key]['search']) === str_replace($generic_rplc, "", $replaceables[$generic_key]['replace']))
+            {             
+                if (isset($replaceables[$generic_key])) {
+                    unset($replaceables[$generic_key]);
+                }                
+                if (isset($replaceables[$slashed_var])) {
+                    unset($replaceables[$slashed_var]);
+                }                
+            }
+        }
+        
+        return $this->maybeUnsetAltUploadReplaceables($replaceables);
+    }
+    
+    /**
+     * Maybe unset alt upload replaceables
+     * @param array $replaceables
+     * @return array
+     */
+    protected function maybeUnsetAltUploadReplaceables($replaceables = [])
+    {
+        $alt_unset = false;
+        if (isset($replaceables['generic_alternative_upload_scheme']) && isset($replaceables['alternative_wpupload_url']) && isset($replaceables['wpupload_url_alt_mixed_content'])) {
+            unset($replaceables['alternative_wpupload_url']);
+            unset($replaceables['wpupload_url_alt_mixed_content']);
+            $alt_unset = true;
+        }
+        
+        if ($alt_unset && isset($replaceables['alternative_wpupload_url_slashedvar']) && isset($replaceables['wpupload_url_alt_mixed_content_slashedvar'])) {
+            unset($replaceables['alternative_wpupload_url_slashedvar']);
+            unset($replaceables['wpupload_url_alt_mixed_content_slashedvar']);
+        }     
+        
+        $legacy_unset = false;
+        if (isset($replaceables['generic_legacy_upload_scheme']) && isset($replaceables['legacybase_url']) && isset($replaceables['httpfiles_url'])) {
+            unset($replaceables['legacybase_url']);
+            unset($replaceables['httpfiles_url']);
+            $legacy_unset = true;
+        }
+        
+        if ($legacy_unset && isset($replaceables['legacybase_url_slashedvar']) && isset($replaceables['httpfiles_url_slashedvar'])) {
+            unset($replaceables['legacybase_url_slashedvar']);
+            unset($replaceables['httpfiles_url_slashedvar']);
+        }          
+        
+        return $replaceables;
+    }
+    
+    /**
+     * Generic upload protocol compatibility search and replace protocol
+     * @param array $upload_phrase
+     * @param array $ret
+     * @param array $replaceables
+     * @return array
+     */
+    public function genericUploadProtocolCompat($upload_phrase = [], $ret = [], $replaceables = [])
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || empty($upload_phrase)) {
+            return $upload_phrase;
+        }
+        
+        if (empty($upload_phrase['wpupload_url'])) {
+            return $upload_phrase;
+        }
+        
+        if (empty($upload_phrase['wpupload_url']['search']) || empty($upload_phrase['wpupload_url']['replace'])) {
+            return $upload_phrase;
+        }
+        
+        $search = $this->getSystemFunctions()->removeSchemeFromUrl($upload_phrase['wpupload_url']['search']);
+        $replace = $this->getSystemFunctions()->removeSchemeFromUrl($upload_phrase['wpupload_url']['replace']);
+        
+        $compute_alternative = true;                 
+        if (empty($upload_phrase['alternative_wpupload_url'])) {
+            $compute_alternative = false;
+        }
+        
+        if (!isset($upload_phrase['alternative_wpupload_url']['search']) || !isset($upload_phrase['alternative_wpupload_url']['replace'])) {
+            $compute_alternative = false;
+        }  
+        
+        if ($compute_alternative) {
+            $alt_wpupload_srch = $this->getSystemFunctions()->removeSchemeFromUrl($upload_phrase['alternative_wpupload_url']['search']);
+            $alt_wpupload_rplc = $this->getSystemFunctions()->removeSchemeFromUrl($upload_phrase['alternative_wpupload_url']['replace']);
+        }        
+        
+        if ($compute_alternative && $replace !== $alt_wpupload_rplc) {
+            $compute_alternative = false;
+        }
+        
+        if ($compute_alternative && $alt_wpupload_srch !== $search) {
+            $upload_phrase['generic_alternative_upload_scheme'] = [
+                'search' => "//" . $alt_wpupload_srch,
+                'replace' => "//" . $replace
+            ];
+        }
+        
+        $upload_phrase['generic_upload_scheme'] = [
+            'search' => "//" . $search,
+            'replace' => "//" . $replace
+        ]; 
+        
+        return $upload_phrase;
     }
     
     /**
@@ -227,9 +488,17 @@ class PrimeMoverSearchReplaceUtilities
         $replaceables = $replaceables + $second_block;
         if (PRIME_MOVER_SECURE_PROTOCOL === $source_scheme) {
             $replaceables = $replaceables + $third_block;
-        }
+        }        
         
-        $replaceables = $replaceables + $fourth_block;       
+        $generic_domain_srch = $this->getSystemFunctions()->removeSchemeFromUrl($replaceables['domain_replace_uri_http']['search']);
+        $generic_domain_rplc = $this->getSystemFunctions()->removeSchemeFromUrl($replaceables['domain_replace_uri_http']['replace']);
+        
+        $generic_domain_phrase = ['generic_domain_scheme' => [
+            'search' => "//" . $generic_domain_srch,
+            'replace' => "//" . $generic_domain_rplc
+        ]];         
+        
+        $replaceables = $replaceables + $generic_domain_phrase + $fourth_block;       
         return $replaceables;
     }
     
@@ -268,7 +537,15 @@ class PrimeMoverSearchReplaceUtilities
                 'search' => $ret['imported_package_footprint']['source_alt_content_url'],
                 'replace' => $target_content_url 
             ];
-        }
+        }      
+        
+        $generic_srch = $this->getSystemFunctions()->removeSchemeFromUrl($upload_phrase['wpcontent_urls']['search']);
+        $generic_rplc = $this->getSystemFunctions()->removeSchemeFromUrl($upload_phrase['wpcontent_urls']['replace']);        
+        
+        $upload_phrase['generic_content_scheme'] = [
+            'search' => "//" . $generic_srch,
+            'replace' => "//" . $generic_rplc
+        ];       
         
         $upload_phrase['wpcontent_dirs'] = [
             'search' => $source_content_dir,
@@ -721,23 +998,84 @@ class PrimeMoverSearchReplaceUtilities
         $reference_index = array_search("legacybase_url",array_keys($replaceables));
         
         $offset = $reference_index + 1;
+        $httpblogsdir_url = [
+            'httpblogsdir_url' => [
+                'search' => $http_blogsdir,
+                'replace' => $replaceables['wpupload_url']['replace']
+            ]
+        ];
         
-        $replaceables = array_slice($replaceables, 0, $offset, true) +
-        [
-            'httpblogsdir_url' => [ 
-                'search' => $http_blogsdir, 
-                'replace' => $replaceables['wpupload_url']['replace'] 
-            ]            
-        ] +
-        [
+        $httpfiles_url = [
             'httpfiles_url' => [
                 'search' => $http_files,
                 'replace' => $replaceables['legacybase_url']['replace']
             ]
-        ] +
+        ];
         
-        array_slice($replaceables, $offset, NULL, true);        
+        $slice_start = array_slice($replaceables, 0, $offset, true);        
+        $slice_end = array_slice($replaceables, $offset, NULL, true);
+        $end_part = $this->computeLegacyGenerics($replaceables, $slice_end, $httpfiles_url);
+        
+        $replaceables = $slice_start + $httpblogsdir_url + $httpfiles_url + $end_part;        
         
         return $replaceables;
+    }
+    
+    /**
+     * Compute legacy generics if applicable
+     * @param array $replaceables
+     * @param array $slice_end
+     * @param array $httpfiles_url
+     * @return array
+     */
+    protected function computeLegacyGenerics($replaceables = [], $slice_end = [], $httpfiles_url = [])
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return $slice_end;
+        }        
+        
+        if (!isset($replaceables['legacybase_url']['search']) || !isset($replaceables['legacybase_url']['replace'])) {
+            return $slice_end;
+        }
+        
+        if (!isset($httpfiles_url['httpfiles_url']['search']) || !isset($httpfiles_url['httpfiles_url']['replace'])) {
+            return $slice_end;
+        }
+        
+        if (!isset($replaceables['wpupload_url']['search']) || !isset($replaceables['wpupload_url']['replace'])) {
+            return $slice_end;
+        }        
+        
+        $legacybaseurl_search = $this->getSystemFunctions()->removeSchemeFromUrl($replaceables['legacybase_url']['search']);
+        $legacybaseurl_replace = $this->getSystemFunctions()->removeSchemeFromUrl($replaceables['legacybase_url']['replace']);
+        
+        $httpfiles_url_search = $this->getSystemFunctions()->removeSchemeFromUrl($httpfiles_url['httpfiles_url']['search']);
+        $httpfiles_url_replace = $this->getSystemFunctions()->removeSchemeFromUrl($httpfiles_url['httpfiles_url']['replace']);
+        
+        $wpupload_url_search = $this->getSystemFunctions()->removeSchemeFromUrl($replaceables['wpupload_url']['search']);
+        $wpupload_url_replace = $this->getSystemFunctions()->removeSchemeFromUrl($replaceables['wpupload_url']['replace']);
+        
+        if ($legacybaseurl_search !== $httpfiles_url_search) {
+            return $slice_end;
+        }
+        
+        if ($wpupload_url_search === $legacybaseurl_search) {
+            return $slice_end;
+        }
+        
+        if ($wpupload_url_replace !== $legacybaseurl_replace || $wpupload_url_replace !== $httpfiles_url_replace) {
+            return $slice_end;
+        }
+        
+        $generic_legacy = [
+            'generic_legacy_upload_scheme' => [
+                'search' => "//" . $legacybaseurl_search,
+                'replace' => "//" . $legacybaseurl_replace
+            ]
+        ];
+        
+        $end_part = $generic_legacy + $slice_end;
+        return $end_part;
+        
     }
 }

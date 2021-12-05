@@ -127,8 +127,30 @@ class PrimeMoverUsers
         add_filter('prime_mover_tables_for_replacement', [$this, 'excludeUsersTableSrchReplace'], 10, 1);
         add_filter('prime_mover_excluded_meta_keys', [$this, 'excludeAdministratorCapKeys'], 99, 3);
         add_action('prime_mover_after_user_export', [$this, 'writeSpecialUserMetasToJson'], 10, 1);  
+        
+        add_action('prime_mover_before_db_processing', [$this, 'backupOriginalUserRole'], 99);
     }   
 
+    /**
+     * Backup original user role for emergencry restoration purposes.
+     */
+    public function backupOriginalUserRole()
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        if (is_multisite()) {
+            return;
+        }        
+        
+        $current_user_id = get_current_user_id();
+        $db_prefix = $this->getSystemFunctions()->getDbPrefixOfSite(1);
+        $current_role_option = $db_prefix . 'user_roles';
+        $option_value = $this->getSystemFunctions()->getOption($current_role_option);
+        
+        update_user_meta($current_user_id, $this->getSystemInitialization()->getDefaultUserRole(), $option_value);
+    }
+    
     /**
      * One shot loop to fix all redundant user metas
      * This improves user import perfornance and fixes capability isues.

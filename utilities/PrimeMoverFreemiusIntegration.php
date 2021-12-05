@@ -122,7 +122,7 @@ class PrimeMoverFreemiusIntegration
         add_action('admin_page_access_denied', [$this, 'redirectToExternalContactPage']);
         
         add_filter('prime_mover_filter_export_footprint', [$this, 'addBothPrimeMoverVersionsToPlugins'], 35, 1);
-        add_action('prime_mover_after_db_processing', [$this, 'activateOnlyOneVersion'], 100);
+        add_action('prime_mover_after_db_processing', [$this, 'activateOnlyOneVersion'], 100, 2);
         add_filter('prime_mover_is_loggedin_customer', [$this, 'primeMoverCheckIfLoggedInCustomer'], 10, 1);
         
         add_filter('prime_mover_filter_config_after_diff_check', [$this, 'primeMoverAlwaysExcludeItselfInDiff'], 10, 1);
@@ -370,8 +370,9 @@ class PrimeMoverFreemiusIntegration
     
     /**
      * Activate only one Prime Mover version at 
-     * import based on customer information
-     * This should work in both single-site and multisite
+     * restore based on customer information
+     * This should work in both single-site and multisite.
+     * Since version 1.4.4, blog ID is switched to make sure this is correctly handled on a correct subsite (if multisite).
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itSkipsDeactivationIfCoreExistAndActive()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itSkipsDeactivationIfProExistAndActive()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itActivatesProVersionOnlyIfCustomer() 
@@ -379,13 +380,17 @@ class PrimeMoverFreemiusIntegration
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itReturnsRunTimeErrorIfNoVersionsExists()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itReturnsRunTimeErrorIfBothDeactivatedButExists()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itDoesNotDoAnythingWhenNotAuthorized()
+     * @param array $ret
+     * @param number $blogid_to_import
+     * @return void
      */
-    public function activateOnlyOneVersion()
+    public function activateOnlyOneVersion($ret = [], $blogid_to_import = 0)
     {
-        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
         
+        $this->getSystemFunctions()->switchToBlog($blogid_to_import);
         $do_deactivation = false;
         $free_active = false;        
         $pro_active = false;
@@ -394,20 +399,20 @@ class PrimeMoverFreemiusIntegration
         $pro_exist = true;
         wp_cache_delete('alloptions', 'options');
         
-        if ( ! $this->getSystemFunctions()->getPluginFullPath(PRIME_MOVER_DEFAULT_FREE_BASENAME, true) ) {
-            $free_exist = false;
-            deactivate_plugins(PRIME_MOVER_DEFAULT_FREE_BASENAME, true);
+        if (!$this->getSystemFunctions()->getPluginFullPath(PRIME_MOVER_DEFAULT_FREE_BASENAME, true) ) {
+            $free_exist = false;            
+            $this->getSystemFunctions()->deactivatePlugins(PRIME_MOVER_DEFAULT_FREE_BASENAME, true);
         }
-        if ( ! $this->getSystemFunctions()->getPluginFullPath(PRIME_MOVER_DEFAULT_PRO_BASENAME, true) ) {
-            $pro_exist = false;
-            deactivate_plugins(PRIME_MOVER_DEFAULT_PRO_BASENAME, true);
+        if (!$this->getSystemFunctions()->getPluginFullPath(PRIME_MOVER_DEFAULT_PRO_BASENAME, true) ) {
+            $pro_exist = false;            
+            $this->getSystemFunctions()->deactivatePlugins(PRIME_MOVER_DEFAULT_PRO_BASENAME, true);
         }
         
-        if ($free_exist && is_plugin_active(PRIME_MOVER_DEFAULT_FREE_BASENAME)) {
+        if ($free_exist && $this->getSystemFunctions()->isPluginActive(PRIME_MOVER_DEFAULT_FREE_BASENAME)) {
             $free_active = true;
         }
         
-        if ($pro_exist && is_plugin_active(PRIME_MOVER_DEFAULT_PRO_BASENAME)) {
+        if ($pro_exist && $this->getSystemFunctions()->isPluginActive(PRIME_MOVER_DEFAULT_PRO_BASENAME)) {
             $pro_active = true;
         }
         
@@ -415,24 +420,73 @@ class PrimeMoverFreemiusIntegration
             $do_deactivation = true;
         }
 
-        if ( ! $free_active && ! $pro_active ) {            
-            do_action('prime_mover_log_processed_events', 'ERROR: Prime Mover encounters fatal error and deactivated.', 0, 'import', 'activateOnlyOneVersion', $this);
+        if (!$free_active && !$pro_active ) {            
+            do_action('prime_mover_log_processed_events', 'ERROR: Prime Mover encounters fatal error and deactivated.', 0, 'import', __FUNCTION__, $this);
             do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => esc_html__('Prime Mover encounters fatal error and deactivated.')] );
             return wp_die();
         }        
-        if ( ! $do_deactivation ) {
-            do_action('prime_mover_log_processed_events', 'Only one Prime Mover version is active, this is correct.. skipping deactivation.', 0, 'import', 'activateOnlyOneVersion', $this);
+        if (!$do_deactivation ) {
+            do_action('prime_mover_log_processed_events', 'Only one Prime Mover version is active, this is correct.. skipping deactivation.', 0, 'import', __FUNCTION__, $this);
             return;
         }
-        if ($this->isCustomer()) {
-            do_action('prime_mover_log_processed_events', 'Logged-in customer deactivating free version.', 0, 'import', 'activateOnlyOneVersion', $this);
-            deactivate_plugins(PRIME_MOVER_DEFAULT_FREE_BASENAME, true);
+        
+        if (is_multisite()) {
+            $this->handleMultisiteDeactivationSequence();
         } else {
-            do_action('prime_mover_log_processed_events', 'Non-customer logged-in deactivating pro version.', 0, 'import', 'activateOnlyOneVersion', $this);
-            deactivate_plugins(PRIME_MOVER_DEFAULT_PRO_BASENAME, true);
+            $this->handleSingleSiteDeactivationSequence();
         }
+        
+        $this->getSystemFunctions()->restoreCurrentBlog();
     }
     
+    /**
+     * Handle multisite Prime Mover deactivation sequence
+     */
+    protected function handleMultisiteDeactivationSequence()
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        
+        $maybefree_network_active = is_plugin_active_for_network(PRIME_MOVER_DEFAULT_FREE_BASENAME);
+        $maybepro_network_active = is_plugin_active_for_network(PRIME_MOVER_DEFAULT_PRO_BASENAME);        
+        if ($maybefree_network_active && $maybepro_network_active) {
+            
+            $this->handleSingleSiteDeactivationSequence();
+            return;
+        }        
+        
+        if ($maybefree_network_active) {
+            do_action('prime_mover_log_processed_events', 'Free version network activated - deactivating PRO version at this switched subsite.', 0, 'import', __FUNCTION__, $this);
+            $this->getSystemFunctions()->deactivatePlugins(PRIME_MOVER_DEFAULT_PRO_BASENAME, true);
+            return;
+        }
+        
+        if ($maybepro_network_active) {
+            do_action('prime_mover_log_processed_events', 'PRO version network activated - deactivating FREE version at this switched subsite.', 0, 'import', __FUNCTION__, $this);
+            $this->getSystemFunctions()->deactivatePlugins(PRIME_MOVER_DEFAULT_FREE_BASENAME, true);
+            return;            
+        }        
+    }
+    
+    /**
+     * Handle single site Prime Mover deactivation sequence
+     */
+    protected function handleSingleSiteDeactivationSequence()
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        
+        if ($this->isCustomer()) {
+            do_action('prime_mover_log_processed_events', 'Logged-in customer deactivating free version.', 0, 'import', __FUNCTION__, $this);
+            $this->getSystemFunctions()->deactivatePlugins(PRIME_MOVER_DEFAULT_FREE_BASENAME, true);
+        } else {
+            do_action('prime_mover_log_processed_events', 'Non-customer logged-in deactivating pro version.', 0, 'import', __FUNCTION__, $this);
+            $this->getSystemFunctions()->deactivatePlugins(PRIME_MOVER_DEFAULT_PRO_BASENAME, true);
+        }
+    }
+       
     /**
      * Add both Prime Mover versions
      * This is to prevent from running into a situation where no Prime Mover

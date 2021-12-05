@@ -424,7 +424,7 @@ class PrimeMoverSystemFunctions
      */
     public function generateReplaceableForSiteSchemeAdjustment(array $replaceables, array $ret)
     {
-        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             return $replaceables;
         }
         
@@ -440,29 +440,76 @@ class PrimeMoverSystemFunctions
         $target_key = 'domain_replace';
         $target_site = $replaceables['domain_replace']['replace'];
         
-        if (isset($replaceables[ $target_key ])) {           
+        if (isset($replaceables[$target_key])) {           
             if (is_ssl()) {               
                 $source_scheme = PRIME_MOVER_NON_SECURE_PROTOCOL . $target_site;
                 $target_site_scheme = PRIME_MOVER_SECURE_PROTOCOL . $target_site;
                 
-            } else {               
-                
+            } else {                
                 $source_scheme = PRIME_MOVER_SECURE_PROTOCOL . $target_site;
                 $target_site_scheme = PRIME_MOVER_NON_SECURE_PROTOCOL . $target_site;
             }
 
             $offset = array_search($target_key, array_keys($replaceables)) + 1;
-            $replaceables = array_slice($replaceables, 0, $offset, true) +
-            ['scheme_replace' => [
+            $start = array_slice($replaceables, 0, $offset, true);
+            $scheme_params = ['scheme_replace' => [
                 'search' => $source_scheme,
                 'replace' => $target_site_scheme
-            ]] +
-            array_slice($replaceables, $offset, null, true) ;
+            ]];
+            
+            $scheme_replaceables = $this->computeSchemeReplaceables($scheme_params);
+            $end = array_slice($replaceables, $offset, null, true);
+            
+            $replaceables = $start + $scheme_replaceables + $end;
         }
         
         return $replaceables;
     }
     
+    /**
+     * Compute scheme replaceables considering all possibilities
+     * @param array $scheme_params
+     * @return array
+     */
+    protected function computeSchemeReplaceables($scheme_params = [])
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return $scheme_params;
+        }
+        
+        if (empty($scheme_params['scheme_replace']['search']) || empty($scheme_params['scheme_replace']['replace'])) {
+            return $scheme_params;
+        }
+        
+        if (!is_multisite()) {
+            return $scheme_params;
+        }
+        $new_params = [];
+        $source_scheme = $scheme_params['scheme_replace']['search'];
+        $target_scheme = $scheme_params['scheme_replace']['replace'];
+        
+        $origin_protocol = parse_url($source_scheme, PHP_URL_SCHEME);
+        $target_protocol = parse_url($target_scheme, PHP_URL_SCHEME);
+        
+        $origin_protocol = $origin_protocol . "://";
+        $target_protocol = $target_protocol . "://";
+        
+        $source_no_scheme = $this->removeSchemeFromUrl($source_scheme);
+        $domain_current_parameter = [];
+        if (defined('DOMAIN_CURRENT_SITE') && DOMAIN_CURRENT_SITE && $source_no_scheme !== DOMAIN_CURRENT_SITE) {
+            $domain_current_parameter = ['scheme_replace_domain_current_site' => [
+                'search' => $origin_protocol . DOMAIN_CURRENT_SITE,
+                'replace' => $target_protocol . DOMAIN_CURRENT_SITE
+            ]];
+        }       
+        
+        $new_params = $scheme_params;
+        if (!empty($domain_current_parameter)) {
+            $new_params = $new_params + $domain_current_parameter;
+        }
+                
+        return $new_params;        
+    }
     /**
      * Validate if footprint has scheme
      * @param bool $overall_valid
@@ -1761,6 +1808,36 @@ class PrimeMoverSystemFunctions
     }
     
     /**
+     * Get option wrapper by disabling plugin manager
+     * @param string $option
+     * @param boolean $default
+     * @return mixed|boolean|NULL|array
+     */
+    public function getOption($option = '', $default = false)
+    {
+        $this->removePluginManager();
+        $opt_val = get_option($option, $default);
+        $this->addPluginManager();
+        
+        return $opt_val;
+    }
+    
+    /**
+     * Update option wrapper by disabling plugin manager
+     * @param string $key
+     * @param mixed $value
+     */
+    public function updateOption($key = '', $value = null)
+    {        
+        if (!$key) {
+            return;
+        }
+        $this->removePluginManager();
+        update_option($key, $value);
+        $this->addPluginManager();
+    }
+    
+    /**
      * Single-site compatible update blog option
      * @param number $blog_id
      * @param string $option
@@ -2231,8 +2308,8 @@ class PrimeMoverSystemFunctions
             $active_plugins[] = PRIME_MOVER_DEFAULT_FREE_BASENAME;
         }
               
-        do_action('prime_mover_before_only_activated', $blog_id);
-        update_option($active_plugins_option, $active_plugins);
+        do_action('prime_mover_before_only_activated', $blog_id);        
+        $this->updateOption($active_plugins_option, $active_plugins);        
         $this->restoreCurrentBlog();        
 
         return $deactivated_plugins;
@@ -3269,19 +3346,24 @@ class PrimeMoverSystemFunctions
     
     /**
      * Activate plugin - Low level version and multisite compat.
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itActivatesPlugin() 
      * @param number $blog_id
      * @param string $plugin_path_target
      * @param string $plugin
      * @param boolean $network_activated
+     * @param boolean $addheaders_to_cache
      * @return boolean
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itActivatesPlugin() 
      */
-    public function activatePlugin($blog_id = 0, $plugin_path_target = '', $plugin = '', $network_activated = false)
+    public function activatePlugin($blog_id = 0, $plugin_path_target = '', $plugin = '', $network_activated = false, $addheaders_to_cache = true)
     {
         $this->switchToBlog($blog_id);
-        $this->addUpdatedPluginHeadersToCache($plugin_path_target, $plugin);
-        activate_plugins($plugin, '', $network_activated, true);
+        if ($addheaders_to_cache) {
+            $this->addUpdatedPluginHeadersToCache($plugin_path_target, $plugin);
+        }
         
+        $this->removePluginManager();       
+        activate_plugins($plugin, '', $network_activated, true);
+        $this->addPluginManager();
         $this->restoreCurrentBlog();
         
         return true;
@@ -3573,5 +3655,41 @@ class PrimeMoverSystemFunctions
         }
         
         return @fclose($handle);
+    }
+    
+    /**
+     * Deactivate plugins wrapper.
+     * @param mixed $plugins
+     * @param boolean $silent
+     * @param mixed $network_wide
+     */
+    public function deactivatePlugins($plugins = null, $silent = true, $network_wide = null)
+    {
+        if (!$plugins) {
+            return;
+        }
+        $this->removePluginManager();
+        deactivate_plugins($plugins, true, $network_wide);
+        $this->addPluginManager();
+    }
+    
+    /**
+     * Checks if plugin is active wrapper.
+     * @param string $plugin
+     * @param boolean $network_check
+     * @return boolean
+     */
+    public function isPluginActive($plugin = '', $network_check = false)
+    {
+        $this->removePluginManager();
+        
+        if ($network_check) {
+            $is_plugin_active = is_plugin_active_for_network($plugin);
+        } else {
+            $is_plugin_active = is_plugin_active($plugin);
+        }        
+        $this->addPluginManager();
+        
+        return $is_plugin_active;        
     }
 }

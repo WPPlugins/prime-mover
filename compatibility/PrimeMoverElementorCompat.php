@@ -130,8 +130,8 @@ class PrimeMoverElementorCompat
         if (did_action('elementor/loaded')) {
             return \Elementor\Plugin::instance();
         } 
-       
-        if (!is_plugin_active($this->getElementorPlugin())) {            
+        
+        if (!$this->getSystemFunctions()->isPluginActive($this->getElementorPlugin())) {            
             return null;
         }         
        

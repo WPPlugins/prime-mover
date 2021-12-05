@@ -2,6 +2,14 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.4.1 =
+
+* Feature: Added support for multisites that don't use main site as blog ID 1.
+* Feature: Added support for multisites that uses different DOMAIN_CURRENT_SITE site from the main site.
+* Fixed: Restore hang on user import due to overwritten administrator caps.
+* Fixed: Issue on search and replace related to domain name.
+* Usability: Refactored main plugin file for code readability.
+
 = 1.4.0 =
 
 * Fixed: Runtime error with theme import for nested themes.

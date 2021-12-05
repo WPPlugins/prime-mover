@@ -206,6 +206,9 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /** @var string */
     private $lock_files_folder;
     
+    /** @var string */
+    private $prime_mover_default_user_role;
+    
     /**
      * Constructor
      * @param PrimeMoverSystemAuthorization $system_authorization
@@ -272,6 +275,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->prime_mover_backups_menu = 'prime_mover_backups_menu';
         $this->prime_mover_gearbox_backups = 'prime_mover_gearbox_backups';
         $this->prime_mover_backup_markup_version = 'prime_mover_backup_markup_version';
+        $this->prime_mover_default_user_role = 'prime_mover_default_user_role';
         
         $this->prime_mover_user_enc_key_settings = 'prime_mover_user_enc_key_settings';
         $this->prime_mover_user_read_important_message = 'prime_mover_user_read_important_message';
@@ -353,6 +357,15 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         ];
     }
 
+    /**
+     * Default user role meta key
+     * @return string
+     */
+    public function getDefaultUserRole()
+    {
+        return $this->prime_mover_default_user_role;
+    }
+    
     /**
      * Get Prime Mover action link
      * @return string

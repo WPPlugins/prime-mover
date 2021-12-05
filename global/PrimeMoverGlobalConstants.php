@@ -8,7 +8,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('PRIME_MOVER_VERSION', '1.4.3');
+define('PRIME_MOVER_VERSION', '1.4.4');
 define('PRIME_MOVER_PLUGIN_CODENAME', 'Prime Mover');
 define('PRIME_MOVER_BACKUP_MARKUP_VERSION', '1.1.8');
 define('PRIME_MOVER_PLUGIN_PATH', plugin_dir_path(PRIME_MOVER_MAINPLUGIN_FILE));
@@ -152,8 +152,12 @@ if (!defined('PRIME_MOVER_THRESHOLD_BYTES_PLUGIN') ) {
     define('PRIME_MOVER_THRESHOLD_BYTES_PLUGIN', 15728640);
 }
 
+if (!defined('PRIME_MOVER_ENABLE_EVENT_LOG') ) {
+    define('PRIME_MOVER_ENABLE_EVENT_LOG', true);
+}
+
 if (!defined('PRIME_MOVER_ENABLE_FILE_LOG') ) {
-    define('PRIME_MOVER_ENABLE_FILE_LOG', true);
+    define('PRIME_MOVER_ENABLE_FILE_LOG', false);
 }
 
 if (!defined('PRIME_MOVER_STREAM_COPY_CHUNK_SIZE')) {

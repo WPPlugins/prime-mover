@@ -664,7 +664,7 @@ class PrimeMoverArchiver
         while(!feof($handle)) {
             $pos = ftell($handle);
             $line = trim(fgets($handle));
-            do_action('prime_mover_log_processed_events', "Processing $line for archiving", $blog_id, 'export', __FUNCTION__, $this);
+            do_action('prime_mover_log_processed_events', "Processing $line for archiving", $blog_id, 'export', __FUNCTION__, $this, true);
             if (!$line) {
                 continue;
             }

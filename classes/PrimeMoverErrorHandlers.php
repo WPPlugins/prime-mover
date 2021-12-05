@@ -371,6 +371,9 @@ class PrimeMoverErrorHandlers
      */
     public function primeMoverLogEvents($log, $blog_id = 0, $mode = '', $source = '', $object, $low_level_log = false, $pii_log = false)
     {
+        if (defined('PRIME_MOVER_ENABLE_EVENT_LOG') && false === PRIME_MOVER_ENABLE_EVENT_LOG) {
+            return;
+        }
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }

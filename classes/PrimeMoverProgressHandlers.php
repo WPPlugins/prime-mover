@@ -391,7 +391,8 @@ class PrimeMoverProgressHandlers
             return;
         }
         $singlesite_plugins = get_option(self::SINGLESITE_PLUGINS);
-        activate_plugins($singlesite_plugins, '', false, true);
+        $this->getSystemFunctions()->activatePlugin(0, '', $singlesite_plugins, false, false);
+        
         delete_option(self::SINGLESITE_PLUGINS);
     }
     
@@ -416,7 +417,7 @@ class PrimeMoverProgressHandlers
         if ($import_initiated) {
             return;
         }
-
+        
         $activated_plugins = $this->getSystemFunctions()->getActivatedPlugins();
         $corecomponents = $this->getSystemInitialization()->getCoreComponents();
         
@@ -426,7 +427,7 @@ class PrimeMoverProgressHandlers
         if ( empty($thirdparty_plugins) ) {
             return;
         }
-        deactivate_plugins($thirdparty_plugins, true, false);        
+        $this->getSystemFunctions()->deactivatePlugins($thirdparty_plugins, true, false);        
     }
     
     /**

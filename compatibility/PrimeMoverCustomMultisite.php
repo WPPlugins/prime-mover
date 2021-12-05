@@ -170,9 +170,17 @@ class PrimeMoverCustomMultisite
             return $replaceables;
         }
         
+        if (empty($replaceables['domain_replace']['search'])) {
+            return $replaceables;
+        }
+        
+        $site_url = $replaceables['domain_replace']['search'];        
         $replace = $this->getSystemFunctions()->removeSchemeFromUrl($replaceables['domain_replace_uri_http']['replace']);
+        
         $wp_upload_adjust = false;
         $wp_content_adjust = false;
+        $generic_upload_adjust = false;
+        $generic_content_adjust = false;
         
         if (!empty($replaceables['wpupload_url']['replace'])) {
             $wp_upload_adjust = true;
@@ -182,11 +190,23 @@ class PrimeMoverCustomMultisite
             $wp_content_adjust = true;
         }
         
+        if (!empty($replaceables['generic_upload_scheme']['replace'])) {
+            $generic_upload_adjust = true;
+        }
+        
+        if (!empty($replaceables['generic_content_scheme']['replace'])) {
+            $generic_content_adjust = true;
+        }
+        
         $orig_upload = $replaceables['wpupload_url']['replace'];
         $orig_content = $replaceables['wpcontent_urls']['replace'];
+        $orig_generic_upload = $replaceables['generic_upload_scheme']['replace'];
+        $orig_generic_content = $replaceables['generic_content_scheme']['replace'];        
         
         $search_upload = parse_url($orig_upload, PHP_URL_HOST);
-        $search_content = parse_url($orig_content, PHP_URL_HOST);         
+        $search_content = $this->getSiteUrlFromWpContent($orig_content);     
+        $search_generic_upload = parse_url($orig_generic_upload, PHP_URL_HOST);
+        $search_generic_content = $this->getSiteUrlFromWpContent($orig_generic_content);        
         
         if ($wp_upload_adjust && !$this->isProblemScenario($orig_upload, $replace, $search_upload)) {
             $replaceables['wpupload_url']['replace'] = str_replace($search_upload, $replace, $orig_upload);
@@ -194,9 +214,28 @@ class PrimeMoverCustomMultisite
         
         if ($wp_content_adjust && !$this->isProblemScenario($orig_content, $replace, $search_content)) {
             $replaceables['wpcontent_urls']['replace'] = str_replace($search_content, $replace, $orig_content);
+        }        
+        
+        if ($generic_upload_adjust && !$this->isProblemScenario($orig_generic_upload, $replace, $search_generic_upload)) {
+            $replaceables['generic_upload_scheme']['replace'] = str_replace($search_generic_upload, $replace, $orig_generic_upload);
+        }
+        
+        if ($generic_content_adjust && !$this->isProblemScenario($orig_generic_content, $replace, $search_generic_content)) {
+            $replaceables['generic_content_scheme']['replace'] = str_replace($search_generic_content, $replace, $orig_generic_content);
         }
         
         return $replaceables;
+    }
+    
+    /**
+     * Get site URL from wp-content
+     * @param string $content_url
+     * @return string
+     */
+    protected function getSiteUrlFromWpContent($content_url = '')
+    {
+        $nocontent = untrailingslashit(dirname($content_url));
+        return $this->getSystemFunctions()->removeSchemeFromUrl($nocontent);        
     }
     
     /**
