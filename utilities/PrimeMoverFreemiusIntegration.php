@@ -799,7 +799,7 @@ class PrimeMoverFreemiusIntegration
      */
     public function restoreFremiusOptionsImportMultisite($ret = [], $blogid_to_import = 0)
     {
-        if ( ! is_multisite()) {
+        if (!is_multisite()) {
             return;
         }
         $this->restoreFreemiusOptions($blogid_to_import);
@@ -878,11 +878,13 @@ class PrimeMoverFreemiusIntegration
         if (!is_multisite()) {
             $network = false;
         }
+        
         if (!$network) {
             $this->getSystemFunctions()->switchToBlog($blog_id);
         }
         global $wpdb;        
         $affected_options = [];
+        
         if ($network) {
             $options_query = "SELECT meta_key FROM {$wpdb->sitemeta} WHERE meta_key LIKE 'fs_%'";  
         } else {
@@ -891,7 +893,7 @@ class PrimeMoverFreemiusIntegration
                 
         $option_query_results = $wpdb->get_results($options_query, ARRAY_N);        
         
-        if ( ! is_array($option_query_results) || empty($option_query_results)) {
+        if (!is_array($option_query_results) || empty($option_query_results)) {
             if (!$network) {
                 $this->getSystemFunctions()->restoreCurrentBlog();
             }            
@@ -899,7 +901,7 @@ class PrimeMoverFreemiusIntegration
         }
         
         foreach ($option_query_results as $v) {
-            if ( ! is_array($v)) {
+            if (!is_array($v)) {
                 continue;
             }
             $affected_options[] = reset($v);
@@ -922,40 +924,42 @@ class PrimeMoverFreemiusIntegration
         if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        if (!is_multisite()) {
-          
+        if (!is_multisite()) {          
             $network = false;
         }
         
         $current_options = $this->getAllFreemiusSDKOptions($blog_id, $network);
-        if ( ! is_array($current_options) ) {
+        if (!is_array($current_options) ) {
             return;
         }        
-        foreach ($current_options as $option) {
-            if (!$network) {
+        foreach ($current_options as $option) {         
+            if ($network) {
+                $this->getSystemFunctions()->deleteSiteOption($option);
+            } else {
                 $this->getSystemFunctions()->switchToBlog($blog_id);
-            }            
-            $this->getSystemFunctions()->deleteSiteOption($option);
-            if (!$network) {
+                delete_option($option);
                 $this->getSystemFunctions()->restoreCurrentBlog();
-            }            
+            }          
         }
     }
     
     /**
      * Restore Freemius settings after dB processing
+     * @param number $blog_id
      */
     public function restoreFreemiusOptions($blog_id = 0)
     {
-        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
+        
         $current_user_id = get_current_user_id();
         $current_settings = get_user_meta($current_user_id, self::FREEMIUS_USERKEY, true);
         if (empty($current_settings)) {
             return;
         }
-        $this->deleteAllFreemiusOptions($blog_id );
+        
+        $this->deleteAllFreemiusOptions($blog_id);
         foreach ($current_settings as $option_name => $option_value) {
             $this->getSystemFunctions()->switchToBlog($blog_id);
             update_option($option_name, $option_value);

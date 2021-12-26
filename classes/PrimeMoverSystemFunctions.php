@@ -1950,7 +1950,7 @@ class PrimeMoverSystemFunctions
      */
     public function deleteSiteOption($key = '', $force_delete_cache = false)
     {
-        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
         $ret = false;
@@ -2293,7 +2293,9 @@ class PrimeMoverSystemFunctions
         $this->switchToBlog($blog_id);
         $deactivated_plugins = delete_option($active_plugins_option);     
         
-        if (is_multisite()) {                        
+        do_action('prime_mover_before_only_activated', $blog_id);  
+        
+        if (is_multisite()) { 
             $this->restoreCurrentBlog();
             return $deactivated_plugins;
         }
@@ -2306,9 +2308,8 @@ class PrimeMoverSystemFunctions
             
         } elseif ( $this->getPluginFullPath(PRIME_MOVER_DEFAULT_FREE_BASENAME, true) ) {
             $active_plugins[] = PRIME_MOVER_DEFAULT_FREE_BASENAME;
-        }
+        }              
               
-        do_action('prime_mover_before_only_activated', $blog_id);        
         $this->updateOption($active_plugins_option, $active_plugins);        
         $this->restoreCurrentBlog();        
 
@@ -3377,9 +3378,15 @@ class PrimeMoverSystemFunctions
      */
     protected function addUpdatedPluginHeadersToCache($plugin_path_target = '', $plugin = '')
     {
-        $absolute_path = trailingslashit(wp_normalize_path($plugin_path_target)) . basename($plugin);
-        $new_plugin = get_plugin_data($absolute_path);
+        $orig = $plugin;
+        $basename = basename($plugin);
+        if ($basename === $orig) {
+            $absolute_path = wp_normalize_path($plugin_path_target);
+        } else {
+            $absolute_path = trailingslashit(wp_normalize_path($plugin_path_target)) . basename($plugin);
+        }
         
+        $new_plugin = get_plugin_data($absolute_path);        
         $cache_plugins = wp_cache_get('plugins', 'plugins');
         if (is_array($cache_plugins) && !isset($cache_plugins[$plugin])) {
             $cache_plugins[''][$plugin] = $new_plugin;

@@ -410,33 +410,31 @@ class PrimeMoverImportUtilities
      */
     public function importWarning($blog_id = 0)
     {
-        if ( ! $blog_id ) {
+        if (!$blog_id) {
             return;   
         }
         $upload_max_filesize = $this->getSystemCheckUtilities()->getSystemFunctions()->getUploadMaxFilesizeCorePhpValue();
         $post_max_size = $this->getSystemCheckUtilities()->getSystemFunctions()->getPostMaxSizeCorePhpValue();
-        $server_upload_limits = "<code>upload_max_filesize = $upload_max_filesize</code> | <code>post_max_size = $post_max_size</code>";
+        $server_upload_limits = "upload_max_filesize = $upload_max_filesize | post_max_size = $post_max_size";
         ?>
         <div style="display:none;" id="js-prime-mover-import-warning-confirm-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Heads Up!', 'prime-mover')?>"> 
           <p class="js-prime-mover-upload-option-selected prime-mover-upload-option-selected">
-          <?php echo esc_html__('It will take around ', 'prime-mover') . ' ' . "<span id='js-prime-mover-computed-uploadtime'></span>" . ' ' . 
-              sprintf(esc_html__('to upload this package based on your upload speed & server upload parameters (%s) .', 'prime-mover'), $server_upload_limits); ?>
-              
+          <?php echo esc_html__('It will take around ', 'prime-mover') . ' ' . "<code id='js-prime-mover-computed-uploadtime' title='" . esc_attr($server_upload_limits) . "'></code>" . ' ' . 
+              esc_html__('to upload this package', 'prime-mover'); ?>.              
           <?php
              $backups_menu_url = $this->getSystemCheckUtilities()->getSystemFunctions()->getBackupMenuUrl($blog_id);
-             echo sprintf(esc_html__('You can also upload this to %s using FTP and restore in %s.', 'prime-mover'), 
+             echo sprintf(esc_html__('You can also copy this to %s using FTP and restore in %s.', 'prime-mover'), 
                  '<a href="' . $backups_menu_url . '">' . esc_html__('Prime Mover package path', 'prime-mover') . '</a>' , '<em>' . esc_html__('Prime Mover -> Packages', 'prime-mover') . '</em>'); 
              ?>    
           </p>
           <?php if ( false === apply_filters('prime_mover_is_loggedin_customer', false)) { ?>
           <p class="js-prime-mover-upload-option-selected prime-mover-upload-option-selected">
               <a target="_blank" href="<?php echo esc_url($this->getImporter()->getSystemFunctions()->getUpgradeUrl()); ?>">
-              <?php echo esc_html__('Upgrade to PRO version to use faster migration options.', 'prime-mover');?></a></p>  
+              <?php echo esc_html__('Upgrade to PRO', 'prime-mover');?></a> <?php echo esc_html__('to use all migration and backup options.', 'prime-mover');?></p>  
           <?php 
           }
           ?>        
-    	  <p><?php esc_html_e('Import process deletes old site and will be replaced with the imported package.', 'prime-mover') ?></p>
-    	  <p><?php esc_html_e('Please verify that the following restoration information is correct:', 'prime-mover') ?></p>
+    	  <p><?php esc_html_e('Import process deletes old site and will be replaced with the imported package.', 'prime-mover') ?> <?php esc_html_e('Please verify that below is correct:', 'prime-mover') ?></p>
     	  
     	  <ul>
     	      <li class="restoration-mode-prime-mover-li" id="js-restoration-mode-prime-mover"><strong><?php esc_html_e('Restoration mode', 'prime-mover');?></strong>: <span class="js-prime-mover-warning-restoration-mode"></span></li> 
@@ -451,7 +449,7 @@ class PrimeMoverImportUtilities
     	      <li class="restoration-encrypted-wprime-prime-mover-li" id="js-restoration-encrypted-wprime"><strong><?php esc_html_e('Encrypted package', 'prime-mover');?></strong>: <span class="js-prime-mover-encrypted-wprime"></span></li>   	      
     	      <li class="restoration-description-prime-mover-li" id="js-restoration-description-prime-mover"><strong><?php esc_html_e('Description', 'prime-mover');?></strong>: <span class="js-prime-mover-warning-scope-mode"></span></li>
     	  </ul>    	  
-    	  <p><span class="js-prime-mover-encrypted-package-note prime-mover-encrypted-package-note"></span> <?php esc_html_e('To be safe, make sure you have backups ready.', 'prime-mover'); ?> <strong><?php  esc_html_e('Are you sure you want to do this?', 'prime-mover'); ?></strong></p>   	  	
+    	  <p><span class="js-prime-mover-encrypted-package-note prime-mover-encrypted-package-note"></span> <?php esc_html_e('To be safe, make sure you have backups ready. For best results, please disable any active caching.', 'prime-mover'); ?> <strong><?php  esc_html_e('Are you sure you want to proceed?', 'prime-mover'); ?></strong></p>   	  	
         </div>
     <?php
     }

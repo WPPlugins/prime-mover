@@ -301,6 +301,7 @@ class PrimeMoverComponentAuxiliary
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
+        
         if (is_multisite()) {
             return;
         }
