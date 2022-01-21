@@ -2096,7 +2096,7 @@ class PrimeMoverExporter implements PrimeMoverExport
         $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Generate download URL', 'prime-mover'), 'export' );
         $results = $ret['target_zip_path'];
 
-        $download_nonce = wp_create_nonce('prime_mover_download_package_' . $blogid_to_export);
+        $download_nonce = $this->getSystemFunctions()->primeMoverCreateNonce('prime_mover_download_package_' . $blogid_to_export);
         $export_directory_on = $this->isExportDirectoryOn($ret);
         
         if (isset($ret['computed_export_hash'])) {

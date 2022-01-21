@@ -259,7 +259,7 @@ class PrimeMoverProgressHandlers
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        if ( ! wp_verify_nonce( $nonce, 'prime-mover-disable-maintenance' ) ) {
+        if (!$this->getSystemFunctions()->primeMoverVerifyNonce($nonce, 'prime-mover-disable-maintenance' ) ) {
             return;
         } 
         if ('off' === $maintenance) {
@@ -529,8 +529,8 @@ class PrimeMoverProgressHandlers
      */
     public function setProgressShutDownNonces( array $args )
     {
-        $args['prime_mover_import_shutdown_nonce'] = wp_create_nonce('prime_mover_import_shutdown_nonce');
-        $args['prime_mover_export_shutdown_nonce'] = wp_create_nonce('prime_mover_export_shutdown_nonce');
+        $args['prime_mover_import_shutdown_nonce'] = $this->getSystemFunctions()->primeMoverCreateNonce('prime_mover_import_shutdown_nonce');
+        $args['prime_mover_export_shutdown_nonce'] = $this->getSystemFunctions()->primeMoverCreateNonce('prime_mover_export_shutdown_nonce');
         
         return $args;
     }
@@ -561,7 +561,7 @@ class PrimeMoverProgressHandlers
         if ( ! isset($shutdown_post[$shutdown_nonce]) || ! isset($shutdown_post[ 'process_id' ]) ||  ! isset($shutdown_post[ 'blog_id' ])) {
             wp_send_json( $response );
         }
-        if ( ! wp_verify_nonce($shutdown_post[$shutdown_nonce], $shutdown_nonce)) {
+        if ( ! $this->getSystemFunctions()->primeMoverVerifyNonce($shutdown_post[$shutdown_nonce], $shutdown_nonce)) {
             wp_send_json( $response );
         }
         
@@ -605,7 +605,7 @@ class PrimeMoverProgressHandlers
         if (is_multisite()) {
             $blog_id = get_current_blog_id();
         }
-        $nonce = wp_create_nonce( 'prime-mover-disable-maintenance' );
+        $nonce = $this->getSystemFunctions()->primeMoverCreateNonce('prime-mover-disable-maintenance');
         $arr_params = ['prime_mover_maintenance' => 'off', 'prime_mover_blogid' => $blog_id, 'prime_mover_disable_wpnonce' => $nonce];
         $url = esc_url(add_query_arg($arr_params));
         
@@ -669,7 +669,7 @@ class PrimeMoverProgressHandlers
         if ( ! isset($progress_post[$progress_nonce]) || ! isset($progress_post[ 'blog_id' ]) ) {
             return wp_send_json( $response );
         }
-        if ( ! wp_verify_nonce($progress_post[$progress_nonce], $progress_nonce)) {
+        if ( ! $this->getSystemFunctions()->primeMoverVerifyNonce($progress_post[$progress_nonce], $progress_nonce)) {
             return wp_send_json( $response );
         }
         

@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit00f371c081359ecc8eb53c00e8451fa5
+class ComposerStaticInitcc12b774068fc41902726dde99cc4ed4
 {
     public static $classMap = array (
         'Codexonics\\PrimeMoverFramework\\advance\\PrimeMoverTroubleshooting' => __DIR__ . '/../..' . '/engines/prime-mover-panel/advance/PrimeMoverTroubleshooting.php',
@@ -135,7 +135,7 @@ class ComposerStaticInit00f371c081359ecc8eb53c00e8451fa5
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->classMap = ComposerStaticInit00f371c081359ecc8eb53c00e8451fa5::$classMap;
+            $loader->classMap = ComposerStaticInitcc12b774068fc41902726dde99cc4ed4::$classMap;
 
         }, null, ClassLoader::class);
     }

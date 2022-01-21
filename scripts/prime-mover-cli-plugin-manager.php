@@ -86,6 +86,12 @@ if (primeMoverMaybeLoadPluginManager()) {
   
     add_filter('site_option_active_sitewide_plugins', 'loadOnlyPrimeMoverPlugin');    
     add_filter('option_active_plugins', 'loadOnlyPrimeMoverPlugin');     
+    add_filter('stylesheet_directory', 'disableThemeOnPrimeMoverProcesses', 10000);
+    add_filter('template_directory', 'disableThemeOnPrimeMoverProcesses', 10000);
+    
+    function disableThemeOnPrimeMoverProcesses($theme) {
+        return '';
+    }
     
     function loadOnlyPrimeMoverPlugin($plugins)
     {        

@@ -164,7 +164,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             return wp_send_json($response);
         }
 
-        if (! wp_verify_nonce($verify_result['prime_mover_decryption_check_nonce'], 'prime_mover_decryption_check_nonce')) {
+        if (! $this->getSystemFunctions()->primeMoverVerifyNonce($verify_result['prime_mover_decryption_check_nonce'], 'prime_mover_decryption_check_nonce')) {
             $response['result'] = false;
             $response['error'] = __('Incorrect nonce', 'prime-mover');
             return wp_send_json($response);
@@ -248,7 +248,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             $delete_tmpfile_post = $this->getSystemInitialization()->getUserInput('post', $args, 'delete_tmp_dir', $mode, $blog_id, true);
         }
 
-        if (isset($delete_tmpfile_post['prime_mover_deletetmpfile_nonce']) && isset($delete_tmpfile_post['temp_file_to_delete']) && wp_verify_nonce($delete_tmpfile_post['prime_mover_deletetmpfile_nonce'], 'prime_mover_deletetmpfile_nonce')) {
+        if (isset($delete_tmpfile_post['prime_mover_deletetmpfile_nonce']) && isset($delete_tmpfile_post['temp_file_to_delete']) && $this->getSystemFunctions()->primeMoverVerifyNonce($delete_tmpfile_post['prime_mover_deletetmpfile_nonce'], 'prime_mover_deletetmpfile_nonce')) {
             // Get temp directory to delete
             global $wp_filesystem;
             $temp_dir = $delete_tmpfile_post['temp_file_to_delete'];
@@ -506,7 +506,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             'prime_mover_current_import_method' => FILTER_SANITIZE_STRING
         ];
         $continue_import_post = $this->getSystemInitialization()->getUserInput('post', $args, 'diff_import_processor_ajax', 'import');
-        if (! empty($continue_import_post['nonce_to_continue']) && wp_verify_nonce($continue_import_post['nonce_to_continue'], 'prime_mover_continue_import') && ! empty($continue_import_post['data_to_continue'])) {
+        if (! empty($continue_import_post['nonce_to_continue']) && $this->getSystemFunctions()->primeMoverVerifyNonce($continue_import_post['nonce_to_continue'], 'prime_mover_continue_import') && ! empty($continue_import_post['data_to_continue'])) {
 
             $initiating_variables = $this->isProcessAlreadyInitiated('import', $continue_import_post);
             $import_method = $initiating_variables['next_process_method'];
@@ -558,7 +558,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
                 unset($args['multisite_import_package_uploaded_file']);
             }
             $import_ajax_input = $this->getSystemInitialization()->getUserInput('post', $args, 'import_processor_ajax', 'import');
-            if (! empty($import_ajax_input['prime_mover_import_nonce']) && wp_verify_nonce($import_ajax_input['prime_mover_import_nonce'], 'prime_mover_import_nonce') && ! empty($import_ajax_input['multisite_blogid_to_import'])) {
+            if (! empty($import_ajax_input['prime_mover_import_nonce']) && $this->getSystemFunctions()->primeMoverVerifyNonce($import_ajax_input['prime_mover_import_nonce'], 'prime_mover_import_nonce') && ! empty($import_ajax_input['multisite_blogid_to_import'])) {
                 $blogid_to_import = (int) $import_ajax_input['multisite_blogid_to_import'];
                 $requisites_meet = false;
                 if ($blogid_to_import > 0 && true === $this->getSystemChecks()->primeMoverEssentialRequisites(true)) {
@@ -640,7 +640,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
 
                 $stop_tracking = true;
                 $status = 'diffdetected';
-                $nonce_to_user = wp_create_nonce('prime_mover_continue_import');
+                $nonce_to_user = $this->getSystemFunctions()->primeMoverCreateNonce('prime_mover_continue_import');
                 $diff = $results['diff'];
                 $diff_friendly = $this->getSystemFunctions()->printFriendlyDiffMessages($diff);
 
@@ -790,7 +790,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         $export_method = $initiating_variables['next_process_method'];
         $export_initiated = $initiating_variables['process_initiated'];
 
-        if (! empty($export_ajax_input['prime_mover_export_nonce']) && wp_verify_nonce($export_ajax_input['prime_mover_export_nonce'], 'prime_mover_export_nonce') && ! empty($export_ajax_input['multisite_blogid_to_export'])) {
+        if (! empty($export_ajax_input['prime_mover_export_nonce']) && $this->getSystemFunctions()->primeMoverVerifyNonce($export_ajax_input['prime_mover_export_nonce'], 'prime_mover_export_nonce') && ! empty($export_ajax_input['multisite_blogid_to_export'])) {
             $blogid_to_export = $export_ajax_input['multisite_blogid_to_export'];
             $blogid_to_export = intval($blogid_to_export);
 

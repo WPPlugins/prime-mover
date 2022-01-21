@@ -560,6 +560,8 @@ class PrimeMoverFreemiusIntegration
      * Check if customer is paying through Freemius
      * @return boolean
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itReturnsFalseIfNonCustomer()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itReturnsTrueIfHasAnyActiveLicenseOnMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusIntegration::itReturnsFalseIfDoesNotHaveAnyActiveLicenseOnMultisite()
      */
     private function isCustomer()
     {        
@@ -567,7 +569,11 @@ class PrimeMoverFreemiusIntegration
             return false;
         }        
         
-        return $this->getFreemius()->is_paying_or_trial();          
+        if (is_multisite()) {
+            return $this->getFreemius()->has_any_active_valid_license();
+        } else {
+            return $this->getFreemius()->is_paying_or_trial();
+        }                  
     }
     
     /**
@@ -825,10 +831,10 @@ class PrimeMoverFreemiusIntegration
      */
     protected function isBlogLicensed($blog_id = 0)
     {
-        if ( ! is_multisite() && $this->isCustomer()) {
+        if (!is_multisite() && $this->isCustomer()) {
             return true; 
         }
-        if ( ! $this->isCustomer()) {
+        if (!$this->isCustomer()) {
             return false;    
         }
         $freemius = $this->getFreemius();

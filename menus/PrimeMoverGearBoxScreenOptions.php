@@ -308,7 +308,7 @@ class PrimeMoverGearBoxScreenOptions
             return $setting;
         }
         
-        if  ( ! wp_verify_nonce( $screen_options_posted['prime_mover_screen_option_nonce'], 'prime_mover_screen_option_save' ) ) {
+        if  (!$this->getPrimeMover()->getSystemFunctions()->primeMoverVerifyNonce($screen_options_posted['prime_mover_screen_option_nonce'], 'prime_mover_screen_option_save' ) ) {
             return $setting; 
         }
         
@@ -335,7 +335,7 @@ class PrimeMoverGearBoxScreenOptions
            <legend><?php esc_html_e('Prime Mover', 'prime-mover'); ?></legend>
            <label><input type="checkbox" name="<?php echo esc_attr(self::SCREEN_OPTION_SETTING);?>" <?php checked( $current_setting, 'yes' ); ?> value="yes"> 
            <?php esc_html_e('Show only sites containing backups', 'prime-mover' );?></label>
-           <?php wp_nonce_field( 'prime_mover_screen_option_save', 'prime_mover_screen_option_nonce' ); ?>
+           <?php $this->getPrimeMover()->getSystemFunctions()->primeMoverNonceField('prime_mover_screen_option_save', 'prime_mover_screen_option_nonce'); ?>
        </fieldset>       
         <?php
         $output = $setting . ob_get_clean();

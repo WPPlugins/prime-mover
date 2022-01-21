@@ -2,6 +2,13 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.4.3 =
+
+* Fixed: 403 forbidden error when downloading exported packages.
+* Fixed: Performance issues on user meta import.
+* Fixed: Redundant user metas imported.
+* Fixed: Overwritten user level and capabilities during import.
+
 = 1.4.2 =
 
 * Fixed: Export file lists gets deleted by hosts.

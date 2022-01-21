@@ -3,9 +3,9 @@ Contributors: codexonics, freemius
 Donate link: https://codexonics.com
 Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backup, database backup, migration
 Requires at least: 4.9.8
-Tested up to: 5.8
+Tested up to: 5.9
 Requires PHP: 5.6
-Stable tag: 1.4.5
+Stable tag: 1.4.6
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -101,6 +101,14 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.4.6 =
+
+* Fixed: Compatibility issue on servers that don't return content length header response.
+* Fixed: Multisite subsite licensing errors.
+* Fixed: Corrupted remote URL downloads due to redirections.
+* Fixed: Unable to export/import due to third party plugin nonce issues.
+* Fixed: Runtime error due to third party theme custom codes.
+
 = 1.4.5 =
 
 * Fixed: Updated all third party libraries to latest version.
@@ -118,12 +126,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Search and replace issue when moving site to single-site subdirectory.
 * Fixed: PHP notices on constant already defined.
 * Fixed: Redundant Prime Mover plugin activation during restore.
-
-= 1.4.3 =
-
-* Fixed: 403 forbidden error when downloading exported packages.
-* Fixed: Performance issues on user meta import.
-* Fixed: Redundant user metas imported.
-* Fixed: Overwritten user level and capabilities during import.
 
 See the previous changelogs in changelog.txt.

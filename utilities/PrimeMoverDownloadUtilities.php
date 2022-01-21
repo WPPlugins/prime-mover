@@ -367,7 +367,7 @@ class PrimeMoverDownloadUtilities
      */
     private function validateIfUserIsAuthenticatedByCapability($proceed = false, $remote_url_request = false, $nonce = '', $action = '', $blog_id = 0)
     {
-        if ( ! $remote_url_request && $this->getSystemAuthorization()->isUserAuthorized() && wp_verify_nonce($nonce, $action)) {
+        if ( ! $remote_url_request && $this->getSystemAuthorization()->isUserAuthorized() && $this->getSystemFunctions()->primeMoverVerifyNonce($nonce, $action)) {
             do_action('prime_mover_log_processed_events', 'Stream download request authenticated using capability check and nonce', $blog_id, 'export', 'validateIfUserIsAuthenticatedByCapability', $this);
             $proceed = true;
         }
@@ -736,7 +736,8 @@ class PrimeMoverDownloadUtilities
         if ($header_location_method || $readfile_method) {            
             header($content_type);
             header('Content-Disposition: attachment; filename="'. $generatedFilename .'"');
-            header('Content-Length: ' . $total_filesize);            
+            header('Content-Length: ' . $total_filesize);  
+            header('X-PrimeMover-Size: ' . $total_filesize);
         }                  
     }
     

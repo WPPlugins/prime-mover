@@ -120,7 +120,7 @@ class PrimeMoverShutdownUtilities
         if ( ! $blogid_having_error ) {
             return '';
         }
-        $error_nonce = wp_create_nonce('prime_mover_errornonce' . $blogid_having_error);      
+        $error_nonce = $this->getSystemFunctions()->primeMoverCreateNonce('prime_mover_errornonce' . $blogid_having_error);      
         
         $errorlog_url = add_query_arg([
             'prime_mover_errornonce' => $error_nonce,            

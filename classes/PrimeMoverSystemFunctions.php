@@ -1975,6 +1975,8 @@ class PrimeMoverSystemFunctions
         if (function_exists('loadOnlyPrimeMoverPlugin')) {            
             add_filter('option_active_plugins', 'loadOnlyPrimeMoverPlugin');
             add_filter('site_option_active_sitewide_plugins', 'loadOnlyPrimeMoverPlugin');
+            add_filter('stylesheet_directory', 'disableThemeOnPrimeMoverProcesses', 10000);
+            add_filter('template_directory', 'disableThemeOnPrimeMoverProcesses', 10000);
         }        
     }
     
@@ -1986,6 +1988,8 @@ class PrimeMoverSystemFunctions
     {
         remove_filter('option_active_plugins', 'loadOnlyPrimeMoverPlugin');
         remove_filter('site_option_active_sitewide_plugins', 'loadOnlyPrimeMoverPlugin');
+        remove_filter('stylesheet_directory', 'disableThemeOnPrimeMoverProcesses', 10000);
+        remove_filter('template_directory', 'disableThemeOnPrimeMoverProcesses', 10000);
     }
     
     /**
@@ -3642,6 +3646,7 @@ class PrimeMoverSystemFunctions
      * @param string $test
      * @return boolean
      * Credits: https://stackoverflow.com/questions/619610/whats-the-most-efficient-test-of-whether-a-php-string-ends-with-another-string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itEndsWith()
      */
     public function endsWith($string = '', $test = '') {
         $strlen = strlen($string);
@@ -3654,6 +3659,7 @@ class PrimeMoverSystemFunctions
      * fclose wrapper
      * @param resource $handle
      * @return boolean
+     * @codeCoverageIgnore
      */
     public function fClose($handle = null)
     {
@@ -3669,6 +3675,7 @@ class PrimeMoverSystemFunctions
      * @param mixed $plugins
      * @param boolean $silent
      * @param mixed $network_wide
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverProgressHandlers::itDeactivatesAllPlugins() 
      */
     public function deactivatePlugins($plugins = null, $silent = true, $network_wide = null)
     {
@@ -3685,6 +3692,7 @@ class PrimeMoverSystemFunctions
      * @param string $plugin
      * @param boolean $network_check
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksIfPluginActive() 
      */
     public function isPluginActive($plugin = '', $network_check = false)
     {
@@ -3698,5 +3706,161 @@ class PrimeMoverSystemFunctions
         $this->addPluginManager();
         
         return $is_plugin_active;        
+    }
+ 
+    /**
+     * Add nonce filters
+     * @param boolean $skip
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itAddsPrimeMoverNonceFilters()
+     */
+    protected function addPrimeMoverNonceFilters($skip = false)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || $skip) {
+            return;
+        }
+        
+        add_filter('nonce_life', [$this, 'primeMoverNonceLife'], PRIME_MOVER_LOWEST_PRIORITY, 1);
+        add_filter('salt', [$this, 'primeMoverNonceSalt'], PRIME_MOVER_LOWEST_PRIORITY, 2);
+    }
+    
+    /**
+     * Prime Mover nonce life - default
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsNonceLife() 
+     */
+    public function primeMoverNonceLife($life = 0)
+    {
+        return DAY_IN_SECONDS;
+    }
+    
+    /**
+     * Prime Mover nonce salt
+     * @param string $salt
+     * @param string $scheme
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itReturnsNonceSalt()
+     */
+    public function primeMoverNonceSalt($salt = '', $scheme = '')
+    {
+        if ('nonce' !== $scheme) {
+            return $salt;
+        }
+        
+        $nonce_key = '';
+        $nonce_salt = '';
+        if (defined('NONCE_KEY') && NONCE_KEY) {
+            $nonce_key = NONCE_KEY;
+        }
+        if (!$nonce_key) {
+            $nonce_key = $this->getSiteOption('nonce_key');
+        }
+        if (defined('NONCE_SALT') && NONCE_SALT) {
+            $nonce_salt = NONCE_SALT;
+        }
+        if (!$nonce_salt) {
+            $nonce_salt = $this->getSiteOption('nonce_salt');
+        }
+        if ($nonce_key && $nonce_salt) {
+            return $nonce_key . $nonce_salt;
+        }
+        return $salt;        
+    }
+    
+    /**
+     * Remove Prime Mover nonce filters
+     * @param boolean $skip
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itRemovesPrimeMoverNonceFilters()
+     */
+    protected function removePrimeMoverNonceFilters($skip = false)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || $skip) {
+            return;
+        }
+        remove_filter('nonce_life', [$this, 'primeMoverNonceLife'], PRIME_MOVER_LOWEST_PRIORITY, 1);
+        remove_filter('salt', [$this, 'primeMoverNonceSalt'], PRIME_MOVER_LOWEST_PRIORITY, 2);
+    }
+    
+    /**
+     * Prime Mover nonce URL
+     * @param mixed $actionurl
+     * @param mixed $action
+     * @param string $name
+     * @param boolean $skip
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itCreatesNonceUrl()
+     */
+    public function primeMoverNonceUrl($actionurl, $action = -1, $name = '_wpnonce', $skip = false)
+    {
+        $this->addPrimeMoverNonceFilters($skip);
+        $nonce_url = wp_nonce_url($actionurl, $action, $name);
+        $this->removePrimeMoverNonceFilters($skip);
+        
+        return $nonce_url;
+    }
+    
+    /**
+     * Prime Mover nonce field
+     * @param mixed $action
+     * @param string $name
+     * @param boolean $referer
+     * @param boolean $echo
+     * @param boolean $skip
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itCreatesNonceField() 
+     */
+    public function primeMoverNonceField($action = -1, $name = '_wpnonce', $referer = true, $echo = true, $skip = false)
+    {
+        $this->addPrimeMoverNonceFilters($skip);
+        wp_nonce_field($action, $name, $referer, $echo);
+        $this->removePrimeMoverNonceFilters($skip);
+    }
+    
+    /**
+     * Prime Mover create nonce
+     * @param mixed $action
+     * @param boolean $skip
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itCreatesNonce()
+     */
+    public function primeMoverCreateNonce($action = -1, $skip = false)
+    {
+        $this->addPrimeMoverNonceFilters($skip);
+        $nonce_val = wp_create_nonce($action);
+        $this->removePrimeMoverNonceFilters($skip);
+        
+        return $nonce_val;
+    }
+    
+    /**
+     * Prime Mover verify nonce
+     * @param string $nonce
+     * @param mixed $action
+     * @param boolean $skip
+     * @return number|false
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itVerifiesNonce() 
+     */
+    public function primeMoverVerifyNonce($nonce = '', $action = -1, $skip = false)
+    {
+        $this->addPrimeMoverNonceFilters($skip);
+        $verify = wp_verify_nonce($nonce, $action);
+        $this->removePrimeMoverNonceFilters($skip);
+        
+        return $verify;
+    }
+    
+    /**
+     * Prime Mover check admin referer
+     * @param mixed $action
+     * @param string $query_arg
+     * @param boolean $skip
+     * @return number|false
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itChecksAdminReferer()
+     */
+    public function primeMoverCheckAdminReferer($action = -1, $query_arg = '_wpnonce', $skip = false)
+    {
+        $this->addPrimeMoverNonceFilters($skip);
+        $nonce_referer_check = check_admin_referer($action, $query_arg);
+        $this->removePrimeMoverNonceFilters($skip);
+        
+        return $nonce_referer_check;
     }
 }

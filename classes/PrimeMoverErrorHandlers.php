@@ -463,7 +463,7 @@ class PrimeMoverErrorHandlers
         }
         
         $blog_id = $params['prime_mover_blogid'];
-        if (! wp_verify_nonce($params['prime_mover_errornonce'], 'prime_mover_errornonce' . $blog_id)) {
+        if (! $this->getSystemFunctions()->primeMoverVerifyNonce($params['prime_mover_errornonce'], 'prime_mover_errornonce' . $blog_id)) {
             return;
         }
         
@@ -518,7 +518,7 @@ class PrimeMoverErrorHandlers
             wp_die();
         }
         
-        if ( ! wp_verify_nonce($error_post['prime_mover_errorlog_nonce'], 'prime_mover_errorlog_nonce')) {
+        if (!$this->getSystemFunctions()->primeMoverVerifyNonce($error_post['prime_mover_errorlog_nonce'], 'prime_mover_errorlog_nonce')) {
             wp_die();
         }
         $blog_id = (int)$error_post['error_blog_id'];

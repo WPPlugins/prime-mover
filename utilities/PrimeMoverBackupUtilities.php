@@ -88,7 +88,7 @@ class PrimeMoverBackupUtilities
             '', 0, true, true);
         $current_user_id = get_current_user_id();
         if ( $this->getSystemAuthorization()->isUserAuthorized() && isset($get['prime_mover_refresh_backups']) && 
-            check_admin_referer('refresh_backups_' . $current_user_id, 'prime_mover_refresh_backups') && 
+            $this->getSystemFunctions()->primeMoverCheckAdminReferer('refresh_backups_' . $current_user_id, 'prime_mover_refresh_backups') && 
             $this->getSystemFunctions()->isRefererBackupMenu()) {
                 $this->setIsRefreshingBackup(true);
                 return true;

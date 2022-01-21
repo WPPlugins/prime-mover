@@ -360,6 +360,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Default user role meta key
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsDefaultUserRole() 
      */
     public function getDefaultUserRole()
     {
@@ -1195,6 +1196,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Get lock folder created
      * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itCreatesLockFilesFolder()
      */
     public function getLockFolderCreated()
     {
@@ -1204,6 +1206,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Create lock files directory
      * Hooked on `init` - priority 1
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itCreatesLockFilesFolder() 
      */
     public function primeMoverCreateLockFilesFolder()
     {
@@ -1220,6 +1223,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Get lock files folder slug
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsLockFilesFolderSlug()
      */
     public function getLockFilesFolderSlug()
     {
@@ -1229,6 +1233,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Get lock files folder path
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsLockFilesFolder()
      */
     public function getLockFilesFolder()
     {
@@ -1354,8 +1359,8 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /**
      * Returns the TRUE WordPress root wp_uploads_dir information that is compatible to both single-site/multisite 
      * and even non-standard/customized multisite configurations
-
      * @return array|mixed|string|NULL
+     * @tested Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization::getBackupBaseDirectory()
      */
     public function getInitializedWpRootUploads()
     {
@@ -2621,6 +2626,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * @param string $filename
      * @param string $dir
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itCallsWpTempNam()
      */
     public function wpTempNam($filename = '', $dir = '')
     {        

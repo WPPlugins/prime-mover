@@ -471,7 +471,8 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     protected function isDeletingAuthorized()
     {        
         $input = $this->getSystemInitialization()->getUserInput('get', ['_wpnonce' => FILTER_SANITIZE_STRING], 'prime_mover_backups');
-        return ('delete' === $this->current_action() && $this->getSystemAuthorization()->isUserAuthorized() && isset($input['_wpnonce']) && wp_verify_nonce( $input['_wpnonce'], 'bulk-prime_mover_backups'));
+        return ('delete' === $this->current_action() && $this->getSystemAuthorization()->isUserAuthorized() && isset($input['_wpnonce']) && 
+            $this->getPrimeMover()->getSystemFunctions()->primeMoverVerifyNonce($input['_wpnonce'], 'bulk-prime_mover_backups', true));
     }
     
     /**

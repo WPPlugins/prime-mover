@@ -151,7 +151,7 @@ class PrimeMoverFreemiusCompat
         $action = $settings_get['prime_mover_networksites_action'];
         $nonce = $settings_get['prime_mover_networksites_nonce'];
         
-        if ('prime_mover_mark_user_read' === $action && wp_verify_nonce($nonce, 'prime_mover_user_read_mainsiteonly_notice')) {
+        if ('prime_mover_mark_user_read' === $action && $this->getSystemFunctions()->primeMoverVerifyNonce($nonce, 'prime_mover_user_read_mainsiteonly_notice')) {
             $this->getPrimeMover()->getSystemFunctions()->updateSiteOption($this->getPrimeMover()->getSystemInitialization()->getUserUnderstandMainSiteOnly(), 'yes', true);
             $this->redirectAndExit();
         }
@@ -175,7 +175,7 @@ class PrimeMoverFreemiusCompat
         return add_query_arg(
             [
                 'prime_mover_networksites_action' => 'prime_mover_mark_user_read',
-                'prime_mover_networksites_nonce'  => wp_create_nonce('prime_mover_user_read_mainsiteonly_notice'),
+                'prime_mover_networksites_nonce'  => $this->getSystemFunctions()->primeMoverCreateNonce('prime_mover_user_read_mainsiteonly_notice'),
             ], network_admin_url('sites.php')            
             );
     }
@@ -515,7 +515,7 @@ class PrimeMoverFreemiusCompat
             return true;
         }
         
-        if ('activate' === $action && PRIME_MOVER_DEFAULT_PRO_BASENAME === $plugin && wp_verify_nonce( $nonce, 'activate-plugin_' . PRIME_MOVER_DEFAULT_PRO_BASENAME)) {
+        if ('activate' === $action && PRIME_MOVER_DEFAULT_PRO_BASENAME === $plugin && $this->getSystemFunctions()->primeMoverVerifyNonce( $nonce, 'activate-plugin_' . PRIME_MOVER_DEFAULT_PRO_BASENAME, true)) {
             return false;
         }
         
@@ -533,7 +533,7 @@ class PrimeMoverFreemiusCompat
         $nonce = '';
         
         list($action, $plugin, $nonce) = $this->getDeactivationParams();        
-        return ('deactivate' === $action && PRIME_MOVER_DEFAULT_FREE_BASENAME === $plugin && wp_verify_nonce($nonce, 'deactivate-plugin_' . PRIME_MOVER_DEFAULT_FREE_BASENAME));
+        return ('deactivate' === $action && PRIME_MOVER_DEFAULT_FREE_BASENAME === $plugin && $this->getSystemFunctions()->primeMoverVerifyNonce($nonce, 'deactivate-plugin_' . PRIME_MOVER_DEFAULT_FREE_BASENAME, true));
     }
     
     /**

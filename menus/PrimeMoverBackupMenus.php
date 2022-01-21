@@ -202,7 +202,7 @@ class PrimeMoverBackupMenus
     {
         $user_id = get_current_user_id();
         $backup_menu_url = $this->getSystemFunctions()->getBackupMenuUrl();
-        $refresh_url = wp_nonce_url($backup_menu_url, 'refresh_backups_'.$user_id, 'prime_mover_refresh_backups');
+        $refresh_url = $this->getSystemFunctions()->primeMoverNonceUrl($backup_menu_url, 'refresh_backups_'.$user_id, 'prime_mover_refresh_backups');
         $blog_id = $this->getBlogIdUnderQuery();
         
         if (is_multisite()) {

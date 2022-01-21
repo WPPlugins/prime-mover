@@ -359,7 +359,7 @@ class PrimeMoverUploadUtilities
             do_action('prime_mover_log_processed_events', "Nonce not set", $blog_id, 'import', 'validateChunkUploadCall', $this); 
             return false;
         }          
-        if (! wp_verify_nonce($uploads_ajax_input['prime_mover_uploads_nonce'], 'prime_mover_uploads_nonce')) {
+        if (!$this->getSystemFunctions()->primeMoverVerifyNonce($uploads_ajax_input['prime_mover_uploads_nonce'], 'prime_mover_uploads_nonce')) {
             do_action('prime_mover_log_processed_events', "Nonce validation failed", $blog_id, 'import', 'validateChunkUploadCall', $this);
             return false;
         }               
