@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.9
 Requires PHP: 5.6
-Stable tag: 1.4.6
+Stable tag: 1.4.7
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -101,6 +101,11 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.4.7 =
+
+* Fixed: Unrecognized WPRIME file extension affecting the package download.
+* Compatibility: Tested for WordPress 5.9 release.
+
 = 1.4.6 =
 
 * Fixed: Compatibility issue on servers that don't return content length header response.
@@ -115,16 +120,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: PHP Fatal error:  Uncaught TypeError: Argument 1 passed to Freemius::get_api_user_scope_by_user after import.
 * Fixed: Freemius licensing issues after restore on multisite.
 * Fixed: Incorrect absolute plugin path when getting plugin headers.
-
-= 1.4.4 =
-
-* Fixed: All third party plugins conflict during restoration process.
-* Fixed: Performance issues on file logging causing crash in export/restore process.
-* Fixed: Search and replace issue on custom multisites.
-* Fixed: Generic URL scheme search and replace issue.
-* Fixed: Stuck restoration process due to missing user role on import.
-* Fixed: Search and replace issue when moving site to single-site subdirectory.
-* Fixed: PHP notices on constant already defined.
-* Fixed: Redundant Prime Mover plugin activation during restore.
 
 See the previous changelogs in changelog.txt.

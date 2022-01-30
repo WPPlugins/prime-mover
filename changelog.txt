@@ -2,6 +2,17 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.4.4 =
+
+* Fixed: All third party plugins conflict during restoration process.
+* Fixed: Performance issues on file logging causing crash in export/restore process.
+* Fixed: Search and replace issue on custom multisites.
+* Fixed: Generic URL scheme search and replace issue.
+* Fixed: Stuck restoration process due to missing user role on import.
+* Fixed: Search and replace issue when moving site to single-site subdirectory.
+* Fixed: PHP notices on constant already defined.
+* Fixed: Redundant Prime Mover plugin activation during restore.
+
 = 1.4.3 =
 
 * Fixed: 403 forbidden error when downloading exported packages.

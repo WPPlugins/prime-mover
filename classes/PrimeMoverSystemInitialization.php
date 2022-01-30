@@ -1408,7 +1408,22 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $downloads_tmp_folder = $this->getTmpDownloadsFolder();
         if ($downloads_tmp_folder) {
             $this->initializeIndexHTML($downloads_tmp_folder);
+            $this->initializeHtAccess($downloads_tmp_folder, true);            
         }        
+    }
+    
+    /**
+     * Return addType mime directive for WPRIME package
+     * @return string
+     */
+    protected function returnAddTypeWprimeMime()
+    {
+        $directive = '';
+        $directive .= '<IfModule mod_mime.c>' . PHP_EOL;
+        $directive .= 'AddType application/x-tar .wprime' . PHP_EOL;
+        $directive .= '</IfModule>';        
+        
+        return $directive;
     }
     
     /**
@@ -1416,7 +1431,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * @param string $export_folder
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itInitializesExportDirectoryProtection()
      */
-    protected function initializeHtAccess($export_folder = '')
+    protected function initializeHtAccess($export_folder = '', $add_wprime_mime_type = false)
     {
         if ( ! $export_folder ) {
             return;
@@ -1424,6 +1439,9 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         global $wp_filesystem;
         $file = $export_folder . '.htaccess';
         $directive = 'deny from all';
+        if ($add_wprime_mime_type) {
+            $directive = $this->returnAddTypeWprimeMime();
+        }
         if ($wp_filesystem->exists($file)) {
             return;
         }
