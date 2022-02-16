@@ -4,7 +4,7 @@
 
 namespace Composer\Autoload;
 
-class ComposerStaticInit9465ed8c3ea1bb9b581ca90c61de4740
+class ComposerStaticInit6e74ffd5a71edca3d5698a3708464bd8
 {
     public static $classMap = array (
         'Codexonics\\PrimeMoverFramework\\advance\\PrimeMoverTroubleshooting' => __DIR__ . '/../..' . '/engines/prime-mover-panel/advance/PrimeMoverTroubleshooting.php',
@@ -65,6 +65,7 @@ class ComposerStaticInit9465ed8c3ea1bb9b581ca90c61de4740
         'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverCustomMultisite' => __DIR__ . '/../..' . '/compatibility/PrimeMoverCustomMultisite.php',
         'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverElementorCompat' => __DIR__ . '/../..' . '/compatibility/PrimeMoverElementorCompat.php',
         'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverFreemiusCompat' => __DIR__ . '/../..' . '/compatibility/PrimeMoverFreemiusCompat.php',
+        'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverWooCommerceCompat' => __DIR__ . '/../..' . '/compatibility/PrimeMoverWooCommerceCompat.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverBackupManagement' => __DIR__ . '/../..' . '/engines/prime-mover-panel/helpers/PrimeMoverBackupManagement.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverCustomExportDirectory' => __DIR__ . '/../..' . '/engines/prime-mover-panel/helpers/PrimeMoverCustomExportDirectory.php',
         'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverDownloadAuthentication' => __DIR__ . '/../..' . '/engines/prime-mover-panel/helpers/PrimeMoverDownloadAuthentication.php',
@@ -135,7 +136,7 @@ class ComposerStaticInit9465ed8c3ea1bb9b581ca90c61de4740
     public static function getInitializer(ClassLoader $loader)
     {
         return \Closure::bind(function () use ($loader) {
-            $loader->classMap = ComposerStaticInit9465ed8c3ea1bb9b581ca90c61de4740::$classMap;
+            $loader->classMap = ComposerStaticInit6e74ffd5a71edca3d5698a3708464bd8::$classMap;
 
         }, null, ClassLoader::class);
     }

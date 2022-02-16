@@ -57,6 +57,7 @@ use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCleanUp;
 use Codexonics\PrimeMoverFramework\streams\PrimeMoverDatabaseUtilities;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverFreemiusCompat;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCustomMultisite;
+use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverWooCommerceCompat;
 use wpdb;
 
 if (! defined('ABSPATH')) {
@@ -238,6 +239,9 @@ class PrimeMoverFactory
         
         $elementor_compat = new PrimeMoverElementorCompat($prime_mover, $utilities);
         $elementor_compat->initHooks();
+        
+        $wc_compat = new PrimeMoverWooCommerceCompat($prime_mover, $utilities);
+        $wc_compat->initHooks();
         
         $caching_compat = new PrimeMoverCachingCompat($prime_mover, $utilities);
         $caching_compat->initHooks();

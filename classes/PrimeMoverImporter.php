@@ -220,6 +220,40 @@ class PrimeMoverImporter implements PrimeMoverImport
     }
     
     /**
+     * Specialized data processing for third party data that could be migration-affected.
+     * @param array $ret
+     * @param number $blogid_to_import
+     * @param array $files_array
+     * @param number $start_time
+     * @return void|mixed|NULL|array
+     */
+    public function maybeProcessThirdPartyData($ret = [], $blogid_to_import = 0, $files_array = [], $start_time = 0)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
+            return $ret;
+        }
+        $ret = apply_filters('prime_mover_get_import_progress', $ret, $blogid_to_import);
+        list($current_func, $previous_func, $next_func) = $this->getSystemInitialization()->getProcessMethods(__FUNCTION__, 'import');            
+        
+        /**
+         * Notes: refer to developer notes for using this filter with heading:
+         * How to add more third party processing functions?
+         */
+        $ret = apply_filters('prime_mover_do_process_thirdparty_data', $ret, $blogid_to_import, $start_time);
+        
+        if (!isset($ret['prime_mover_thirdparty_processing_retry']) ) {
+            do_action('prime_mover_log_processed_events', $ret, $blogid_to_import, 'import', $current_func, $this);
+            $ret = $this->getSystemFunctions()->doMemoryLogs($ret, $current_func, 'import', $blogid_to_import);
+            
+            return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $next_func, $current_func);
+            
+        } else {
+            return apply_filters('prime_mover_save_return_import_progress', $ret, $blogid_to_import, $current_func, $previous_func);
+        }         
+    }
+    
+    /**
      * Generate user equivalence
      * @param array $ret
      * @param number $blogid_to_import

@@ -2,6 +2,13 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.4.5 =
+
+* Fixed: Updated all third party libraries to latest version.
+* Fixed: PHP Fatal error:  Uncaught TypeError: Argument 1 passed to Freemius::get_api_user_scope_by_user after import.
+* Fixed: Freemius licensing issues after restore on multisite.
+* Fixed: Incorrect absolute plugin path when getting plugin headers.
+
 = 1.4.4 =
 
 * Fixed: All third party plugins conflict during restoration process.

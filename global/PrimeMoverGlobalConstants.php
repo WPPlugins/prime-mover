@@ -8,7 +8,7 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('PRIME_MOVER_VERSION', '1.4.7');
+define('PRIME_MOVER_VERSION', '1.4.8');
 define('PRIME_MOVER_PLUGIN_CODENAME', 'Prime Mover');
 define('PRIME_MOVER_BACKUP_MARKUP_VERSION', '1.1.8');
 define('PRIME_MOVER_PLUGIN_PATH', plugin_dir_path(PRIME_MOVER_MAINPLUGIN_FILE));
@@ -186,6 +186,14 @@ if (!defined('PRIME_MOVER_OBJECT_CACHE_FILE')) {
 
 if (!defined('PRIME_MOVER_FORCE_DOMAIN_REPLACE')) {
     define('PRIME_MOVER_FORCE_DOMAIN_REPLACE', false);
+}
+
+if (!defined('PRIME_MOVER_CUSTOMER_LOOKUP_LIMIT')) {
+    define('PRIME_MOVER_CUSTOMER_LOOKUP_LIMIT', 20);
+}
+
+if (!defined('PRIME_MOVER_POSTAUTHORS_UPDATE_LIMIT')) {
+    define('PRIME_MOVER_POSTAUTHORS_UPDATE_LIMIT', 30);
 }
 
 if (!defined('PRIME_MOVER_LOWEST_PRIORITY')) {

@@ -64,6 +64,7 @@ return array(
     'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverCustomMultisite' => $baseDir . '/compatibility/PrimeMoverCustomMultisite.php',
     'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverElementorCompat' => $baseDir . '/compatibility/PrimeMoverElementorCompat.php',
     'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverFreemiusCompat' => $baseDir . '/compatibility/PrimeMoverFreemiusCompat.php',
+    'Codexonics\\PrimeMoverFramework\\compatibility\\PrimeMoverWooCommerceCompat' => $baseDir . '/compatibility/PrimeMoverWooCommerceCompat.php',
     'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverBackupManagement' => $baseDir . '/engines/prime-mover-panel/helpers/PrimeMoverBackupManagement.php',
     'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverCustomExportDirectory' => $baseDir . '/engines/prime-mover-panel/helpers/PrimeMoverCustomExportDirectory.php',
     'Codexonics\\PrimeMoverFramework\\helpers\\PrimeMoverDownloadAuthentication' => $baseDir . '/engines/prime-mover-panel/helpers/PrimeMoverDownloadAuthentication.php',

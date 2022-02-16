@@ -216,7 +216,9 @@ class PrimeMoverUserFunctions
             $where .= $wpdb->prepare("WHERE ID > %d", $left_off);
         }
         
-        return "SELECT ID, post_author FROM {$wpdb->posts} {$where} ORDER BY ID ASC LIMIT 30";  
+        $orderby = $wpdb->prepare("ORDER BY ID ASC LIMIT %d", PRIME_MOVER_POSTAUTHORS_UPDATE_LIMIT); 
+        
+        return "SELECT ID, post_author, post_type FROM {$wpdb->posts} {$where} {$orderby}";  
     }
     
     /**
@@ -293,24 +295,32 @@ class PrimeMoverUserFunctions
         
         $post_id = 0;
         foreach ($results as $result) {
-            if ( ! isset($result['ID']) || ! isset($result['post_author'] ) ) {
+            if (!isset($result['ID']) || !isset($result['post_author']) || !isset($result['post_type'])) {
                 continue;
             }
+            
             $post_id = (int) $result['ID'];            
             $post_author = (int) $result['post_author'];
+            $post_type = $result['post_type'];
             
-            if ( ! $post_id || ! $post_author ) {
+            if (!$post_id || !$post_author || !$post_type) {
                 continue;
             }
             
-            if ( ! isset($user_equivalence[$post_author])) {
+            if (!isset($user_equivalence[$post_author])) {
                 continue;
             }
             
             $new_author = (int)$user_equivalence[$post_author];
-            if ( ! $new_author ) {
+            if (!$new_author) {
                 continue;
             }
+                 
+            /**
+             * Notes: refer to developer notes for using this action.
+             */
+            do_action('prime_mover_before_post_author_update', $post_id, $post_author, $new_author, $ret, $user_equivalence, $post_type);
+            
             if ($new_author === $post_author) {
                 continue;
             }            

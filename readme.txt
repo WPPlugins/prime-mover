@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.9
 Requires PHP: 5.6
-Stable tag: 1.4.7
+Stable tag: 1.4.8
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -101,6 +101,17 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.4.8 =
+
+* Fixed: GuzzleHttp Library conflicts.
+* Fixed: Google API Client Library conflicts.
+* Fixed: Undefined response variable on Google Drive downloader.
+* Fixed: Call to undefied method when Gdrive token expires.
+* Fixed: Expired Gdrive access token disrupts API processes.
+* Fixed: Gdrive API token gets corrupted when changing encryption keys.
+* Fixed: Disconnected WooCommerce orders due to updated users ID.
+* Fixed: Uncaught errors during extraction when filename is too long to copy.
+
 = 1.4.7 =
 
 * Fixed: Unrecognized WPRIME file extension affecting the package download.
@@ -113,12 +124,5 @@ Update now to get all the latest bug fixes, improvements and features!
 * Fixed: Corrupted remote URL downloads due to redirections.
 * Fixed: Unable to export/import due to third party plugin nonce issues.
 * Fixed: Runtime error due to third party theme custom codes.
-
-= 1.4.5 =
-
-* Fixed: Updated all third party libraries to latest version.
-* Fixed: PHP Fatal error:  Uncaught TypeError: Argument 1 passed to Freemius::get_api_user_scope_by_user after import.
-* Fixed: Freemius licensing issues after restore on multisite.
-* Fixed: Incorrect absolute plugin path when getting plugin headers.
 
 See the previous changelogs in changelog.txt.

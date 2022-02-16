@@ -470,20 +470,26 @@ class PrimeMoverOpenSSLUtilities
      * Encrypt setting
      * @param $value
      * @param boolean $encrypt
+     * @param string $encryption_key
      * @return string
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itSavesEncryptedSettings()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itDoesNotSaveEncryptedSettingWhenKeyIsNotSet()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itSavesEncryptedArraySettings()
      */
-    public function maybeEncryptSetting($value, $encrypt = false)
+    public function maybeEncryptSetting($value, $encrypt = false, $encryption_key = '')
     {
         if (!$encrypt ) {
             return $value;
         }
-        $encryption_key = $this->getSystemInitialization()->getDbEncryptionKey();
+        
+        if (!$encryption_key) {
+            $encryption_key = $this->getSystemInitialization()->getDbEncryptionKey();
+        }
+        
         if (!$encryption_key ) {
             return $value;
         }
+        
         if (is_array($value)) {
             return $this->encryptArraySetting($value, $encryption_key);
         }
@@ -507,22 +513,27 @@ class PrimeMoverOpenSSLUtilities
     }
     
     /**
-     * Maybe decrypt setting
-     * @param $value
-     * @param boolean $decrypt
-     * @return string
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itGetsEncryptedSetting()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itReturnsOriginalValueIfEncryptedKeyNotSet()
+     * @param $value
+     * @param boolean $decrypt
+     * @param string $encryption_key
+     * @return string
      */
-    public function maybeDecryptSetting($value, $decrypt = false)
+    public function maybeDecryptSetting($value, $decrypt = false, $encryption_key = '')
     {
         if (!$decrypt ) {
             return $value;
         }
-        $encryption_key = $this->getSystemInitialization()->getDbEncryptionKey();
+        
+        if (!$encryption_key) {
+            $encryption_key = $this->getSystemInitialization()->getDbEncryptionKey();
+        }
+        
         if ( ! $encryption_key ) {
             return $value;
         }
+        
         if (is_array($value)) {
             return $this->decryptArraySetting($value, $encryption_key);
         }

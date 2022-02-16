@@ -342,6 +342,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             'countTableRows',
             'searchAndReplace',
             'activatePluginsIfNotActivated',
+            'maybeProcessThirdPartyData',
             'restoreCurrentUploadsInformation',
             'markImportSuccess' 
         ];  
