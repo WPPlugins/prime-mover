@@ -2,6 +2,14 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 1.4.6 =
+
+* Fixed: Compatibility issue on servers that don't return content length header response.
+* Fixed: Multisite subsite licensing errors.
+* Fixed: Corrupted remote URL downloads due to redirections.
+* Fixed: Unable to export/import due to third party plugin nonce issues.
+* Fixed: Runtime error due to third party theme custom codes.
+
 = 1.4.5 =
 
 * Fixed: Updated all third party libraries to latest version.

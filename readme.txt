@@ -5,7 +5,7 @@ Tags: migrate wordpress, multisite migration, wordpress backup, multisite, backu
 Requires at least: 4.9.8
 Tested up to: 5.9
 Requires PHP: 5.6
-Stable tag: 1.4.8
+Stable tag: 1.4.9
 License: GPLv3 or later
 License URI: https://codexonics.com
 
@@ -101,6 +101,11 @@ Update now to get all the latest bug fixes, improvements and features!
 
 == Changelog ==
 
+= 1.4.9 =
+
+* Fixed: Unable to use binary data type as primary index during MySQLDump.
+* Fixed: Disconnected user ids during WooCommerce site migration.
+
 = 1.4.8 =
 
 * Fixed: GuzzleHttp Library conflicts.
@@ -116,13 +121,5 @@ Update now to get all the latest bug fixes, improvements and features!
 
 * Fixed: Unrecognized WPRIME file extension affecting the package download.
 * Compatibility: Tested for WordPress 5.9 release.
-
-= 1.4.6 =
-
-* Fixed: Compatibility issue on servers that don't return content length header response.
-* Fixed: Multisite subsite licensing errors.
-* Fixed: Corrupted remote URL downloads due to redirections.
-* Fixed: Unable to export/import due to third party plugin nonce issues.
-* Fixed: Runtime error due to third party theme custom codes.
 
 See the previous changelogs in changelog.txt.
