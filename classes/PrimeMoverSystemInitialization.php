@@ -15,6 +15,7 @@ use Codexonics\PrimeMoverFramework\interfaces\PrimeMoverSystemInitialize;
 use ZipArchive;
 use DirectoryIterator;
 use WP_Error;
+use Codexonics\PrimeMoverFramework\general\PrimeMoverMustUsePluginManager;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -28,7 +29,13 @@ if (! defined('ABSPATH')) {
  */
 class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
 {
-
+    
+    /** @var string */
+    private $backupsites_optionname;
+    
+    /** @var string */
+    private $prime_mover_user_understand_mainsite_only;
+    
     /** @var boolean export folder created */
     private $multisite_export_folder_created;
     
@@ -83,9 +90,6 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /** @var boolean is_legacy */
     private $is_legacy;
     
-    /** @var array coresystem_functions */
-    private $coresystem_functions;
-    
     /** @var string base backup directory */
     private $basebackupdir;
     
@@ -102,7 +106,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     private $is_network_sites;
     
     /** @var boolean */
-    private $is_using_dev_args;
+    private $using_dev_args;
     
     /** @var array */
     private $dev_args;
@@ -209,6 +213,66 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     /** @var string */
     private $prime_mover_default_user_role;
     
+    /** @var string */
+    private $srch_replace_batch_size;
+    
+    /** @var string */
+    private $site_specific_export_folder_created;
+ 
+    /** @var string */
+    private $db_dump_batch_size;
+    
+    /** @var boolean */
+    private $force_adjust_site_url;
+    
+    /** @var string */
+    private $maybe_refresh_package_enc_changed;
+    
+    /** @var array */
+    private $canonical_uploads_info;
+    
+    /** @var array */
+    private $root_uploads_info;
+
+    /** @var array */
+    private $utf;
+    
+    /** @var array */
+    private $deprecated_utf8;
+    
+    /** @var array */
+    private $fast_hash_algos;
+    
+    /** @var string */
+    private $excluded_settings_key;
+    
+    /** @var string */
+    private $autobackup_off_tracker;
+    
+    /** @var string */
+    private $settings_for_restore;
+    
+    /** @var string */
+    private $autobackup_global_user;
+    
+    /** @var string */
+    private $prime_mover_exclude_sanitization;
+    
+    /** @var string */
+    private $prime_mover_singlesite_upgraded_2;
+    
+    /** @var string */
+    private $prime_mover_package_notes;
+    
+    /** @var integer */
+    private $prime_mover_current_db_export_user;
+    
+    /** @var array */
+    private $root_backup_dir_unwritable;
+    
+    /** @var array */
+    private $int_types;
+        
     /**
      * Constructor
      * @param PrimeMoverSystemAuthorization $system_authorization
@@ -244,8 +308,8 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->current_import_zip_path =  '';
         $this->basebackupdir = '';
         $this->export_zip_path =  '';
-        $this->is_legacy =  false;
-        $this->coresystem_functions = ['escapeshellarg', 'escapeshellcmd', 'shell_exec', 'extension_loaded', 'popen', 'exec'];
+        $this->site_specific_export_folder_created = '';
+        $this->is_legacy =  false;        
         $this->download_url = '';
         
         $this->js_body_class = 'js-prime-mover-sites-page';
@@ -301,12 +365,14 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         
         $this->prime_mover_export_methods = [
             'createTempfolderForThisSiteExport',
-            'maybeInitializeUserTaxonomy',
+            'maybeGetThirdPartyCallBacks',
             'dumpDbForExport',            
             'zipDbDump',
             'generateMediaFilesList',
             'copyMediaFiles',
-            'generateExportFootprintConfig',
+            'generateLanguageFilesList',
+            'copyLanguageFiles',
+            'generateExportFootprintConfig',            
             'generateUserMetaKeysToAdjust',
             'exportUsers',
             'maybeAddUsersExportFileToArchive',
@@ -328,6 +394,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             'compareSystemFootprintImport',
             'extractZipPackage',
             'updateTargetMediaFilesWithNew',
+            'maybeCopyLanguageFolderToTarget',
             'markTargetSiteUploadsInformation',
             'multisiteOptionallyImportPluginsThemes',
             'maybeRestoreTheme',
@@ -341,9 +408,9 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             'maybeUpdateUserTaxonomy',
             'countTableRows',
             'searchAndReplace',
-            'activatePluginsIfNotActivated',
-            'maybeProcessThirdPartyData',
+            'activatePluginsIfNotActivated',            
             'restoreCurrentUploadsInformation',
+            'maybeProcessThirdPartyData',
             'markImportSuccess' 
         ];  
         
@@ -356,8 +423,297 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             'importing_plugins_started',
             'unzipping_main_directory_started'           
         ];
+        
+        $this->srch_replace_batch_size = "prime_mover_searchreplace_batchsize";
+        $this->db_dump_batch_size = "prime_mover_dbdump_batchsize";
+        $this->force_adjust_site_url = false;
+        $this->maybe_refresh_package_enc_changed = 'prime_mover_package_refresh_needed';
+        $this->canonical_uploads_info = [];
+        $this->root_uploads_info = [];
+        $this->utf = [PRIME_MOVER_UNICODE_CHARSET, PRIME_MOVER_DEPRECATED_UNICODE_CHARSET, PRIME_MOVER_MODERN_UNICODE_CHARSET];
+        $this->deprecated_utf8 = [PRIME_MOVER_UNICODE_CHARSET, PRIME_MOVER_DEPRECATED_UNICODE_CHARSET];  
+        $this->fast_hash_algos = ['adler32', 'fnv1a32'];
+        $this->excluded_settings_key = 'prime_mover_excluded_settings_db';
+        $this->autobackup_global_user = 'prime_mover_global_autobackup_user';
+        $this->settings_for_restore = 'prime_mover_settings_for_restore';
+        $this->autobackup_off_tracker = 'prime_mover_autobackup_off_on_restore';
+        $this->prime_mover_singlesite_upgraded_2 = 'prime_mover_singlesite_upgraded_2';
+        $this->prime_mover_current_db_export_user = 0;
+        $this->root_backup_dir_unwritable = [];
+        $this->prime_mover_exclude_sanitization = '_prime_mover_exclude_sanitization';
+        $this->prime_mover_package_notes = 'prime_mover_package_notes';
+        
+        $this->int_types = [
+            'tinyint',
+            'smallint',
+            'mediumint',
+            'int',
+            'integer',
+            'bigint'
+        ];
+    }
+    
+    /**
+     * Get exclude sanitization meta key
+     * @return string
+     */
+    public function getExcludeSanitizationMetaKey()
+    {
+        return $this->prime_mover_exclude_sanitization;
     }
 
+    /**
+     * Get Prime Mover package notes option
+     * @return string
+     */
+    public function getPrimeMoverPackageNotesOption()
+    {
+        return $this->prime_mover_package_notes;
+    }
+    
+    /**
+     * Check if root backup directory permissions
+     * Returns true if unwritable
+     * @return boolean
+     */
+    public function getRootBackupDirUnwritable($blog_id = 0)
+    {
+        if (!$blog_id) {
+            return false;
+        }
+        
+        $unwritable = false;
+        $permission_checks = $this->root_backup_dir_unwritable;
+        if (isset($permission_checks[$blog_id])) {
+            $unwritable = $permission_checks[$blog_id];
+        }
+        
+        return $unwritable;
+    }
+    
+    /**
+     * Set root backup directory permissions
+     * @param number $blog_id
+     * @param boolean $unwritable
+     */
+    public function setRootBackupDirUnwritable($blog_id = 0, $unwritable = false)
+    {
+        if (!$blog_id) {
+            return;
+        }
+        
+        $permission_checks = $this->root_backup_dir_unwritable;
+        $permission_checks[$blog_id] = $unwritable;
+        
+        $this->root_backup_dir_unwritable = $permission_checks;
+    }
+    
+    /**
+     * Get int types
+     * @return string[]
+     */
+    public function getIntTypes()
+    {
+        return $this->int_types;
+    }
+    
+    /**
+     * Get Prime Mover core meta keys on export - import
+     * @return string[]
+     */
+    public function getExcludedMetaKeyOnExportImport()
+    {
+        return [
+            $this->getPrimeMoverExcludedSettingsKey(),
+            $this->getEncKeySetting(),
+            $this->getMigrationCurrentSettings(),
+            $this->getCurrentGearBoxPackagesMetaKey(),
+            $this->getExcludeSanitizationMetaKey()
+        ];
+    }
+    
+    /**
+     * Get current dB export user in runtime
+     * @return number
+     */
+    public function getPrimeMoverCurrentDbExportUser()
+    {
+        return $this->prime_mover_current_db_export_user;
+    }
+    
+    /**
+     * Set Prime Mover current DB export user
+     * @param number $user_id
+     */
+    public function setPrimeMoverCurrentDbExportUser($user_id = 0)
+    {
+        $this->prime_mover_current_db_export_user = $user_id;
+    }
+    
+    /**
+     * Get single site DB upgrade to version 2.0 option
+     * @return string
+     */
+    public function getSingleUpgradedtoVersion2()
+    {
+        return $this->prime_mover_singlesite_upgraded_2;
+    }
+    
+    /**
+     * Get option name for tracking settings for restoration
+     * @return string
+     */
+    public function getSettingsOptionToRestore()
+    {
+        return $this->settings_for_restore;
+    }
+    
+    /**
+     * Get autobackup off tracker
+     * @return string
+     */
+    public function getAutoBackupOffTracker()
+    {
+        return $this->autobackup_off_tracker;
+    }
+
+    /**
+     * Get autobackup global user
+     * @return string
+     */
+    public function getAutoBackupGlobalUser()
+    {
+        return $this->autobackup_global_user;
+    }
+    
+    /**
+     * Get fast hash algos
+     * @return array|string[]
+     */
+    public function getFastHashAlgos()
+    {
+        return $this->fast_hash_algos;
+    }
+    
+    /**
+     * Get deprecated UTF8 charsets
+     * @return array|string[]
+     */
+    public function getDeprecatedUtf8()
+    {
+        return $this->deprecated_utf8;
+    }
+    
+    /**
+     * Get UTF encoding
+     * @return string[]
+     */
+    public function getUtfEncoding()
+    {
+        return $this->utf;
+    }
+    
+    /**
+     * Get root uploads information
+     * @return array
+     */
+    public function getRootUploadsInfo()
+    {
+        return $this->root_uploads_info;
+    }
+    
+    /**
+     * Set root uploads info
+     * @param array $info
+     */
+    public function setRootUploadsInfo($info = [])
+    {
+        $this->root_uploads_info = $info;
+    }
+    
+    /**
+     * Get canonical uploads information
+     * @return array
+     */
+    public function getCanonicalUploadsInfo()
+    {
+        return $this->canonical_uploads_info;
+    }
+    
+    /**
+     * Set canonical uploads info
+     * @param array $info
+     */
+    public function setCanonicalUploadsInfo($info = [])
+    {        
+        $this->canonical_uploads_info = $info;
+    }
+    
+    /**
+     * Get package refresh option
+     * @return string
+     */
+    public function getPackageRefreshOption()
+    {
+        return $this->maybe_refresh_package_enc_changed;
+    }
+    
+    /**
+     * Set force adjust site URL
+     * @param boolean $force_adjust
+     */
+    public function setForceAdjustSiteUrl($force_adjust = false)
+    {
+        $this->force_adjust_site_url = $force_adjust;
+    }
+    
+    /**
+     * Get force adjust site URL
+     * @return boolean
+     */
+    public function getForceAdjustSiteUrl()
+    {
+        return $this->force_adjust_site_url;
+    }
+    
+    /**
+     * Get db dump batch size setting
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsDbDumpBatchSizeSetting()
+     */
+    public function getDbDumpBatchSizeSetting()
+    {
+        return $this->db_dump_batch_size;
+    }
+    
+    /**
+     * Get search replace batch size setting
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsSearchReplaceBatchSizeSetting()
+     */
+    public function getSearchReplaceBatchSizeSetting()
+    {
+        return $this->srch_replace_batch_size;
+    }
+    
+    /**
+     * Get site specific export folder path if already created
+     * @return string
+     */
+    public function getSiteSpecificFolderCreated()
+    {
+        return $this->site_specific_export_folder_created;
+    }
+    
+    /**
+     * Set site specific export folder path if already created
+     * @param string $path
+     */
+    public function setSiteSpecificFolderCreated($path = '')
+    {
+        $this->site_specific_export_folder_created = $path;
+    }
+    
     /**
      * Default user role meta key
      * @return string
@@ -543,6 +899,23 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     }
     
     /**
+     * Get specifications from identifier
+     * @param string $identifier
+     * @return array|string[]
+     */
+    public function getSpecificationsFromIdentifier($identifier = '')
+    {
+        $parameters = prime_mover_default_user_adjustments();
+        $specs = [];
+        
+        if (isset($parameters[$identifier])) {
+            $specs = $parameters[$identifier];
+        }
+        
+        return $specs;
+    }
+    
+    /**
      * Get Cli progress keys
      * @return array|string[]
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsCliProgressKeys()
@@ -714,11 +1087,12 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * Set processing delay
      * @param number $sleep
      * @param boolean $microsleep
+     * @param boolean $forcedelay
      * @codeCoverageIgnore
      */
-    public function setProcessingDelay($sleep = 0, $microsleep = false)
+    public function setProcessingDelay($sleep = 0, $microsleep = false, $forcedelay = false)
     {
-        if ("cli" === php_sapi_name()) {
+        if ("cli" === php_sapi_name() && false === $forcedelay) {
             return;
         }        
         $sleep = (int)$sleep;
@@ -776,15 +1150,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getDbEncryptionKey()
     {        
-        $ret = '';
-        if ( ! defined('PRIME_MOVER_DB_ENCRYPTION_KEY') ) {
-            return $ret;
-        }
-        $key = trim(PRIME_MOVER_DB_ENCRYPTION_KEY);        
-        if (empty($key)) {            
-            return '';
-        }
-        return $key;
+        return prime_mover_get_db_encryption_key();
     }
     
     /**
@@ -907,7 +1273,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * @return mixed|NULL|array|array
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsUserInput
      */
-    public function getUserInput($method = 'post', $args, $validation_id = '', $mode = '', $blog_id = 0, $return_data = false, $return_error = false)
+    public function getUserInput($method = 'post', $args = null, $validation_id = '', $mode = '', $blog_id = 0, $return_data = false, $return_error = false)
     {
         if (in_array($method, ['post', 'get', 'server'])) {
             return apply_filters('prime_mover_validate_user_input_data', $this->filterInputArray($method, $args), $validation_id, $mode, $blog_id, $return_data, $return_error);
@@ -922,7 +1288,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * @return mixed
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsUserInput
      */
-    protected function filterInputArray($mode = 'post', $args)
+    protected function filterInputArray($mode = 'post', $args = null)
     {
         if ('post' === $mode) {
             return filter_input_array(INPUT_POST, $args);
@@ -930,15 +1296,17 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         if ('get' === $mode) {
             return filter_input_array(INPUT_GET, $args);
         }
-        if ('server' === $mode) {            
+        if ('server' === $mode) {
             $output = [];
             foreach ($args as $arg => $filter) {
                 if (isset($_SERVER[$arg])) {
-                    $output[$arg] = filter_var($_SERVER[$arg], $filter);
+                    // phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- Server parameters are safely filtered and validated via filter_var().
+                    $server_val   = wp_unslash($_SERVER[$arg]);
+                    $output[$arg] = filter_var($server_val, $filter);
                 } else {
                     $output[$arg] = null;
                 }
-            }            
+            }
             return $output;
         }
     }
@@ -977,11 +1345,24 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             $path = $this->getMultisiteExportFolder($custom_path);
         }
         $dir = $path . $blog_id . DIRECTORY_SEPARATOR;
+        
+        $this->initializeFs(false);
         global $wp_filesystem;
         if ( $exist_check && ! $wp_filesystem->exists($dir) ) {
             return null;
         }
         return $dir;
+    }
+
+    /**
+     * Get base prefix
+     * @return string
+     */
+    public function getBasePrefix()
+    {
+        $wpdb = $this->getWpdB();
+        $base_prefix = $wpdb->base_prefix;
+        return $base_prefix;
     }
     
     /**
@@ -1003,18 +1384,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     {
         return $this->download_url;
     }
-    
-    /**
-     * Gets core system functions required
-     * @return array
-     * @compatible 5.6
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsCoreSystemFunctions() 
-     */
-    public function getCoreSystemFunctions() 
-    {
-        return $this->coresystem_functions;
-    }
-    
+        
     /**
      * Get System authorization
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization
@@ -1164,10 +1534,10 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function primeMoverCreateFolder()
     {
-        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() && !wp_doing_cron()) {
             return;
         }
-        
+       
         $export_folder = $this->getMultisiteExportFolder();        
         if (false === $this->getIsSubsite() && $export_folder && wp_mkdir_p($export_folder)) {
             $this->multisite_export_folder_created	= true;                
@@ -1305,6 +1675,20 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     }
  
     /**
+     * Get default import folder
+     * @return string
+     */
+    public function getDefaultImportFolder()
+    {
+        $basedir = $this->getBackupBaseDirectory(false);
+        if ($basedir) {
+            $exportbasedir = $basedir . DIRECTORY_SEPARATOR . $this->getUploadTmpPathSlug();
+            return  $exportbasedir . DIRECTORY_SEPARATOR;
+        }
+        return '';
+    }
+    
+    /**
      * Get tmp downloads URL
      * @return string
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsTmpDownloadsUrl()
@@ -1333,8 +1717,8 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     public function getBackupBaseDirectory($allow_filters = true, $force_subsite_load = false) 
     {
         $ret = '';
-        if ($force_subsite_load && is_multisite()) {
-            $upload_dir = wp_upload_dir();
+        if ($force_subsite_load && is_multisite()) {            
+            $upload_dir = $this->getWpUploadsDir(false, false);
         } else {
             $upload_dir = $this->getInitializedWpRootUploads();
         }
@@ -1363,17 +1747,17 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * @return array|mixed|string|NULL
      * @tested Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization::getBackupBaseDirectory()
      */
-    public function getInitializedWpRootUploads()
+    public function getInitializedWpRootUploads($clear_cache = false)
     {
         $main_site_blog_id = 0;
         if (is_multisite()) {
             $main_site_blog_id = $this->getMainSiteBlogId();            
         }
         
-        $this->switchToBlog($main_site_blog_id);
-        $upload_dir = wp_upload_dir();
+        $this->switchToBlog($main_site_blog_id);        
+        $upload_dir = $this->getWpUploadsDir($clear_cache, false, true);        
+        $this->restoreCurrentBlog(); 
         
-        $this->restoreCurrentBlog();        
         return $upload_dir;
     }
     
@@ -1383,15 +1767,26 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * @return string
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsBaseBackupDirectoryWithAllowFiltersFalse()
      */
-    protected function realPath($path = '')
+    public function realPath($path = '')
     {
-        return realpath($path);
+        $realpath = realpath($path);
+        if (false === $realpath) {
+            return $realpath;
+        }
+        
+        if (wp_normalize_path($realpath) === wp_normalize_path($path)) {
+            return $realpath;
+        } 
+        
+        if (path_is_absolute($path)) {
+            return $path;
+        }
+        
+        return $realpath;        
     }
     
     /**
      * Initialize export directory protection
-     * Automatically works in Apache servers using .htaccess
-     * Nginx server should manually add this protection in their config files
      * Hooked to `admin_init` right after WP_FileSystem Initialization
      * @compatible 5.6
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itInitializesExportDirectoryProtection()
@@ -1399,6 +1794,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function initializeExportDirectoryProtection()
     {
+        $this->initializeFs(false);
         global $wp_filesystem;
         $export_folder = $this->getMultisiteExportFolderPath();
         if (! $this->getSystemAuthorization()->isUserAuthorized() || ! $wp_filesystem->exists($export_folder)) {
@@ -1407,15 +1803,118 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         $this->initializeIndexHTML($export_folder);
         $this->initializeHtAccess($export_folder);
         $downloads_tmp_folder = $this->getTmpDownloadsFolder();
+        
         if ($downloads_tmp_folder) {
+            $downloads_tmp_folder = wp_normalize_path($downloads_tmp_folder);
             $this->initializeIndexHTML($downloads_tmp_folder);
             $this->initializeHtAccess($downloads_tmp_folder, true);            
-        }        
+        }
+        
+        $site_specific_export_folder = $this->getSiteSpecificFolderCreated();
+        if ($site_specific_export_folder) {
+            $this->camouflageFolders($site_specific_export_folder);
+        }
+        
+        $lock_folder = $this->getLockFilesFolder();
+        if ($lock_folder) {
+            $lock_folder = wp_normalize_path($lock_folder);
+            $this->initializeIndexHTML($lock_folder);
+        }
+        
+        $import_folder = $this->getDefaultImportFolder();
+        if ($wp_filesystem->exists($import_folder)) {
+            $this->camouflageFolders($import_folder);
+        }
+    }
+    
+    /**
+     * Camouflage folders
+     * @param string $folder
+     */
+    public function camouflageFolders($folder = '')
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        $this->initializeIndexHTML($folder);
+        $this->initializeHtAccess($folder, false, $this->getSpecificDirHtAccessDirective());
+        $this->initializeFileCover($folder, 'web.config', false, $this->getWebConfigDirective());
+    }
+    
+    /**
+     * Initialize files cover
+     * @param string $export_folder
+     * @param string $filename
+     * @param boolean $add_wprime_mime_type
+     * @param string $directive
+     */
+    protected function initializeFileCover($export_folder = '', $filename = '.htaccess', $add_wprime_mime_type = false, $directive = '')
+    {
+        if (!$export_folder) {
+            return;
+        }
+        
+        $this->initializeFs(false);
+        global $wp_filesystem;
+        $file = $export_folder . $filename;
+        
+        if ($add_wprime_mime_type) {
+            $directive = $this->returnAddTypeWprimeMime();
+        }
+        if ($wp_filesystem->exists($file)) {
+            return;
+        }
+        $wp_filesystem->put_contents($file, $directive, FS_CHMOD_FILE);
+    }
+    
+    /**
+     * Get specific export dir htaccess directive
+     * @return string
+     */
+    protected function getSpecificDirHtAccessDirective()
+    {
+        
+        return '<IfModule mod_mime.c>
+AddType application/x-tar .wprime
+</IfModule>
+<IfModule mod_dir.c>
+DirectoryIndex index.php
+</IfModule>
+<IfModule mod_autoindex.c>
+Options -Indexes
+</IfModule>';   
+        
+    }
+    
+    /**
+     * Get web.config directive (IIS servers)
+     * @return string
+     */
+    protected function getWebConfigDirective()
+    {
+        
+        return '<configuration>
+<system.webServer>
+<staticContent>
+<remove fileExtension=".wprime" />
+<mimeMap fileExtension=".wprime" mimeType="application/x-tar" />
+</staticContent>
+<defaultDocument>
+<files>
+<remove value="index.php" />
+<add value="index.php" />
+</files>
+</defaultDocument>
+<directoryBrowse enabled="false" />
+</system.webServer>
+</configuration>';
+        
     }
     
     /**
      * Return addType mime directive for WPRIME package
      * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itInitializesExportDirectoryProtection()
      */
     protected function returnAddTypeWprimeMime()
     {
@@ -1429,24 +1928,14 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     
     /**
      * Initialize htaccess
-     * @param string $export_folder
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itInitializesExportDirectoryProtection()
+     * @param string $export_folder
+     * @param boolean $add_wprime_mime_type
+     * @param string $directive
      */
-    protected function initializeHtAccess($export_folder = '', $add_wprime_mime_type = false)
-    {
-        if ( ! $export_folder ) {
-            return;
-        }
-        global $wp_filesystem;
-        $file = $export_folder . '.htaccess';
-        $directive = 'deny from all';
-        if ($add_wprime_mime_type) {
-            $directive = $this->returnAddTypeWprimeMime();
-        }
-        if ($wp_filesystem->exists($file)) {
-            return;
-        }
-        $wp_filesystem->put_contents($file, $directive, FS_CHMOD_FILE);
+    protected function initializeHtAccess($export_folder = '', $add_wprime_mime_type = false, $directive = 'deny from all')
+    {        
+        $this->initializeFileCover($export_folder, '.htaccess', $add_wprime_mime_type, $directive);
     }
     
     /**
@@ -1459,12 +1948,28 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         if ( ! $path ) {
             return;
         }
+        
+        $this->initializeFs(false);
         global $wp_filesystem;
         $file = $path . 'index.html';
-        $data = '';
+        $this->putContents($wp_filesystem, $file, '<!DOCTYPE html><html lang="en"><title>Silence is gold</title>');
+        
+        $file = $path . 'index.php';
+        $this->putContents($wp_filesystem, $file, '<?php //Silence is gold');
+    }
+    
+    /**
+     * Put contents
+     * @param $wp_filesystem
+     * @param string $file
+     * @param string $data
+     */
+    protected function putContents($wp_filesystem = null, $file = '', $data = '')
+    {
         if ($wp_filesystem->exists($file)) {
             return;
         }
+        
         $wp_filesystem->put_contents($file, $data, FS_CHMOD_FILE);
     }
     
@@ -1485,11 +1990,13 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function initializeExportDirIdentity()
     {
+        $this->initializeFs(false);
         global $wp_filesystem;
         $export_folder = $this->getMultisiteExportFolderPath();
         if (! $this->getSystemAuthorization()->isUserAuthorized() || ! $wp_filesystem->exists($export_folder)) {
             return;
         }
+        
         $current_domain = $this->getDomain();
         $domain_hash = hash('sha256', $current_domain);
         $file = $export_folder . '.export_identity';
@@ -1498,6 +2005,25 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             return;
         }
         $wp_filesystem->put_contents($file, $directive, FS_CHMOD_FILE);
+    }
+ 
+    /**
+     * Initialize export dB Lock
+     */
+    public function initializeExportDbLock()
+    {
+        $this->initializeFs(false);
+        global $wp_filesystem;
+        $lock_folder = $this->getLockFilesFolder();
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || !$wp_filesystem->exists($lock_folder)) {
+            return;
+        }
+        
+        $file = $lock_folder . '.db_export_lock';
+        if ($wp_filesystem->exists($file)) {
+            return;
+        }
+        $wp_filesystem->put_contents($file, '', FS_CHMOD_FILE);
     }
     
     /**
@@ -1511,6 +2037,68 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     }
     
     /**
+     * Initialize autobackup log when user access scheduled backup page
+     */
+    public function initializeAutoBackupLog()
+    {    
+        $blog_id = $this->getBlogIdOnScheduledBackupPage();
+        if (!$blog_id) {
+            return;
+        }
+        $this->initializeLogsHelper('automaticbackup', $blog_id);
+    }
+    
+    /**
+     * Get blog ID on scheduled backup page
+     * Return 0 if not on scheduled page or blog ID is not defined
+     * @return number
+     */
+    public function getBlogIdOnScheduledBackupPage()
+    {
+        $get = $this->getUserInput('get',
+            [
+                'prime_mover_site_blog_id' => FILTER_SANITIZE_NUMBER_INT,
+                'page' => $this->getPrimeMoverSanitizeStringFilter()
+            ],
+            '', '', 0, true, true);
+            
+            if (empty($get['page'])) {
+                return 0;
+            }
+            
+            $page = $get['page'];
+            if ('migration-panel-toolbox' !== $page) {
+                return 0;
+            }
+            
+            $blog_id = 0;
+            if (!empty($get['prime_mover_site_blog_id'])) {
+                $blog_id = $get['prime_mover_site_blog_id'];
+                $blog_id = (int)$blog_id;
+            }
+            
+            if (!$blog_id) {
+                $blog_id = $this->getMainSiteBlogId();
+            }
+            
+            return $blog_id;
+    }
+    
+    /**
+     * Initialize autobackup error log when user access scheduled backup page
+     * @param string $log_file
+     */
+    public function initializeAutoBackupRuntimeErrorLog($log_file = '')
+    {
+        $blog_id = $this->getBlogIdOnScheduledBackupPage();       
+        if (!$blog_id) {
+            return;
+        }
+        
+        $this->initializeLogsHelper('autobackup_error', $blog_id, $log_file);
+    }
+    
+    /**
      * Initialize site info log
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itInitializesSiteInfoLog() 
      */
@@ -1520,25 +2108,37 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     }
     
     /**
+     * Helper method for initializing logs
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itInitializesTroubleshootingLog()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itDoesNotInitializeTroubleShootingLogNotAuthorized()
      * @param string $logtype
+     * @param number $blog_id
+     * @param string $file
      */
-    protected function initializeLogsHelper($logtype = 'migration')
+    protected function initializeLogsHelper($logtype = 'migration', $blog_id = 0, $file = '')
     {
-        global $wp_filesystem;
-        $export_folder = $this->getMultisiteExportFolderPath();
-        if (! $this->getSystemAuthorization()->isUserAuthorized() || ! $wp_filesystem->exists($export_folder)) {
+        $this->initializeFs(false);
+        global $wp_filesystem;        
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        $log_file = $this->generateTroubleShootingLogFileName($logtype);
-        $file = $export_folder . $log_file;
+        
+        if (!$file) {
+            $export_folder = $this->getMultisiteExportFolderPath();            
+            if (!$wp_filesystem->exists($export_folder)) {
+                return;
+            }
+            
+            $log_file = $this->generateTroubleShootingLogFileName($logtype, $blog_id);
+            $file = $export_folder . $log_file;
+        }
+
         $content = '';
         if ($wp_filesystem->exists($file)) {
             return;
         }
-        $wp_filesystem->put_contents($file, $content, FS_CHMOD_FILE); 
         
+        $wp_filesystem->put_contents($file, $content, FS_CHMOD_FILE);        
     }
         
     /**
@@ -1610,12 +2210,17 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     public function getConnectionInstance()
     {
         $connection = null;
-        global $wpdb;
+        $wpdb = $this->getWpdB();
         
-        $use_mysqli_defined	= $wpdb->__get('use_mysqli');
-        if ($use_mysqli_defined) {
+        if (property_exists($wpdb, 'use_mysqli')) {
+            $use_mysqli_defined	= $wpdb->__get('use_mysqli');
+            if ($use_mysqli_defined) {
+                $connection	=$wpdb->dbh;
+            }
+        } else {
             $connection	=$wpdb->dbh;
         }
+        
         return $connection;
     }
     
@@ -1858,11 +2463,11 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsUserIpOnHttpClientIp()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsUserIpOnHttpForwardIp() 
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsUserIpOnShell() 
+     * @param boolean $force
      */
-    public function getUserIp()
+    public function getUserIp($force = false)
     {
-        $ip = '';
-        if (defined('PRIME_MOVER_DONT_TRACK_USERIP') && PRIME_MOVER_DONT_TRACK_USERIP) {
+        if (defined('PRIME_MOVER_DONT_TRACK_USERIP') && PRIME_MOVER_DONT_TRACK_USERIP && false === $force) {
             return 'prime_mover_user_anonymous';
         }
         if (defined('PRIME_MOVER_DOING_SHELL_ARCHIVE') &&
@@ -1872,34 +2477,28 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             PRIME_MOVER_COPY_MEDIA_SHELL_USER_IP) {
                 return PRIME_MOVER_COPY_MEDIA_SHELL_USER_IP;
         }
-        if (! empty($_SERVER['HTTP_CLIENT_IP'])) {
-            $ip = $_SERVER['HTTP_CLIENT_IP'];
-        } elseif (! empty($_SERVER['HTTP_X_FORWARDED_FOR'])) {
-            $ip = $_SERVER['HTTP_X_FORWARDED_FOR'];
-        } else {
-            $ip = $_SERVER['REMOTE_ADDR'];
-        }
         
-        if (!$ip || !is_string($ip)) {
-            return $ip;
-        }
-        $exploded = explode(",", $ip);
-        if (is_array($exploded) && !empty($exploded[0])) {
-            $ip = trim($exploded[0]);
-        }
-        
-        return $ip;
+        return prime_mover_get_user_ip();
     }
     
     /**
      * Get user agent
-     * @return string
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsUserAgent() 
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsUserAgentFromShell() 
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itReturnsEmptyIfUserAgentIsNotSet() 
+     * @param boolean $default
+     * @return string
      */
-    public function getUserAgent()
+    public function getUserAgent($default = false)
     {
+        if ($default) {
+            
+            $blog_info = $this->removeSchemeFromUrl(get_bloginfo('url'));
+            $user_agent = 'WordPress/' . get_bloginfo('version') . '; ' . $blog_info;
+            
+            return $user_agent;
+        }
+        
         if (defined('PRIME_MOVER_DOING_SHELL_ARCHIVE') &&
             PRIME_MOVER_DOING_SHELL_ARCHIVE &&
             "cli" === php_sapi_name() &&
@@ -1908,38 +2507,68 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
                 return PRIME_MOVER_COPY_MEDIA_SHELL_USER_AGENT;
             }
             
-        if (isset($_SERVER['HTTP_USER_AGENT'])) {
-            return $_SERVER['HTTP_USER_AGENT'];
-        } else {
-            return '';
-        }
+            if (isset($_SERVER['HTTP_USER_AGENT'])) {
+                return sanitize_text_field(wp_unslash($_SERVER['HTTP_USER_AGENT']));
+            } else {
+                return '';
+            }
     }
     
     /**
-     * Generate hash by user
-     * @return boolean|string
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGeneratesHashByUser() 
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itReturnsFalseToGenerateHashIfUnauthorized()
+     * Generate hash by user
+     * @param boolean $lockmode
+     * @param boolean $auto_backup_mode
+     * @param number $user_id
+     * @return boolean|string
      */
-    public function generateHashByUser()
+    public function generateHashByUser($lockmode = false, $auto_backup_mode = false, $user_id = 0)
     {
-        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             return false;
         }
-        $user_ip = $this->getUserIp();
-        if (! $user_ip) {
-            return false;
-        }
-        $user_id = get_current_user_id();
-        $browser = $this->getUserAgent();
         
-        if (defined('SECURE_AUTH_SALT') && SECURE_AUTH_SALT) {
+        $hash_algo = 'sha256';
+        if ($lockmode) {
+            $hash_algo = 'sha384';
+        }
+        
+        $hash_algos = [];
+        if ($lockmode && function_exists('hash_algos')) {
+            $hash_algos = hash_algos();
+        }
+        
+        if ($lockmode && in_array('sha3-256', $hash_algos)) {
+            $hash_algo = 'sha3-256';
+        }       
+        
+        $user_ip = $this->getUserIp();
+        if (!$user_ip) {
+            return false;
+        }
+
+        if (!$user_id) {
+            $user_id = $this->getCurrentUserId(); 
+        }
+          
+        $force_default_browser = false;
+        if ($lockmode && $this->getSystemAuthorization()->isDoingAutoBackup()) {
+            $force_default_browser = true;
+        }
+        
+        if ($auto_backup_mode) {
+            $force_default_browser = true;
+        }
+        
+        $browser = $this->getUserAgent($force_default_browser);        
+        if (defined('SECURE_AUTH_SALT') && SECURE_AUTH_SALT && false === $lockmode) {
             $string = $browser . $user_ip . $user_id . SECURE_AUTH_SALT;
         } else {
             $string = $browser . $user_ip . $user_id;
         }
         
-        return hash('sha256', $string);
+        return hash($hash_algo, $string);
     }
     
     /**
@@ -1951,19 +2580,35 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itDoesNotGenerateLogFileIfNotAuthorized()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itDoesNotGenerateLogFileIfHashIsFalse()
      */
-    public function generateTroubleShootingLogFileName($logtype = 'migration')
+    public function generateTroubleShootingLogFileName($logtype = 'migration', $blog_id = 0)
     {
-        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() && !wp_doing_cron()) {
             return false;
         }
-        $user_hash = $this->generateHashByUser();    
-        if ( ! $user_hash ) {
+        $autobackup_logs = ['autobackup_error', 'automaticbackup'];
+        $auto_backup_log = false;
+        if (in_array($logtype, $autobackup_logs, true) && $blog_id) {
+            $auto_backup_log = true;
+        }
+        
+        if ($auto_backup_log) {
+            $user_hash = hash('sha256', $this->getApiRequestKey() . $blog_id);
+        } else {
+            $user_hash = $this->generateHashByUser();
+        }
+            
+        if (!$user_hash ) {
             return false;
         }
+        
         $logfilename = '_migration.log';
         if ('siteinformation' === $logtype) {
             $logfilename = '_siteinformation.log';
-        }        
+        }  
+        if ($auto_backup_log && $blog_id) {
+            $logfilename = "_{$blog_id}_{$logtype}.log";            
+        }
+        
         return $user_hash . $logfilename;
     }
     
@@ -1985,12 +2630,13 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     
     /**
      * Get troubleshooting log path
-     * @param string $logtype
-     * @return string
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsCoreMigrationTroubleshootingLogPath() 
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsCustomerMigrationTroubleshootingLogPath()
+     * @param string $logtype
+     * @param number $blog_id
+     * @return string
      */
-    public function getTroubleShootingLogPath($logtype = 'migration')
+    public function getTroubleShootingLogPath($logtype = 'migration', $blog_id = 0)
     {        
         $corelogmode = false;
         if ('migration' === $logtype && $this->coreLoggingMode()) {
@@ -2000,7 +2646,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             return PRIME_MOVER_LOG_PATH;             
         }
         $export_path = $this->getMultisiteExportFolderPath();
-        $log_file = $this->generateTroubleShootingLogFileName($logtype);
+        $log_file = $this->generateTroubleShootingLogFileName($logtype, $blog_id);
 
         return $export_path . $log_file;
     }
@@ -2016,7 +2662,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     public function getDomain($url = '')
     {
         if (empty($url)) {
-            $parsed = wp_parse_url(get_site_url());
+            $parsed = wp_parse_url(network_site_url());
         } else {
             $parsed = wp_parse_url($url);
         }
@@ -2228,7 +2874,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function returnCommonWrongTargetSiteError()
     {
-        return esc_html__('Wrong import site package! Please check that the import zip package is correct for this site.', 'prime-mover');
+        return esc_html__('Wrong import site package! Please check that the import package is correct for this site.', 'prime-mover');
     }
     
     /**
@@ -2252,6 +2898,15 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     }
     
     /**
+     * Get prime mover large filesize
+     * @return mixed|NULL|array
+     */
+    public function getPrimeMoverLargeFileSizeStream()
+    {
+        return apply_filters('prime_mover_large_filesize_stream', PRIME_MOVER_LARGE_FILESIZE_STREAM);
+    }
+    
+    /**
      * Get auth key
      * @return string
      * @tested Codexonics\PrimeMoverFramework\Tests\TestMigrationSystemInitialization::itGetsAuthKeyIfSet()
@@ -2259,11 +2914,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getAuthKey()
     {
-        $auth_key = '';
-        if (defined('AUTH_KEY') && AUTH_KEY) {
-            $auth_key = AUTH_KEY;
-        }
-        return $auth_key;
+        return prime_mover_get_auth_key();
     }
     
     /**
@@ -2275,8 +2926,8 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     public function getHttpHost()
     {
         $ret = '';
-        if ( ! empty($_SERVER['HTTP_HOST']) ) {
-            $ret = $_SERVER['HTTP_HOST'];
+        if ( ! empty( $_SERVER['HTTP_HOST'] ) ) {
+            $ret = sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) );
         }
         return $ret;
     }
@@ -2290,8 +2941,8 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     public function getRequestMethod()
     {
         $ret = '';
-        if ( ! empty($_SERVER['REQUEST_METHOD']) ) {
-            $ret = $_SERVER['REQUEST_METHOD'];
+        if ( ! empty( $_SERVER['REQUEST_METHOD'] ) ) {
+            $ret = sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) );
         }
         return $ret;
     }
@@ -2313,7 +2964,14 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getStartTime()
     {
-        return microtime(true);
+        global $prime_mover_plugin_manager;
+        $start_time = microtime(true);
+        if ($this->getSystemAuthorization()->isDoingAutoBackup() && is_object($prime_mover_plugin_manager) && 
+            method_exists($prime_mover_plugin_manager, 'getAutoBackupStartTime') && $prime_mover_plugin_manager->getAutoBackupStartTime()) {
+            
+            $start_time = $prime_mover_plugin_manager->getAutoBackupStartTime();            
+        }        
+        return $start_time;
     }
     
     /**
@@ -2323,7 +2981,16 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getCliMustUsePluginPath()
     {
-        return trailingslashit(WPMU_PLUGIN_DIR) . PRIME_MOVER_MUST_USE_PLUGIN_FILENAME;        
+        return trailingslashit(WPMU_PLUGIN_DIR) . PRIME_MOVER_MUST_USE_PLUGIN_FILENAME;
+    }
+    
+    /**
+     * Get must use plugin constant script path
+     * @return string
+     */
+    public function getCliMustUseConstantScriptPath()
+    {
+        return trailingslashit(WPMU_PLUGIN_DIR) . PRIME_MOVER_MUST_USE_PLUGIN_CONSTANT_SCRIPT;
     }
     
     /**
@@ -2475,15 +3142,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
      */
     public function getMySqlDumpPHPBatchSize()
     {
-        $batchsize = 500;
-        $override = 0;
-        if (defined('PRIME_MOVER_PHPDUMP_BATCHSIZE') && PRIME_MOVER_PHPDUMP_BATCHSIZE) {
-            $override = (int)PRIME_MOVER_PHPDUMP_BATCHSIZE;
-        }
-        if ($override && $override > 0) {
-            return $override;
-        }        
-        return $batchsize;        
+        return apply_filters('prime_mover_get_runtime_setting', $this->getDbDumpBatchSizeSetting(), PRIME_MOVER_PHPDUMP_BATCHSIZE);
     }
     
     /**
@@ -2513,7 +3172,7 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
             return false;
         }
         
-        $input_server = $this->getUserInput('server', ['SERVER_ADDR' => FILTER_SANITIZE_STRING], 'islocalserver', '', 0, true, true);
+        $input_server = $this->getUserInput('server', ['SERVER_ADDR' => $this->getPrimeMoverSanitizeStringFilter()], 'islocalserver', '', 0, true, true);
         if (empty($input_server['SERVER_ADDR'])) {
             return false;
         }
@@ -2546,17 +3205,22 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
     
     /**
      * Get upgrade URL
-     * @return string
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsUpgradeUrlInMultisite()
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsUpgradeUrlInSingleSite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsUpgradeUrlInSingleSite() 
+     * @param boolean $trial
+     * @return string
      */
-    public function getUpgradeUrl()
+    public function getUpgradeUrl($trial = false)
     {
+        $upgrade_path = 'admin.php?page=migration-panel-settings-pricing';
+        if ($trial) {
+            $upgrade_path = $upgrade_path . '&trial=true';
+        }
         if (is_multisite()) {
-            return network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
+            return network_admin_url($upgrade_path);
             
         } else {
-            return admin_url( 'admin.php?page=migration-panel-settings-pricing');
+            return admin_url($upgrade_path);
         }
     }
     
@@ -2654,5 +3318,718 @@ class PrimeMoverSystemInitialization implements PrimeMoverSystemInitialize
         }
       
         return wp_tempnam($filename, $dir);
+    }
+
+    /**
+     * Checks if we are on backup menu page by using page hook
+     * @param string $hook
+     * @return boolean
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itReturnsTrueIfBackupMenuPageInMultisite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itReturnsFalseIfNotBackupMenu()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itReturnsTrueIfBackupMenuPageInSingleSite()
+     */
+    public function isBackupsMenuPage($hook = '')
+    {
+        $ret = false;
+        $prime_mover_slug = $this->getPrimeMoverMenuSlug();
+        if ("{$prime_mover_slug}_page_migration-panel-backup-menu" === $hook || "{$prime_mover_slug}_page_migration-panel-backup-menu-network" === $hook) {
+            $ret = true;
+        }
+        return $ret;
+    }
+    
+    /**
+     * Get instance of Prime Mover Plugin Manager
+     * @return \Codexonics\PrimeMoverFramework\general\PrimeMoverMustUsePluginManager|NULL
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsPluginManagerInstance($instance=null)
+     */
+    public function getPrimeMoverPluginManagerInstance()
+    {
+        global $prime_mover_plugin_manager;
+        if ($prime_mover_plugin_manager instanceof PrimeMoverMustUsePluginManager) {
+            return $prime_mover_plugin_manager;
+        }
+        return null;
+    }
+    
+    /**
+     * Get browser file upload size limit
+     * Defaults to 2GB for best user experience and cross browser compatibility
+     * @return mixed|NULL|array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsBrowserFileUploadsLimit()
+     */
+    public function getBrowserFileUploadSizeLimit()
+    {
+        return apply_filters('prime_mover_browser_fileupload_size_limit', PRIME_MOVER_MAX_BROWSER_UPLOAD_FILESIZE);
+    }
+    
+    /**
+     * Get Prime Mover menu slug
+     * @return mixed|NULL|array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsPrimeMoverSlug()
+     */
+    public function getPrimeMoverMenuSlug()
+    {
+        return apply_filters('prime_mover_menu_slug', PRIME_MOVER_DEFAULT_FREE_SLUG);
+    }
+    
+    /**
+     * Get Prime Mover plugin title
+     * @return mixed|NULL|array
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsPrimeMoverPluginTitle()
+     */
+    public function getPrimeMoverPluginTitle()
+    {
+        return apply_filters('prime_mover_plugin_title', PRIME_MOVER_PLUGIN_CODENAME);
+    }
+    
+    /**
+     * Get all Prime Mover core directories
+     * @param boolean $include_export_defaults
+     * @return string[]
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itGetsPrimeMoverCoreDirectories()
+     */
+    public function getPrimeMoverCoreDirectories($include_export_defaults = true)
+    {
+        $core_directories = [
+            $this->getMultisiteExportFolder(),
+            $this->getLockFilesFolder(),
+            $this->getTmpDownloadsFolder()           
+        ];
+        
+        $export_dir_default = $this->getMultisiteExportFolder('', false, false);
+        if ($include_export_defaults && !in_array($export_dir_default, $core_directories)) {
+            $core_directories[] = $export_dir_default;            
+        }
+        
+        return $core_directories;        
+    }
+
+    /**
+     * Get dB charset used by site
+     * @return boolean|string
+     */
+    public function getDbCharSetUsedBySite()
+    {
+        $wpdb = $this->getWpdB();
+        if (!is_object($wpdb)) {
+            return false;
+        }  
+        if (!isset($wpdb->charset)) {
+            return false;
+        }        
+        
+        $charset = $wpdb->charset;       
+        if (!is_string($charset)) {
+            return false;
+        }
+       
+        if (!$charset) {
+            return false;
+        }
+       
+        if (in_array($charset, $this->getDeprecatedUtf8())) {
+            $charset = $wpdb->get_col_charset(_get_meta_table('post'), 'meta_key');
+        }
+        
+        if (is_wp_error($charset) || !is_string($charset) || !$charset) {
+            return false;
+        }
+        
+        return $charset;
+    }
+ 
+    /**
+     * Get dB collate used by site
+     * @return boolean|string
+     */
+    public function getDbCollateUsedBySite()
+    {
+        $wpdb = $this->getWpdB();
+        if (!is_object($wpdb)) {
+            return false;
+        }
+        
+        if (!isset($wpdb->collate)) {
+            return false;
+        }
+        
+        $collate = $wpdb->collate;
+        if (!is_string($collate)) {
+            return false;
+        }
+        
+        return $collate;
+    }
+    
+    /**
+     * Configurable way of getting wp uploads directory.
+     * 
+     * If $use_default is TRUE, it will force to return wp_upload_dir().
+     * If $use_default is FALSE, it will return $canonical_uploads IF SET.
+     * 
+     * Otherwise fallback to wp_upload_dir().
+     * If $low_level is TRUE returns uncached uploads, otherwise cached values.
+     * 
+     * If $force_root_uploads - will return $root_uploads if set.
+     * 
+     * Bear in mind when using $use_default = false
+     * It is because $canonical_uploads is a switched blog value if we are on a multisite.
+     * 
+     * @param boolean $low_level
+     * @param boolean $use_default
+     * @param boolean $force_root_uploads
+     * @return array|mixed|string|NULL|array
+     */
+    public function getWpUploadsDir($low_level = false, $use_default = false, $force_root_uploads = false)
+    {        
+        $canonical_uploads = $this->getCanonicalUploadsInfo();
+        $root_uploads = $this->getRootUploadsInfo();
+        
+        if (empty($canonical_uploads) || empty($root_uploads)) {
+            $use_default = true;
+        }
+        
+        if ($use_default && $low_level) {
+            return wp_upload_dir(null, true, true);
+        }
+        
+        if ($use_default) {
+            return wp_upload_dir();
+        }
+        
+        if ($force_root_uploads) {
+            return $root_uploads;
+        } else {
+            return $canonical_uploads;
+        }        
+    }
+    
+    /**
+     * Get default charset of MySQLdump based on availability and support
+     * By default this should be 'utf8mb4' for modern database.
+     * This default is overriden by the current charset used by the site
+     * This might not be 'utf8mb4', e.g. for international languages.
+     * @return string
+     */
+    public function getDefaultDbCharSet()
+    {        
+        $charset = PRIME_MOVER_UNICODE_CHARSET;
+        $wpdb = $this->getWpdB();
+        
+        if (PRIME_MOVER_UNICODE_CHARSET === $charset && $wpdb->has_cap(PRIME_MOVER_MODERN_UNICODE_CHARSET)) {
+            $charset = PRIME_MOVER_MODERN_UNICODE_CHARSET;
+        }
+        
+        return $charset;        
+    }
+    
+    /**
+     * Target charset defaults to the current source site charset for full backup compatibility.
+     * This can be forcely changed to 'utf8mb4' in PRO version that is used to migrate to utf8mb4 dB. 
+     * @param array $ret
+     * @return string
+     */
+    public function getTargetCharset($ret = [])
+    {
+        $target_charset_dump = '';
+        $source_charset = $this->getDbCharSetUsedBySite();
+        
+        $target_charset_dump = $source_charset;        
+        return apply_filters('prime_mover_get_target_charset',  $target_charset_dump, $ret);
+    }
+    
+    /**
+     * Get locale of exported site
+     * @return string|string[]
+     */
+    public function getLocaleOfExportedSite()
+    {
+        $plugin_manager = $this->getPrimeMoverPluginManagerInstance();
+        if (!is_object($plugin_manager)) {
+            return get_locale();
+        }
+        
+        if (!method_exists($plugin_manager, 'getLocale')) {
+            return get_locale();
+        }
+        
+        $locale = $plugin_manager->getLocale();
+        
+        return [$locale];
+    }
+    
+    /**
+     * Get fast file hashing algo
+     * @return string|array|string[]
+     */
+    public function getFastHashingAlgo()
+    {
+        $fast_algo = PRIME_MOVER_DEFAULT_FAST_HASH_ALGO;        
+        if (!function_exists('hash_algos')) {
+            return $fast_algo;
+        }
+        
+        $fast_algos = $this->getFastHashAlgos();
+        $hash_algos = hash_algos();
+        foreach ($fast_algos as $algo) {
+            if (in_array($algo, $hash_algos)) {
+                return $algo;
+            }
+        }
+        
+        return $fast_algo;
+    }
+    
+    /**
+     * Get Prime Mover sanitize string filter
+     * @return string
+     */
+    public function getPrimeMoverSanitizeStringFilter()
+    {
+        $deprecated = false;
+        if (version_compare(PHP_VERSION, '8.1.0') >= 0) {
+            $deprecated = true;
+        }
+        
+        if ($deprecated) {
+            return FILTER_SANITIZE_FULL_SPECIAL_CHARS;
+        }
+        
+        return FILTER_SANITIZE_STRING;
+    }
+    
+    /**
+     * Checks if any user has administrative privileges
+     * By default checks for super admin access only
+     * Otherwise if passing FALSE to this method -
+     * It will check for administrator capabilities on multisite subsites too.
+     * 
+     * @param boolean $super_admin_check_only
+     * @return boolean
+     */
+    public function isAdministrator($super_admin_check_only = true)
+    {
+        $is_administrator = false;
+        if ($this->getSystemAuthorization()->isUserAuthorized()) {
+            $is_administrator = true;
+        }
+        
+        if ($super_admin_check_only) {
+            return $is_administrator;
+        }
+        
+        if (is_multisite() && current_user_can('manage_options')) {
+            $is_administrator = true;
+        }
+       
+        return $is_administrator;
+    }
+    
+    /**
+     * Get API request key
+     * @return string
+     */
+    public function getApiRequestKey()
+    {        
+        return prime_mover_get_api_request_key();
+    }
+    
+    /**
+     * Get current user ID
+     * Returns auto-backup user if doing autobackups
+     * Otherwise returns current user ID
+     * @return number
+     */
+    public function getCurrentUserId()
+    {
+        if (!$this->getSystemAuthorization()->isDoingAutoBackup()) {
+            return get_current_user_id();
+        }
+        
+        global $prime_mover_plugin_manager;
+        return $prime_mover_plugin_manager->getAutoBackupUser();
+    }
+    
+    /**
+     * Injects automatic backup timeout parameter
+     * @param array $ret
+     * @return array
+     */
+    public function maybeAutomaticBackupTimeout($ret = [])
+    {
+        if (!is_array($ret)) {
+            return $ret;
+        }
+        
+        if (!$this->getSystemAuthorization()->isDoingAutoBackup()) {
+            return $ret;
+        }
+       
+        $ret['auto_backup_timeout'] = true;        
+        return $ret;
+    }
+    
+    /**
+     * Get auto backup initialization meta key
+     * @param number $source_blogid
+     * @param number $user_id
+     * @return string
+     */
+    public function getAutoBackupInitMeta($source_blogid = 0, $user_id = 0)
+    {
+        $request_api_key = $this->getApiRequestKey();
+        if (!$request_api_key || !$source_blogid || !$user_id) {
+            return '';
+        }
+        
+        $string = $source_blogid . $user_id . $request_api_key;
+        $hash = hash('adler32', $string);
+        
+        return "auto_backup_prime_mover_init" . $hash;
+    }
+    
+    /**
+     * Get progress tracker meta key
+     * @param string $browser
+     * @param string $user_ip
+     * @param number $user_id
+     * @param number $blog_id
+     * @param string $mode
+     * @return string
+     */
+    public function getProgressTrackerMeta($browser = '', $user_ip = '', $user_id = 0, $blog_id = 0, $mode = '')
+    {
+        $string = $browser . $user_ip . $user_id . $blog_id . $mode;        
+        return hash('sha256', $string);
+    }
+    
+    /**
+     * Get auto backup retry meta key
+     * @param number $source_blogid
+     * @param number $user_id
+     * @return string
+     */
+    public function getAutoBackupRetryMeta($source_blogid = 0, $user_id = 0)
+    {        
+        $request_api_key = $this->getApiRequestKey();
+        if (!$request_api_key || !$source_blogid || !$user_id) {
+            return '';
+        } 
+        
+        $string = $source_blogid . $user_id . $request_api_key;
+        $hash = hash('adler32', $string);
+        
+        return "auto_backup_prime_mover_" . $hash;        
+    }
+
+    /**
+     * Get setting excluded key
+     * @return string
+     */
+    public function getPrimeMoverExcludedSettingsKey()
+    {
+        return $this->excluded_settings_key;
+    }
+
+    public function isEventViewerMenuPage($hook = '')
+    {
+        $ret = false;
+        $prime_mover_slug = $this->getPrimeMoverMenuSlug();
+        if ("{$prime_mover_slug}_page_migration-panel-backup-menu-event-viewer" === $hook) {
+            $ret = true;
+        }
+        return $ret;
+    }
+
+    /**
+     * Remove scheme from URL
+     * This includes support for hostname with port number implementation
+     * @param string $given_url
+     * @return string
+     */
+    public function removeSchemeFromUrl($given_url = '')
+    {
+        $url_parsed = wp_parse_url($given_url);        
+        $given_url_parsed = '';
+        if ((isset($url_parsed['host'])) && (!empty($url_parsed['host']))) {
+            $given_url_parsed .= $url_parsed['host'];
+        }
+        
+        if ((isset($url_parsed['port'])) && (!empty($url_parsed['port']))) {
+            $given_url_parsed .= ":";
+            $given_url_parsed .= $url_parsed['port'];
+        }
+        
+        if ((isset($url_parsed['path'])) && (!empty($url_parsed['path']))) {
+            $given_url_parsed .= $url_parsed['path'];
+        }
+        
+        return $given_url_parsed;
+    }
+    
+    /**
+     * Get autobackup WIP initialization status
+     * @return boolean
+     */
+    public function getAutoBackupWipInitializationStatus()
+    {        
+        global $prime_mover_plugin_manager;
+        return $prime_mover_plugin_manager->getAutoBackupCronInitialized();
+    }
+    
+    /**
+     * Checks if we are doing any Prime Mover process
+     * @return boolean
+     */
+    public function isDoingPrimeMoverProcess()
+    {
+        $plugin_manager = $this->getPrimeMoverPluginManagerInstance();        
+        return (is_object($plugin_manager) && method_exists($plugin_manager, 'getDoingPrimeMoverProcess') && $plugin_manager->getDoingPrimeMoverProcess()); 
+    }
+    
+    /**
+     * Get Prime Mover plugin URL
+     * @return string|boolean
+     */
+    public function getPrimeMoverPluginUrl()
+    {
+        if (function_exists('plugins_url')) {
+            return plugins_url('', PRIME_MOVER_MAINPLUGIN_FILE);
+        } 
+        
+        return '';        
+    }
+
+    /**
+     * Checks if preview domain
+     * @param string $given
+     * Returns TRUE if preview_domain
+     * Otherwise false if not preview domain
+     *
+     * @return boolean
+     */
+    public function isPreviewDomain($given = '')
+    {
+        if (!is_string($given) || !$given) {
+            return false;
+        }
+        
+        $preview_domain_values = PRIME_MOVER_PREVIEW_DOMAINS;
+        $preview_domains = json_decode($preview_domain_values, true);
+        if (!is_array($preview_domains)) {
+            return false;
+        }
+        
+        foreach ($preview_domains as $preview_domain) {
+            if (prime_mover_str_contains($given, $preview_domain)) {
+                return true;
+            }
+        }
+        
+        return false;
+    }
+ 
+    /**
+     * Given the blog ID, retrieved the export subsite directory
+     * @compatible 5.6
+     * @param number $blog_id
+     * @return string
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itGetsExportPathofSubsite()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemFunctions::itDoesNotGetExportPathIfNotAuthorized()
+     */
+    public function getExportPathOfThisSubsite($blog_id = 0)
+    {
+        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        $ret = '';
+        $blog_id = (int) $blog_id;
+        $export_path = $this->getMultisiteExportFolderPath();
+        if ($blog_id > 0 && $export_path) {
+            $ret= $export_path . $blog_id . DIRECTORY_SEPARATOR;
+        }
+        return $ret;
+    }
+
+    /**
+     * Compute dynamic paths for preview domains
+     * Applicable only to WPRIME package paths inside export directory of specific site [DYNAMIC] / wprime
+     * Or unzipped directory inside export directory [DYNAMIC] / unzipped_directory
+     * @param string $static
+     * @param number $blog_id
+     * @return string
+     */
+    public function getDynamicPathsPreviewDomains($static = '', $blog_id = 0)
+    {
+        if (!$this->isPreviewDomain($static)) {
+            return $static;
+        }
+        
+        if (!is_multisite() && !$blog_id) {
+            $blog_id = 1;
+        }
+              
+        $base = '';
+        if (prime_mover_str_contains($static, $this->getUploadTmpPathSlug())) {
+            $base = $this->getDefaultImportFolder();
+        }
+        
+        if (!$base && prime_mover_str_contains($static, $this->getMultisiteExportFolderSlug())) {
+            $base = $this->getExportPathOfThisSubsite($blog_id);
+        }
+        
+        if (!$base && prime_mover_str_contains($static, $this->getTmpDownloadsFolderSlug())) {
+            $base = $this->getTmpDownloadsFolder();
+        }
+        
+        if (!$base) {
+            return $static;
+        }
+        
+        $basename = basename($static);        
+        $recomputed = wp_normalize_path(trailingslashit($base) . $basename);
+        if (is_dir($recomputed)) {
+            $recomputed = trailingslashit($recomputed);
+        }
+        
+        if (file_exists($recomputed)) {
+            do_action('prime_mover_log_processed_events', "PREVIEW DOMAIN RECOMPUTED PATH EXISTS AND RETURNED: {$recomputed}", $blog_id, 'import', __FUNCTION__, $this);
+            return $recomputed;
+            
+        } else {
+            do_action('prime_mover_log_processed_events', "PREVIEW DOMAIN RECOMPUTED RETURNED STATIC: {$static}, {$recomputed} DOES NOT EXISTS.", $blog_id, 'import', __FUNCTION__, $this);
+            return $static;
+        }
+    }
+    
+    /**
+     * Checks if using WordPress.org version
+     * @return boolean
+     */
+    public function isUsingFreeCode()
+    {
+        return (PRIME_MOVER_DEFAULT_FREE_SLUG === plugin_basename(PRIME_MOVER_MAINPLUGIN_FILE));
+    }
+    
+    /**
+     * Get $wpdb instance usable for Prime Mover objects
+     * @return $wpdb instance
+     */
+    public function getWpdB()
+    {
+        global $wpdb;     
+        $full_debug_on = false;
+        if (defined('WP_DEBUG') && defined('WP_DEBUG_DISPLAY') && WP_DEBUG && WP_DEBUG_DISPLAY) {
+            $full_debug_on = true;            
+        }
+        
+        if ($this->isDoingPrimeMoverProcess() && $full_debug_on) {
+            $wpdb->hide_errors();
+        }
+        
+        return $wpdb;  
+    }
+    
+    /**
+     * Initialize WP Filesystem if not usable.
+     * @param boolean $admin_check
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverInitialization::itInitializesFs()
+     */
+    public function initializeFs($admin_check = true)
+    {
+        if (is_admin() && $admin_check) {
+            return;
+        }
+        global $wp_filesystem;
+        if (!$this->isWpFileSystemUsable($wp_filesystem)) {
+            $this->multisiteInitializeWpFilesystemApiCli(false);
+        }
+    }
+    
+    /**
+     * Get default excluded plugins
+     * @return string|mixed
+     */
+    public function getDefaultExcludedPlugins()
+    {
+        $targets = PRIME_MOVER_DEFAULT_EXCLUDED_PLUGINS;
+        if (is_string($targets)) {
+            $targets = json_decode($targets, true);
+        }
+        
+        return $targets;
+    }
+    
+    /**
+     * Get default excluded package types
+     * @return string|mixed
+     */
+    public function getDefaultExcludedPackageTypes()
+    {
+        $targets = PRIME_MOVER_DEFAULT_EXCLUDED_PACKAGE_TYPES;
+        if (is_string($targets)) {
+            $targets = json_decode($targets, true);
+        }
+        
+        return $targets;
+    }
+    
+    /**
+     * Get temp access for sanitized user
+     * @return string
+     */
+    public function getSanitizedTempPass()
+    {
+        $key = '';
+        if ($this->getSystemAuthorization()->isUserAuthorized() && defined('PRIME_MOVER_DB_ENCRYPTION_KEY') && PRIME_MOVER_DB_ENCRYPTION_KEY) {
+            $pass_src = '';
+            if (defined('DB_PASSWORD') && '' !== DB_PASSWORD) {
+                $pass_src = DB_PASSWORD;
+            } elseif (defined('AUTH_KEY') && '' !== AUTH_KEY) {
+                $pass_src = AUTH_KEY;
+            }
+            
+            $key = hash('sha256', PRIME_MOVER_DB_ENCRYPTION_KEY . $pass_src);
+        }
+        
+        return $key;
+    }
+ 
+    /**
+     * Compute an 8-character adler32 hash representing the site URL.
+     *
+     * @return string 8-character hex string
+     */
+    public function getSiteURLHash()
+    {
+        return hash('adler32', network_site_url());
+    }
+    
+    /**
+     * Get default excluded media directory
+     * @return string|mixed
+     */
+    public function getDefaultExcludedMediaDir()
+    {
+        $targets = PRIME_MOVER_DEFAULT_EXCLUDED_UPLOADS_DIR;
+        if (is_string($targets)) {
+            $targets = json_decode($targets, true);
+        }
+        
+        return $targets;
+    }
+    
+    /**
+     * Returns TRUE if wp_filesystem is usable, false otherwise
+     * @param $wp_filesystem
+     * @return boolean
+     */
+    public function isWpFileSystemUsable($wp_filesystem = null)
+    {
+        if (!is_object($wp_filesystem)) {
+            return false;
+        }
+        return true;
     }
 }

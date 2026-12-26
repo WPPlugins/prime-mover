@@ -13,6 +13,8 @@ namespace Codexonics\PrimeMoverFramework\utilities;
 
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverImporter;
 use WP_Error;
+use ZipArchive;
+use Freemius;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -82,6 +84,15 @@ class PrimeMoverImportUtilities
     }
     
     /**
+     * Get Freemius
+     * @return Freemius
+     */
+    public function getFreemius()
+    {
+        return $this->getSystemAuthorization()->getFreemius();
+    }
+    
+    /**
      * Init hooks
      * @compatibility 5.6
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImportUtilities::itAddsInitHooks() 
@@ -135,16 +146,24 @@ class PrimeMoverImportUtilities
      * @return array
      */
     public function setImportProcessError( array $args )
-    {       
-        $args['prime_mover_importprocess_error_message'] = esc_js(
-            "<p>" . sprintf(__('Import process fails for site ID : {{BLOGID}}. Retry is attempted but still fails after %s seconds.', 'prime-mover'), '<strong>{{RETRYSECONDS}}</strong>') . "</p>" .
-            "<p>" . '<strong>' . __('Server Error : {{PROGRESSSERVERERROR}}', 'prime-mover') . '</strong>' . "</p>" .
-            "<p>" . __('Error occurs while processing', 'prime-mover') . ' ' . "<strong>{{IMPORTMETHODWITHERROR}}</strong>" . ' ' . __('method.', 'prime-mover') . "</p>" .
-            "<p><strong>" . sprintf(__('Can you try increasing the web server timeout beyond %s', 'prime-mover'), '<strong>{{FIXEDSECONDS}}</strong>') . ' ' . __('seconds', 'prime-mover') ."?</strong></p>" .
-            "<p>" . __('This might help resolve this issue when restoring/importing large sites.', 'prime-mover') . "</p>"
-            );        
+    {
+        $error_html = "<p>" . __( 'Import process fails for site ID : {{BLOGID}}. Retry is attempted but still fails after <strong>{{RETRYSECONDS}}</strong> seconds.', 'prime-mover' ) . "</p>" .
+            "<p><strong>" . __( 'Server Error : {{PROGRESSSERVERERROR}}', 'prime-mover' ) . "</strong></p>" .
+            "<p>" . __( 'Error occurs while processing <strong>{{IMPORTMETHODWITHERROR}}</strong> method.', 'prime-mover' ) . "</p>" .
+            "<p><strong>" . __( 'Can you try increasing the web server timeout beyond {{FIXEDSECONDS}} seconds?', 'prime-mover' ) . "</strong></p>" .
+            "<p>" . __( 'This might help resolve this issue when restoring/importing large sites.', 'prime-mover' ) . "</p>";
         
-        $args['prime_mover_unknown_import_process_error'] = esc_js(__('unknown', 'prime-mover'));
+        $args['prime_mover_importprocess_error_message'] = esc_js(
+            wp_kses(
+                $error_html,
+                [
+                    'p'      => [],
+                    'strong' => [],
+                ]
+                )
+            );
+        
+        $args['prime_mover_unknown_import_process_error'] = esc_js( __( 'unknown', 'prime-mover' ) );
         
         return $args;
     }
@@ -158,9 +177,6 @@ class PrimeMoverImportUtilities
      */
     public function singleSiteUploadInfoCompat($upload_phrase = [], $ret = [], $replaceables = [])
     {
-        if (is_multisite()) {            
-            return $upload_phrase;
-        }
         if ( ! empty($ret['imported_package_footprint']['legacy_upload_information_url']) ) {            
             return $upload_phrase;
         }
@@ -178,7 +194,7 @@ class PrimeMoverImportUtilities
             return $upload_phrase;
         }
         
-        $origin_domain = parse_url($current_upload_url, PHP_URL_HOST);
+        $origin_domain = wp_parse_url((string) $current_upload_url, PHP_URL_HOST);        
         $alternative_upload_url = str_replace($origin_domain, $origin_site_url, $current_upload_url);
 
         $upload_phrase['wpupload_url_alternative']['search'] =  $alternative_upload_url;
@@ -212,7 +228,7 @@ class PrimeMoverImportUtilities
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImportUtilities::itShowsCoreImportButton()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverImportUtilities::itLoadsMobileClassOnCoreImportWhenMobile()
      */
-    public function showCoreImportButton($blog_id = 0) 
+    public function showCoreImportButton($blog_id = 0)
     {
         if ( ! $blog_id ) {
             return;
@@ -220,20 +236,27 @@ class PrimeMoverImportUtilities
         $mobile_class = '';
         $target = apply_filters('prime_mover_filter_restore_button_text', esc_html__('RESTORE', 'prime-mover'), $blog_id);
         if (is_multisite()) {
-            $button_text = sprintf(esc_html__('%s blog ID: %d', 'prime-mover'), $target, $blog_id);         
+            /* translators: %1$s: Capitalized action label (e.g., RESTORE), %2$d: Numerical Blog ID value */
+            $button_text = sprintf(esc_html__('%1$s blog ID: %2$d', 'prime-mover'), $target, $blog_id);
         } else {
             $button_text = $target;
-        }        
+        }
         if (wp_is_mobile()) {
             $mobile_class = 'prime_mover_is_mobile';
             $button_text = $target;
         }
-    ?>
-       <label for="js-prime_mover_importing_blog_<?php echo esc_attr($blog_id) ; ?>" id="js-prime-mover-browseupload-label-<?php echo esc_attr($blog_id) ; ?>" 
-       class="<?php echo apply_filters('prime_mover_filter_button_class', $this->getImporter()->getSystemInitialization()->defaultButtonClasses(), $blog_id); ?> prime-mover-fileupload-label">
-           <?php echo $button_text; ?>
+        
+        $disabled = $this->getSystemCheckUtilities()->getSystemFunctions()->maybeDisableExportImportNoPermissions($blog_id);
+        $title = '';
+        if ($disabled) {
+            $title = $this->getSystemCheckUtilities()->getSystemFunctions()->maybeShowPermissionIssuesOnToolTip($blog_id, 'import');
+        }
+        ?>
+       <label title="<?php echo esc_attr($title); ?>" <?php echo esc_attr($disabled); ?> for="js-prime_mover_importing_blog_<?php echo esc_attr($blog_id) ; ?>" id="js-prime-mover-browseupload-label-<?php echo esc_attr($blog_id) ; ?>" 
+       class="<?php echo esc_attr(apply_filters('prime_mover_filter_button_class', $this->getImporter()->getSystemInitialization()->defaultButtonClasses(), $blog_id)); ?> prime-mover-fileupload-label">
+           <?php echo esc_html($button_text); ?>
        </label>
-	    	<input name ="prime_mover_importbrowsefile" 
+	    	<input <?php echo esc_attr($disabled); ?> name ="prime_mover_importbrowsefile" 
 	    			type ="file"
 	    			class = "prime_mover_importbrowsefile js-prime_mover_importbrowsefile <?php echo esc_attr($mobile_class);?>"
 	    			accept =".wprime, .zip"
@@ -270,6 +293,15 @@ class PrimeMoverImportUtilities
     }
     
     /**
+     * Get system utilities
+     * @return \Codexonics\PrimeMoverFramework\utilities\PrimeMoverSystemUtilities
+     */
+    public function getSystemUtilities()
+    {
+        return $this->getSystemCheckUtilities()->getSystemUtilities();
+    }
+    
+    /**
      * Verify if themes and plugins are included in import package
      * @param array $import_data
      * @return array
@@ -279,11 +311,34 @@ class PrimeMoverImportUtilities
     {
         $include_themes = $this->checkIfPackageIncludeThemes($import_data);
         $include_plugins = $this->checkIfPackageIncludePlugins($import_data);
+        $unset_diff = false;
+        
+        $themeless = $this->getSystemUtilities()->isRestoringThemeLessPackage($import_data);        
+        $package_with_plugins_themes = $this->getExportUtilities()->getExporter()->getCanExportPluginsThemes();
+        $export_option = '';
+        if (!empty($import_data['wprime_tar_config_set']['export_options'])) {
+            $export_option = $import_data['wprime_tar_config_set']['export_options'];
+        }
         
         if ($include_themes && $include_plugins && isset($import_data['diff'])) {
-            //Importing plugins/themesRemove diff
-            unset($import_data['diff']);
+            $unset_diff = true;
+        }       
+        
+        if ($themeless && isset($import_data['diff']['themes'])) {
+            $import_data['diff']['themes'] = [];
         }
+        
+        if (!$unset_diff && empty($import_data['diff']['themes']) && empty($import_data['diff']['plugins'])) {   
+            $unset_diff = true;
+        }
+             
+        if (!$unset_diff && in_array($export_option, $package_with_plugins_themes) && $themeless) {
+            $unset_diff = true;
+        }
+        
+        if ($unset_diff && isset($import_data['diff'])) {
+            unset($import_data['diff']);
+        }        
         
         return $import_data;
     }
@@ -352,7 +407,7 @@ class PrimeMoverImportUtilities
         }
         ?>
         <div style="display:none;" id="js-prime-mover-wrong-importedsite-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Error!', 'prime-mover')?>"> 
-			<p><?php echo $this->getImporter()->getSystemInitialization()->returnCommonWrongTargetSiteError(); ?></p>  	  	
+			<p><?php echo esc_html($this->getImporter()->getSystemInitialization()->returnCommonWrongTargetSiteError()); ?></p>  	  	
         </div>
     <?php
     }
@@ -367,9 +422,7 @@ class PrimeMoverImportUtilities
         if ( ! $blog_id ) {
             return;   
         }
-        $this->getSystemCheckUtilities()->getSystemFunctions()->switchToBlog($blog_id);
-        $permalinks_page = admin_url('options-permalink.php');
-        $this->getSystemCheckUtilities()->getSystemFunctions()->restoreCurrentBlog($blog_id);
+        $permalinks_page = $this->getSystemCheckUtilities()->getSystemUtilities()->generateUrlToPermalinksPage($blog_id);
         ?>
         <div style="display:none;" id="js-prime-mover-import-done-dialog-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Hooray!', 'prime-mover')?>"> 
             <h3 class="prime-mover-success-p-dialog"><?php esc_html_e('Your site has been restored successfully', 'prime-mover');?></h3>
@@ -411,7 +464,7 @@ class PrimeMoverImportUtilities
     public function importWarning($blog_id = 0)
     {
         if (!$blog_id) {
-            return;   
+            return;
         }
         $upload_max_filesize = $this->getSystemCheckUtilities()->getSystemFunctions()->getUploadMaxFilesizeCorePhpValue();
         $post_max_size = $this->getSystemCheckUtilities()->getSystemFunctions()->getPostMaxSizeCorePhpValue();
@@ -419,18 +472,46 @@ class PrimeMoverImportUtilities
         ?>
         <div style="display:none;" id="js-prime-mover-import-warning-confirm-<?php echo esc_attr($blog_id); ?>" title="<?php esc_attr_e('Heads Up!', 'prime-mover')?>"> 
           <p class="js-prime-mover-upload-option-selected prime-mover-upload-option-selected">
-          <?php echo esc_html__('It will take around ', 'prime-mover') . ' ' . "<code id='js-prime-mover-computed-uploadtime' title='" . esc_attr($server_upload_limits) . "'></code>" . ' ' . 
-              esc_html__('to upload this package', 'prime-mover'); ?>.              
+          <?php           
+          printf( 
+              wp_kses(
+                  /* translators: %s: Calculated file server upload limits meta reference description text value */
+                  __( 'It will take around <code id="js-prime-mover-computed-uploadtime" title="%s"></code> to upload this package.', 'prime-mover' ),
+                  [
+                      'code' => [
+                          'id'    => true,
+                          'title' => true,
+                      ],
+                  ]
+              ), 
+              esc_attr($server_upload_limits) 
+          );
+          ?>              
           <?php
              $backups_menu_url = $this->getSystemCheckUtilities()->getSystemFunctions()->getBackupMenuUrl($blog_id);
-             echo sprintf(esc_html__('You can also copy this to %s using FTP and restore in %s.', 'prime-mover'), 
-                 '<a href="' . $backups_menu_url . '">' . esc_html__('Prime Mover package path', 'prime-mover') . '</a>' , '<em>' . esc_html__('Prime Mover -> Packages', 'prime-mover') . '</em>'); 
+             
+             echo sprintf(
+                 wp_kses(
+                     /* translators: %1$s: Link anchor pointing to the Package Manager settings page layout view, %2$s: Emphasized section title path (e.g. Prime Mover -> Packages) */
+                     __( 'You can also copy this to <a href="%1$s">Prime Mover package path</a> using FTP and restore in <em>%2$s</em>.', 'prime-mover' ),
+                     [
+                         'a'  => [ 'href' => true ],
+                         'em' => [],
+                     ]
+                 ),
+                 esc_url($backups_menu_url),
+                 esc_html__( 'Prime Mover -> Packages', 'prime-mover' )
+             ); 
              ?>    
           </p>
-          <?php if ( false === apply_filters('prime_mover_is_loggedin_customer', false)) { ?>
+          <?php if ( false === apply_filters('prime_mover_is_loggedin_customer', false)) { 
+              $upgrade_url = apply_filters('prime_mover_filter_upgrade_pro_url', $this->getFreemius()->get_upgrade_url(), $blog_id);
+              $upgrade_text = apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__('Upgrade to PRO', 'prime-mover') , $blog_id, false);
+              
+          ?>
           <p class="js-prime-mover-upload-option-selected prime-mover-upload-option-selected">
-              <a target="_blank" href="<?php echo esc_url($this->getImporter()->getSystemFunctions()->getUpgradeUrl()); ?>">
-              <?php echo esc_html__('Upgrade to PRO', 'prime-mover');?></a> <?php echo esc_html__('to use all migration and backup options.', 'prime-mover');?></p>  
+              <a target="_blank" href="<?php echo esc_url($upgrade_url); ?>">
+              <?php echo esc_html($upgrade_text);?></a> <?php echo esc_html__('to use all migration and backup options.', 'prime-mover');?></p>  
           <?php 
           }
           ?>        
@@ -490,50 +571,153 @@ class PrimeMoverImportUtilities
              return $import_data;
         }
         
-        $using_child_theme = $import_data['imported_package_footprint']['using_child_theme'];
-        $template = key($import_data['imported_package_footprint']['template']);        
-        $template_path_package = $include_themes . $template . DIRECTORY_SEPARATOR;
-        global $wp_filesystem;
-        if (! $wp_filesystem->exists($template_path_package)) {           
-            $import_data['copy_themes_done'] = true;
-            return $import_data;
+        $themes = [];
+        $all_themes_restore = false;
+        if (!empty($import_data['imported_package_footprint']['all_themes']) && is_array($import_data['imported_package_footprint']['all_themes'])) {
+            $all_themes_restore = true;
         }
         
-        $template_path_wpcontent = $this->getExportUtilities()->getThemeFullPath($template, false);       
-        $processed = $this->getProcessedThemeFiles($import_data);
-        $parent_import_theme_done = false;
-        if (!empty($import_data['parent_theme_copy_done'])) {
-            $parent_import_theme_done = true;
+        if ($all_themes_restore) {
+            $themes = $import_data['imported_package_footprint']['all_themes'];
+            
+            return $this->restoreThemesFromSource($import_data, $include_themes, $blog_id, $start, $themes, true);            
+        }
+            
+        $using_child_theme = $import_data['imported_package_footprint']['using_child_theme'];
+        $themes[] = key($import_data['imported_package_footprint']['template']);
+       
+        if ('yes' === $using_child_theme) {
+            $themes[] = key($import_data['imported_package_footprint']['stylesheet']);
         }
        
-        if (!$parent_import_theme_done) {
-            $import_data = $this->handleThemeImport($template_path_wpcontent, $template_path_package, $blog_id, $start, $processed, $import_data, 'parent');
-        }       
-        if (isset($import_data['error'])) {
-            return $import_data;
-            
-        } elseif (isset($import_data['copychunked_offset']) && !$parent_import_theme_done) {
-            return $import_data;
-            
-        } elseif ('no' === $using_child_theme) {    
-            $import_data['copy_themes_done'] = true;
-            return $import_data;            
-        } 
+        return $this->restoreThemesFromSource($import_data, $include_themes, $blog_id, $start, $themes, false);              
+    }
+    
+    /**
+     * Restore themes from source package
+     * @param array $import_data
+     * @param string $include_themes
+     * @param number $blog_id
+     * @param number $start
+     * @param array $themes
+     * @param boolean $restore_all_themes
+     * @return array|WP_Error
+     */
+    protected function restoreThemesFromSource($import_data = [], $include_themes = '', $blog_id = 0, $start = 0, $themes = [], $restore_all_themes = false)
+    {              
+        if (!empty($import_data['restoring_theme_progress']) && is_array($import_data['restoring_theme_progress'])) {
+            $themes = $import_data['restoring_theme_progress'];
+        }
         
-        $processed = $this->getProcessedThemeFiles($import_data);        
-        $child_theme_name = key($import_data['imported_package_footprint']['stylesheet']);
-        $child_template_path_package = $include_themes . $child_theme_name . DIRECTORY_SEPARATOR;
-        if (! $wp_filesystem->exists($child_template_path_package)) {
-            $import_data['error'] = esc_html__('Unable to import child theme because it does not exist', 'prime-mover');
+        foreach ($themes as $k => $theme) {            
+            if (false === $this->getSystemUtilities()->cleanSlugs($theme)) {
+                
+                do_action('prime_mover_log_processed_events', "ERROR: Invalid theme: $theme", $theme, 'import', 'restoreThemesFromSource', $this);                
+                unset($themes[$k]);
+                $import_data['restoring_theme_progress'] = $themes;
+                
+                continue;
+            }
+            
+            $key = $theme . '_theme_copy_done';
+            $theme_path_package = $include_themes . $theme . DIRECTORY_SEPARATOR; 
+            
+            $this->getImporter()->getSystemInitialization()->initializeFs(false);
+            global $wp_filesystem;
+            
+            if (!$wp_filesystem->exists($theme_path_package)) {
+                unset($themes[$k]);
+                $import_data['restoring_theme_progress'] = $themes;
+                
+                continue;
+            }
+            
+            $target_theme_path = $this->getExportUtilities()->getThemeFullPath($theme, false);
+            $import_data = $this->maybeBailOutThemeRestore($import_data, $target_theme_path, $theme_path_package, $theme, $blog_id);
+            
+            if (isset($import_data['error'])) {
+                return $import_data;
+            }
+            
+            $processed = $this->getProcessedThemeFiles($import_data);            
+            $current_import_theme_done = false;
+            if (!empty($import_data[$key])) {
+                $current_import_theme_done = true;
+            }
+            
+            if (!$current_import_theme_done) {
+                $import_data = $this->handleThemeImport($target_theme_path, $theme_path_package, $blog_id, $start, $processed, $import_data, $theme, $restore_all_themes);
+            }
+            
+            if (isset($import_data['error'])) {
+                return $import_data;
+                
+            } elseif (isset($import_data['copychunked_offset']) && !$current_import_theme_done) {
+                return $import_data;
+                
+            } elseif (!empty($import_data[$key])) {                
+                unset($themes[$k]);
+                unset($import_data[$key]);
+                
+                $import_data['restoring_theme_progress'] = $themes;
+                
+                continue;
+            }
+        }
+        
+        if (isset($import_data['restoring_theme_progress']) && empty($import_data['restoring_theme_progress'])) {  
+            unset($import_data['restoring_theme_progress']);
+        }
+            
+        $import_data['copy_themes_done'] = true;
+        return $import_data;       
+    }   
+    
+    /**
+     * Maybe bail out theme restore
+     * @param array $import_data
+     * @param string $template_path_wpcontent
+     * @param string $template_path_package
+     * @param string $copying_what
+     * @param number $blog_id
+     * @return array
+     */
+    protected function maybeBailOutThemeRestore($import_data = [], $template_path_wpcontent = '', $template_path_package = '', $copying_what = 'parent', $blog_id = 0)
+    {
+        if (!$template_path_wpcontent || !$template_path_package) {
             return $import_data;
         }
         
-        $child_theme_path_wpcontent = $this->getExportUtilities()->getThemeFullPath($child_theme_name, false);        
-        $import_data = $this->handleThemeImport($child_theme_path_wpcontent, $child_template_path_package, $blog_id, $start, $processed, $import_data, 'child');
+        $template_path_wpcontent = wp_normalize_path($template_path_wpcontent);
+        $template_path_package = wp_normalize_path($template_path_package);
         
-        if (!empty($import_data['child_theme_copy_done'])) {
-            $import_data['copy_themes_done'] = true;
-        }        
+        if (!$this->getSystemCheckUtilities()->getSystemFunctions()->fileExists($template_path_wpcontent) ||
+            !$this->getSystemCheckUtilities()->getSystemFunctions()->fileExists($template_path_package)) {
+                
+           return $import_data;
+        }
+            
+        if (wp_is_writable($template_path_wpcontent)) {
+            return $import_data;
+        }
+        
+        $hash_algo = $this->getSystemCheckUtilities()->getSystemInitialization()->getFastHashingAlgo();
+        $source_theme_hash = $this->getSystemCheckUtilities()->getSystemFunctions()->hashEntity($template_path_package, $hash_algo);
+        $target_theme_hash = $this->getSystemCheckUtilities()->getSystemFunctions()->hashEntity($template_path_wpcontent, $hash_algo);
+        
+        do_action('prime_mover_log_processed_events', "Comparing non-permissive $copying_what theme folders using hash algo: $hash_algo", $blog_id, 'import', __FUNCTION__, $this);
+        do_action('prime_mover_log_processed_events', "Source $copying_what theme hash: $source_theme_hash and target $copying_what theme hash: $target_theme_hash", $blog_id, 'import', __FUNCTION__, $this);
+        
+        if ($source_theme_hash && $source_theme_hash === $target_theme_hash) {
+            $import_data = $this->closeThemeRestore($import_data, $copying_what);
+        } else {                
+            $import_data['error'] = sprintf(
+            /* translators: %s: Absolute theme folder directory file path string */
+            esc_html__('Unable to restore theme due to file permission issues. Please delete this path manually and try again: %s', 'prime-mover'),
+            $template_path_wpcontent
+            );            
+        }
+        
         return $import_data;
     }
     
@@ -552,6 +736,31 @@ class PrimeMoverImportUtilities
     }
     
     /**
+     * Close theme restore
+     * @param array $import_data
+     * @param string $copying_what
+     * @return array
+     */
+    protected function closeThemeRestore($import_data = [], $copying_what = 'parent')
+    {
+        if (isset($import_data['copychunked_under_copy'])) {
+            unset($import_data['copychunked_under_copy']);
+        }
+        if (isset($import_data['copychunked_offset'])) {
+            unset($import_data['copychunked_offset']);
+        }
+        if (isset($import_data['copydir_processed'])) {
+            unset($import_data['copydir_processed']);
+        }
+        
+        $key = $copying_what . '_theme_copy_done';
+        $import_data[$key] = true;  
+        
+        return $import_data;
+    }
+    
+    /**
+     * Handle theme import
      * @compatibility 5.6
      * @param string $template_path_wpcontent
      * @param string $template_path_package
@@ -560,14 +769,16 @@ class PrimeMoverImportUtilities
      * @param number $processed
      * @param array $import_data
      * @param string $copying_what
+     * @param boolean $force_maintenance
      * @return string|WP_Error|number|boolean
      */
-    private function handleThemeImport($template_path_wpcontent = '', $template_path_package = '', $blog_id = 0, $start = 0, $processed = 0, $import_data  = [], $copying_what = 'parent')
-    {        
-        $this->getImporter()->getSystemFunctions()->enableMaintenanceDuringImport();        
+    private function handleThemeImport($template_path_wpcontent = '', $template_path_package = '', $blog_id = 0, $start = 0, $processed = 0, $import_data  = [], $copying_what = 'parent', $force_maintenance = false)
+    {
+        $this->getImporter()->getSystemFunctions()->enableMaintenanceDuringImport($force_maintenance);
         if (!$processed) {
             $this->getImporter()->getSystemFunctions()->primeMoverDoDelete($template_path_wpcontent);
-        }      
+        }
+        
         if (!$processed) {
             $theme_make_directory_result = wp_mkdir_p($template_path_wpcontent);
             if (false === $theme_make_directory_result) {
@@ -576,27 +787,28 @@ class PrimeMoverImportUtilities
                 $this->getImporter()->getSystemFunctions()->disableMaintenanceDuringImport();
                 return $import_data;
             }
-        }      
+        }
         
-        do_action('prime_mover_log_processed_events', "COPYING THEME: $template_path_package TO: $template_path_wpcontent", $blog_id, 'import', 'handleThemeImport', $this);        
+        do_action('prime_mover_log_processed_events', "COPYING THEME: $template_path_package TO: $template_path_wpcontent", $blog_id, 'import', 'handleThemeImport', $this);
         $processed = (int)$processed;
         $progress_text = esc_html__('starting..', 'prime-mover');
         if ($processed) {
+            /* translators: %d: Number of files processed so far */
             $progress_text = sprintf(esc_html__('%d files processed', 'prime-mover'), $processed);
-        } 
+        }
         
-        $this->getImporter()->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Importing %s theme..%s', 'prime-mover'), $copying_what, $progress_text));  
-        $copy_directory_result	= $this->getSystemCheckUtilities()->copyDir($template_path_package, $template_path_wpcontent, [], [], true, true, $start, $blog_id, $processed, true, 'themes_copy', [], $import_data);        
+        /* translators: %1$s: Description of the copying state context (e.g. parent or child), %2$s: Running progress status text phrase */
+        $this->getImporter()->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Importing %1$s theme..%2$s', 'prime-mover'), $copying_what, $progress_text));
+        $copy_directory_result	= $this->getSystemCheckUtilities()->copyDir($template_path_package, $template_path_wpcontent, [], [], true, true, $start, $blog_id, $processed, true, 'themes_copy', [], $import_data);
         $this->getImporter()->getSystemFunctions()->disableMaintenanceDuringImport();
         
-        if (is_wp_error($copy_directory_result)) {   
-            $import_data['error'] = $copy_directory_result->get_error_message();            
+        if (is_wp_error($copy_directory_result)) {
+            $import_data['error'] = $copy_directory_result->get_error_message();
             
-        } elseif (is_array($copy_directory_result) && isset($copy_directory_result['copychunked_offset'])) {    
-            $import_data = $copy_directory_result;                   
+        } elseif (is_array($copy_directory_result) && isset($copy_directory_result['copychunked_offset'])) {
+            $import_data = $copy_directory_result;
             
         } elseif (is_bool($copy_directory_result) && $copy_directory_result) {
-            
             if (isset($import_data['copychunked_under_copy'])) {
                 unset($import_data['copychunked_under_copy']);
             }
@@ -605,14 +817,14 @@ class PrimeMoverImportUtilities
             }
             if (isset($import_data['copydir_processed'])) {
                 unset($import_data['copydir_processed']);
-            }            
+            }
             
             $key = $copying_what . '_theme_copy_done';
-            $import_data[$key] = true;            
+            $import_data[$key] = true;
         }
         
         return $import_data;
-    }
+    }    
     
     /**
      * Get system check utilities
@@ -635,10 +847,16 @@ class PrimeMoverImportUtilities
         if (! $include_plugins || ! isset($import_data['imported_package_footprint']['plugins'])) {
             return false;
         }
-        $plugins = $import_data['imported_package_footprint']['plugins'];
-        if (empty($plugins) || ! is_array($plugins)) {
+        
+        $plugins = $import_data['imported_package_footprint']['plugins'];        
+        if (!empty($import_data['imported_package_footprint']['all_plugins']) && is_array($import_data['imported_package_footprint']['all_plugins'])) {
+            $plugins = array_flip($import_data['imported_package_footprint']['all_plugins']);
+        }
+        
+        if (empty($plugins) || !is_array($plugins)) {
             return false;
         }
+        
         return ['plugins' => $plugins, 'include_plugins' => $include_plugins];
     }
     
@@ -714,8 +932,10 @@ class PrimeMoverImportUtilities
         if (isset($counted) && $counted > 1) {
             $text_files = esc_html__('plugins', 'prime-mover');
         }
-        $this->getImporter()->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Importing %d remaining %s, %s done.', 'prime-mover'), $counted, $text_files, $percent), 'import' );            
-    }
+        
+        /* translators: %1$d: Numerical count of remaining items, %2$s: Pluralized item noun phrase (e.g. plugin or plugins), %3$s: Progress completion percentage value (e.g. 50%) */
+        $this->getImporter()->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Importing %1$d remaining %2$s, %3$s done.', 'prime-mover'), $counted, $text_files, $percent), 'import' );
+    }    
     
     /**
      * Import plugins
@@ -790,7 +1010,36 @@ class PrimeMoverImportUtilities
     protected function startLog($blog_id = 0, $plugins = [])
     {
         do_action('prime_mover_log_processed_events', "List of plugins to be imported", $blog_id, 'import', 'loopPluginsToImport', $this);
-        do_action('prime_mover_log_processed_events', print_r($plugins, true), $blog_id, 'import', 'loopPluginsToImport', $this);
+        do_action('prime_mover_log_processed_events', prime_mover_print_dbg($plugins), $blog_id, 'import', 'loopPluginsToImport', $this);        
+    }
+    
+    /**
+     * Plugin exists and writable
+     * @param string $plugin_path_target
+     * @return boolean
+     */
+    protected function pluginExistsWritable($plugin_path_target = '')
+    {
+        $this->getImporter()->getSystemInitialization()->initializeFs(false);
+        global $wp_filesystem; 
+        $plugin_path_target = wp_normalize_path($plugin_path_target);
+        
+        return ($wp_filesystem->is_dir($plugin_path_target) && wp_is_writable($plugin_path_target));         
+    }
+    
+    /**
+     * Maybe force maintenance mode ON in multisite
+     * When package restores all plugins including inactive from source site
+     * @param array $import_data
+     * @return boolean
+     */
+    protected function maybeForceMaintenanceModeOn($import_data = [])
+    {
+        if (!empty($import_data['imported_package_footprint']['all_plugins']) && is_multisite() && is_array($import_data['imported_package_footprint']['all_plugins'])) {
+            return true;
+        }
+        
+        return false;        
     }
     
     /**
@@ -810,27 +1059,41 @@ class PrimeMoverImportUtilities
     protected function loopPluginsToImport($plugins = [], $count = 0, $shell_mode = false, $include_plugins = '', $processed = 0,
         $cli_retry = false, $blog_id = 0, $import_data = [], $start = 0, $cli_tmpname = '')
     {
+        $this->getImporter()->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;    
         $this->startLog($blog_id, $plugins);
-        foreach ($plugins as $k => $plugin) {
-            
+        
+        $force_maintenance = false;
+        if ($this->maybeForceMaintenanceModeOn($import_data)) {
+            $force_maintenance = true;
+        }
+        
+        foreach ($plugins as $k => $plugin) {            
             if (1 === $count && false === $shell_mode) {
                 break;
             }            
+            
+            if (false === $this->getSystemUtilities()->cleanSlugs($plugin)) {
+                do_action('prime_mover_log_processed_events', "ERROR: Invalid plugin: $plugin", $blog_id, 'import', 'loopPluginsToImport', $this);
+                list($plugins, $count) = $this->countAndUnsetPlugins($plugins, $count, $k);
+                continue;
+            }
             list($plugins_imported_package_path, $plugin_path_target, $ds) = $this->getPluginsImportedPackagePath($plugin, $include_plugins);            
             if ( ! $wp_filesystem->exists($plugins_imported_package_path)) {
                 list($plugins, $count) = $this->countAndUnsetPlugins($plugins, $count, $k);
                 continue;
-            }
-            
-            $this->getImporter()->getSystemFunctions()->enableMaintenanceDuringImport();
+            }            
+            $this->getImporter()->getSystemFunctions()->enableMaintenanceDuringImport($force_maintenance);            
             if ( ! $processed && ! $cli_retry ) {               
                 $import_data = apply_filters('prime_mover_before_copying_plugin', $import_data, $plugin, $blog_id, $plugins, $plugin_path_target);
-                $this->getImporter()->getSystemFunctions()->primeMoverDoDelete($plugin_path_target);
+                
+                if ($this->pluginExistsWritable($plugin_path_target)) {
+                    $this->getImporter()->getSystemFunctions()->primeMoverDoDelete($plugin_path_target);
+                }                
             }
             
             $plugin_make_directory_result = true;
-            if ($ds && ! $processed) {
+            if ($ds && !$processed && !$wp_filesystem->is_dir(wp_normalize_path($plugin_path_target))) {
                 $plugin_make_directory_result = $wp_filesystem->mkdir($plugin_path_target);
             }
             
@@ -840,9 +1103,8 @@ class PrimeMoverImportUtilities
             }
             
             $copy_directory_result = $this->copyDirectoryForPluginsImport($plugins_imported_package_path, $plugin_path_target, $shell_mode, $ds, $blog_id, $import_data, $plugins, $start, $processed);
-            if (is_wp_error($copy_directory_result)) {
-                list($plugins, $count) = $this->countAndUnsetPlugins($plugins, $count, $k);
-                continue;
+            if (is_wp_error($copy_directory_result)) {                
+                return $this->returnRetryCopyDirectoryResult($import_data, $copy_directory_result, $plugins, $plugins_imported_package_path, $blog_id, true);
                 
             } elseif (is_array($copy_directory_result) && isset($copy_directory_result['copychunked_offset'])) {  
                 return $this->returnRetryCopyDirectoryResult($import_data, $copy_directory_result, $plugins, $plugins_imported_package_path, $blog_id);
@@ -867,31 +1129,40 @@ class PrimeMoverImportUtilities
     }
     
     /**
-     * 
+     * Retry timeout and WP_Error plugin restore handler.
      * @param array $import_data
-     * @param $copy_directory_result
+     * @param array $copy_directory_result
      * @param array $plugins
      * @param string $plugins_imported_package_path
      * @param number $blog_id
+     * @param boolean $error
      * @return []
      */
-    protected function returnRetryCopyDirectoryResult($import_data = [], $copy_directory_result, $plugins = [], $plugins_imported_package_path = '', $blog_id = 0)
+    protected function returnRetryCopyDirectoryResult($import_data = [], $copy_directory_result = [], $plugins = [], $plugins_imported_package_path = '', $blog_id = 0, $error = false)
     {
-        if (isset($copy_directory_result['copydir_processed'])) {
-            $import_data['single_plugin_import_processed'] = (int)$copy_directory_result['copydir_processed'];
-        }        
-        if (isset($copy_directory_result['copychunked_under_copy'])) {
-            $import_data['copychunked_under_copy'] = $copy_directory_result['copychunked_under_copy'];
-        }
-        if (isset($copy_directory_result['copychunked_offset'])) {
-            $import_data['copychunked_offset'] = $copy_directory_result['copychunked_offset'];
+        if ($error) {
+            $import_data['error'] = $copy_directory_result->get_error_message();
+        } else {
+            if (isset($copy_directory_result['copydir_processed'])) {
+                $import_data['single_plugin_import_processed'] = (int)$copy_directory_result['copydir_processed'];
+            }
+            if (isset($copy_directory_result['copychunked_under_copy'])) {
+                $import_data['copychunked_under_copy'] = $copy_directory_result['copychunked_under_copy'];
+            }
+            if (isset($copy_directory_result['copychunked_offset'])) {
+                $import_data['copychunked_offset'] = $copy_directory_result['copychunked_offset'];
+            }
         }
         
-        $import_data['plugins_to_copy'] = $plugins;        
-        do_action('prime_mover_log_processed_events', "$plugins_imported_package_path copying timeouts, retrying..", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
+        $import_data['plugins_to_copy'] = $plugins;
+        if ($error) {
+            do_action('prime_mover_log_processed_events', "$plugins_imported_package_path WP Error detected informing user.", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
+        } else {
+            do_action('prime_mover_log_processed_events', "$plugins_imported_package_path copying timeouts, retrying..", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
+        }
         $this->getImporter()->getSystemFunctions()->disableMaintenanceDuringImport();
         
-        return ['result' => $import_data];        
+        return ['result' => $import_data];
     }
     
     /**
@@ -960,6 +1231,7 @@ class PrimeMoverImportUtilities
     protected function copyDirectoryForPluginsImport($plugins_imported_package_path = '', $plugin_path_target = '', $shell_mode = false, $ds = '', $blog_id = 0, $import_data = [], 
         $plugins = [], $start = 0, $processed = 0)
     {
+        $this->getImporter()->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;
         $copy_directory_result = '';
         do_action('prime_mover_log_processed_events', "COPYING: $plugins_imported_package_path TO: $plugin_path_target", $blog_id, 'import', 'primeMoverImportPluginsFunc', $this);
@@ -968,6 +1240,11 @@ class PrimeMoverImportUtilities
                 ['source' => __METHOD__, 'mode' => 'import', 'blog_id' => $blog_id]);
             
         } elseif ($ds && false === $shell_mode) {
+            $permission_check = $this->maybeBailOutPluginsRestore($plugin_path_target, $plugins_imported_package_path, $blog_id);
+            if (is_wp_error($permission_check)) {
+                return $permission_check;
+            }
+            
             $copy_directory_result	= $this->getSystemCheckUtilities()->copyDir(
                 $plugins_imported_package_path, 
                 $plugin_path_target, 
@@ -988,6 +1265,52 @@ class PrimeMoverImportUtilities
         
         return $copy_directory_result;
     }
+ 
+    /**
+     * Maybe bail out plugin restore
+     * Should return WP_Error if permission issues exists so user should know.
+     * Otherwise return false if we want to let copyDir() handle the rest
+     * @param string $plugin_path_target
+     * @param string $plugins_imported_package_path
+     * @param number $blog_id
+     * @return array
+     */
+    protected function maybeBailOutPluginsRestore($plugin_path_target = '', $plugins_imported_package_path = '', $blog_id = 0)
+    {
+        if (!$plugin_path_target || !$plugins_imported_package_path) {
+            return false;
+        }
+        
+        $plugin_path_target = wp_normalize_path($plugin_path_target);
+        $plugins_imported_package_path = wp_normalize_path($plugins_imported_package_path);
+        
+        if (!$this->getSystemCheckUtilities()->getSystemFunctions()->fileExists($plugin_path_target) ||
+            !$this->getSystemCheckUtilities()->getSystemFunctions()->fileExists($plugins_imported_package_path)) {
+                
+                return false;
+            }
+            
+            if (wp_is_writable($plugin_path_target)) {
+                return false;
+            }
+            
+            $hash_algo = $this->getSystemCheckUtilities()->getSystemInitialization()->getFastHashingAlgo();
+            $source_plugin_hash = $this->getSystemCheckUtilities()->getSystemFunctions()->hashEntity($plugins_imported_package_path, $hash_algo);
+            $target_plugin_hash = $this->getSystemCheckUtilities()->getSystemFunctions()->hashEntity($plugin_path_target, $hash_algo);
+            
+            do_action('prime_mover_log_processed_events', "Comparing non-permissive plugin folders using hash algo: $hash_algo", $blog_id, 'import', __FUNCTION__, $this);
+            do_action('prime_mover_log_processed_events', "Source plugin hash: $source_plugin_hash and target plugin hash: $target_plugin_hash", $blog_id, 'import', __FUNCTION__, $this);
+            
+            if ($source_plugin_hash && $source_plugin_hash === $target_plugin_hash) {
+                return false;
+            } else {
+                /* translators: %s: Absolute target plugin directory folder file path string */
+                return new WP_Error( 'permission_issue_plugin_folder', sprintf(__( 'Could not copy plugin due to permission issue - please manually delete this directory and try again: %s', 'prime-mover' ), $plugin_path_target), $plugin_path_target);
+                
+            }
+            
+            return false;
+    }    
     
     /**
      * Unlock File 
@@ -1010,6 +1333,8 @@ class PrimeMoverImportUtilities
     protected function checkIfPackageIncludeThemes($import_data = [])
     {
         $ret = '';
+        
+        $this->getImporter()->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;
         $themes_package_path = $this->getThemespackagepath($import_data);
         if ($wp_filesystem->exists($themes_package_path)) {
@@ -1028,6 +1353,8 @@ class PrimeMoverImportUtilities
     protected function checkIfPackageIncludePlugins($import_data = [])
     {
         $ret = '';
+        
+        $this->getImporter()->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;
         $plugins_package_path = $this->getPluginspackagepath($import_data);
         if ($wp_filesystem->exists($plugins_package_path)) {
@@ -1048,7 +1375,12 @@ class PrimeMoverImportUtilities
         if (empty($import_data['unzipped_directory'])) {
             return $ret;
         }
-        $unzipped_directory = $import_data['unzipped_directory'];
+        
+        $unzipped_directory = $import_data['unzipped_directory'];        
+        if (isset($import_data['blog_id'])) {
+            $unzipped_directory = $this->getImporter()->getSystemInitialization()->getDynamicPathsPreviewDomains($unzipped_directory, $import_data['blog_id']);
+        }
+        
         $plugins_foldername = $this->getExportUtilities()->getPluginFoldername();
         $plugins_package_path = $unzipped_directory . $plugins_foldername . '/';
         
@@ -1068,6 +1400,11 @@ class PrimeMoverImportUtilities
             return $ret;
         }
         $unzipped_directory = $import_data['unzipped_directory'];
+        
+        if (isset($import_data['blog_id'])) {
+            $unzipped_directory = $this->getImporter()->getSystemInitialization()->getDynamicPathsPreviewDomains($unzipped_directory, $import_data['blog_id']);
+        }
+        
         $themes_foldername = $this->getExportUtilities()->getThemeFoldername();
         $themes_package_path = $unzipped_directory . $themes_foldername . DIRECTORY_SEPARATOR;
         
@@ -1085,7 +1422,7 @@ class PrimeMoverImportUtilities
      * @param boolean $array_type
      * @return string[]|string[]|mixed[]
      */
-    private function analyzeZipPackageDescription($tmp_path = '', $blog_id = 0, $encrypted = false, \ZipArchive $zip, $package_type = '', $blog_id_check = true, $array_type = false)
+    private function analyzeZipPackageDescription($tmp_path = '', $blog_id = 0, $encrypted = false, $zip = null, $package_type = '', $blog_id_check = true, $array_type = false)
     {
         $dir = trim($zip->getNameIndex(0), '/');
         $plugin_dir = $dir . "/plugins/";

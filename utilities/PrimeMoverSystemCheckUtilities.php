@@ -16,6 +16,8 @@ use WP_Error;
 use ZipArchive;
 use RecursiveIteratorIterator;
 use RecursiveDirectoryIterator;
+use PDO;
+use Codexonics\PrimeMoverBridgeIO;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -29,17 +31,29 @@ if (! defined('ABSPATH')) {
 class PrimeMoverSystemCheckUtilities
 {      
     private $system_functions;
+    private $system_utilities;
     
     /**
      * Constructor
      * @param PrimeMoverSystemFunctions $system_functions
+     * @param PrimeMoverSystemUtilities $system_utilities
      */
     public function __construct(
-        PrimeMoverSystemFunctions $system_functions
+        PrimeMoverSystemFunctions $system_functions, PrimeMoverSystemUtilities $system_utilities
         ) 
     {
             $this->system_functions = $system_functions;
+            $this->system_utilities = $system_utilities;
     }
+    
+    /**
+     * Get system utilities
+     * @return \Codexonics\PrimeMoverFramework\utilities\PrimeMoverSystemUtilities
+     */
+    public function getSystemUtilities()
+    {
+        return $this->system_utilities;
+    }    
     
     /**
      * Get system functions
@@ -92,9 +106,47 @@ class PrimeMoverSystemCheckUtilities
         add_filter('prime_mover_retry_timeout_seconds', [$this, 'cliRestartFallBackTimeout'], 10, 2);
         add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setEnvironment'], 70, 1 );
         
-        add_filter( 'prime_mover_ajax_rendered_js_object', [$this, 'setClientSidePackageMismatchParams'], 99, 1 );
+        add_filter('prime_mover_ajax_rendered_js_object', [$this, 'setClientSidePackageMismatchParams'], 99, 1 );
+        add_filter('prime_mover_get_dump_pdo_settings', [$this, 'maybeEnableRequireSecureTransportPdo'], 10, 2);        
     }
 
+    /**
+     * Check if we require secure transport when exporting database
+     * This is used in some dB servers only
+     * @param array $setting
+     * @param array $ret
+     * @return array
+     */
+    public function maybeEnableRequireSecureTransportPdo($setting = [], $ret = [])
+    {
+        if (empty($ret['prime_mover_req_secure_transport'])) {
+            return $setting;
+        }
+        
+        $require_secure_transport = $ret['prime_mover_req_secure_transport'];
+        if ($require_secure_transport && is_string($require_secure_transport)) {
+            $require_secure_transport = strtolower($require_secure_transport);
+        }
+        
+        if ('on' === $require_secure_transport && defined('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT') 
+            && defined('PDO::MYSQL_ATTR_SSL_CA') && defined('MYSQL_CLIENT_FLAGS') && defined('MYSQLI_CLIENT_SSL') && MYSQL_CLIENT_FLAGS === MYSQLI_CLIENT_SSL) {
+            
+            $setting[PDO::MYSQL_ATTR_SSL_CA] = true;
+            $setting[PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT] = false;
+        }
+        
+        return $setting;
+    }
+    
+    /**
+     * Get require secure transport
+     * @return boolean|number
+     */
+    public function getRequireSecureTransport()
+    {
+        return $this->querySQLConfig('require_secure_transport');        
+    }
+    
     /**
      * Client side package mismatch error texts
      * Applies to both FREE and PRO versions.
@@ -108,7 +160,7 @@ class PrimeMoverSystemCheckUtilities
         $args['prime_mover_package_mismatch_subsite_mismatch'] = esc_js(__('You are restoring a package with incorrect blog ID to a target subsite.', 'prime-mover'));
         $args['prime_mover_package_mismatch_singlesite_mismatch'] = esc_js(__('It looks like you are restoring a multisite package to a single site installation.', 'prime-mover'));
         
-        $args['prime_mover_package_mismatch_export_type'] = esc_js(__('It looks like you are restoring a {{SOURCE_PACKAGE_TYPE}} package to a {{TARGET_PACKAGE_TYPE}} installation.'), 'prime-mover');
+        $args['prime_mover_package_mismatch_export_type'] = esc_js(__('It looks like you are restoring a {{SOURCE_PACKAGE_TYPE}} package to a {{TARGET_PACKAGE_TYPE}} installation.', 'prime-mover'));
         
         $args['prime_mover_mainsite_id'] = 1;
         if (is_multisite()) {
@@ -179,13 +231,13 @@ class PrimeMoverSystemCheckUtilities
         $this->getSystemFunctions()->switchToBlog($blogid_to_import);
         
         wp_cache_delete('alloptions', 'options');
-        $active_plugins = $this->getSystemFunctions()->getBlogOption($blogid_to_import, 'active_plugins');
-       
+        $active_plugins = $this->getSystemFunctions()->getBlogOption($blogid_to_import, 'active_plugins', false, '', true, true);       
         if ( ! is_array($active_plugins)) {
+            $this->getSystemFunctions()->restoreCurrentBlog();
             return $ret;
         }
 
-        foreach ($active_plugins as $k => $active_plugin) {           
+        foreach ($active_plugins as $active_plugin) {           
             if ( ! in_array($active_plugin, $source_activated )) {
                 $this->getSystemFunctions()->deactivatePlugins($active_plugin, true, false);
             }
@@ -200,7 +252,7 @@ class PrimeMoverSystemCheckUtilities
      * @return boolean
      * @compatible 5.6
      */
-    public function validateVersionIfSet($overall_valid = true, array $footprint_temp) 
+    public function validateVersionIfSet($overall_valid = true, array $footprint_temp = []) 
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return $overall_valid;
@@ -274,7 +326,7 @@ class PrimeMoverSystemCheckUtilities
         
         $reference_index = array_search("wpupload_url",array_keys($replaceables));
         $search_part = $ret['imported_package_footprint']['legacy_upload_information_url'];
-        $scheme_search = parse_url($search_part, PHP_URL_SCHEME);
+        $scheme_search = wp_parse_url((string) $search_part, PHP_URL_SCHEME);        
         $origin_scheme = '';
         if ( ! empty( $ret['imported_package_footprint']['scheme'] ) ) {
             $origin_scheme = $ret['imported_package_footprint']['scheme'];
@@ -318,7 +370,7 @@ class PrimeMoverSystemCheckUtilities
         }
         
         $this->getSystemFunctions()->switchToBlog($blog_id);
-        if ( $this->getSystemFunctions()->getSiteOption( 'ms_files_rewriting' ) && defined( 'UPLOADS' ) ) {
+        if ( $this->getSystemFunctions()->getSiteOption('ms_files_rewriting', false, true, false, '', true, true) && defined( 'UPLOADS' ) ) {
             $legacy = true;
             $this->getSystemInitialization()->setLegacyMultisite($legacy);
         }  
@@ -346,6 +398,7 @@ class PrimeMoverSystemCheckUtilities
         $this->getSystemFunctions()->switchToBlog($blog_id);        
         $siteurl = get_option( 'siteurl' );
         if ( ! $siteurl ) {
+            $this->getSystemFunctions()->restoreCurrentBlog();
             return $ret;
         }
         
@@ -386,7 +439,7 @@ class PrimeMoverSystemCheckUtilities
      * @return boolean
      * @compatible 5.6
      */
-    public function validateLegacySiteIfBaseURLSet($overall_valid = true, array $footprint_temp) 
+    public function validateLegacySiteIfBaseURLSet($overall_valid = true, array $footprint_temp = []) 
     {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return $overall_valid;
@@ -411,9 +464,11 @@ class PrimeMoverSystemCheckUtilities
      */
     public function getMySQLBaseDirExecutablePath($command = 'mysql', $is_windows = false)
     {
-        global $wp_filesystem, $wpdb;
+        $this->getSystemInitialization()->initializeFs(false);
+        global $wp_filesystem;
+        $wpdb = $this->getSystemInitialization()->getWpdB();
         $executable = '';
-        
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching 
         $result = $wpdb->get_results("SHOW VARIABLES WHERE Variable_name = 'basedir'", ARRAY_N);
         if ( ! is_array($result) ) {
             return;
@@ -457,13 +512,24 @@ class PrimeMoverSystemCheckUtilities
      */
     protected function processFile($source = '', $destination = '', $move = false, $blog_id = 0, $copy_by_parts = false, $start = 0, $source_id = '', $ret = [])
     {
-        if ( ! $source || ! $destination ) {
+        if (!$source || !$destination) {
             return false;
         }
+        
+        $this->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;
         
         $copy_result = false;
         $delete_result = false;
+        
+        $maybe_skip = $this->maybeSkipFileCopying($source, $destination, $blog_id, $wp_filesystem);        
+        if (is_wp_error($maybe_skip)) {
+            return $maybe_skip;
+        }
+        
+        if (true === $maybe_skip) {
+            return $this->postProcessFileSuccessProcessing($ret, $wp_filesystem, $move, $source, $destination, $blog_id, $delete_result);
+        }
         
         if ($move) {       
             do_action('prime_mover_log_processed_events', "MOVING $source TO $destination", $blog_id, 'import', __FUNCTION__, $this, true);
@@ -472,11 +538,19 @@ class PrimeMoverSystemCheckUtilities
             do_action('prime_mover_log_processed_events', "COPYING $source TO $destination", $blog_id, 'import', __FUNCTION__, $this, true);
             $copy_result = $this->streamCopy($source, $destination, $copy_by_parts, $start, $source_id, $blog_id, $ret);
         }
-      
+              
+        return $this->postProcessFileSuccessProcessing($copy_result, $wp_filesystem, $move, $source, $destination, $blog_id, $delete_result);
+    }
+ 
+    /**
+     * Post process file success processing
+     */
+    protected function postProcessFileSuccessProcessing($copy_result, $wp_filesystem, $move, $source, $destination, $blog_id, $delete_result)
+    {
         if (is_array($copy_result) && !isset($copy_result['copychunked_offset']) && $move) {
             do_action('prime_mover_log_processed_events', "File $source SUCCESSFULY MOVED TO $destination", $blog_id, 'import', __FUNCTION__, $this, true);
             $delete_result = $wp_filesystem->delete( $source, true);
-        }       
+        }
         
         if ($delete_result) {
             do_action('prime_mover_log_processed_events', "File $source SUCCESSFULY DELETED AFTER MOVING.", $blog_id, 'import', __FUNCTION__, $this, true);
@@ -484,6 +558,69 @@ class PrimeMoverSystemCheckUtilities
         
         return $copy_result;
     }
+    
+    /**
+     * Maybe skip file copying
+     * @param string $source
+     * @param string $destination
+     * @param number $blog_id
+     * @param mixed $wp_filesystem
+     * @return boolean|\WP_Error
+     */
+    protected function maybeSkipFileCopying($source = '', $destination = '', $blog_id = 0, $wp_filesystem = null)
+    {
+        $source = wp_normalize_path($source);
+        $destination = wp_normalize_path($destination);
+        $processing_thumbs = false;
+        $thumbs_delete_success = false;
+        
+        if ($this->isWindowsThumbsDb($source)) {
+            $processing_thumbs = true;
+        }
+        
+        if ($processing_thumbs && wp_is_writable($source)) {
+            $thumbs_delete_success = $wp_filesystem->delete( $source, true);
+        }
+        
+        if ($processing_thumbs && $thumbs_delete_success) {
+            do_action('prime_mover_log_processed_events', 'AUTOMATICALLY EXCLUDING THUMBS.DB FILE FROM IMPORT: ' . $source, $blog_id, 'import', __FUNCTION__, $this);
+            return true;
+        }
+        
+        if ($processing_thumbs && false === $thumbs_delete_success) {
+            return new WP_Error('permission_issue_copy_dir', __('Could not copy thumbs.DB file due to permission issue - please create another export package so that this file will be auto-excluded.', 'prime-mover'));
+        }
+        
+        if (!$this->getSystemFunctions()->fileExists($source) ||
+            !$this->getSystemFunctions()->fileExists($destination)) {
+                return false;
+            }
+            
+            if (wp_is_writable($destination)) {
+                return false;
+            }
+            
+            $filesize = $this->getSystemFunctions()->fileSize64($source);
+            if ($this->getSystemFunctions()->isLargeStreamFile($filesize)) {
+                do_action('prime_mover_log_processed_events', 'FILE COPYING ISSUE DETECTED AND TOO LARGE FILE SIZE: ' . $source, $blog_id, 'import', __FUNCTION__, $this);
+                /* translators: %s: Absolute target media file directory destination string path */
+                return new WP_Error( 'permission_issue_copy_dir', sprintf(__( 'Could not copy file due to permission issue - please manually delete this path and try again: %s', 'prime-mover' ), $destination), $destination);
+            }
+            
+            $hash_algo = $this->getSystemInitialization()->getFastHashingAlgo();
+            $source_hash = $this->getSystemFunctions()->hashEntity($source, $hash_algo);
+            $destination_hash = $this->getSystemFunctions()->hashEntity($destination, $hash_algo);
+            
+            do_action('prime_mover_log_processed_events', "Comparing non-permissive entity using hash algo: $hash_algo", $blog_id, 'import', __FUNCTION__, $this);
+            do_action('prime_mover_log_processed_events', "Source $source hash: $source_hash and target $destination hash: $destination_hash", $blog_id, 'import', __FUNCTION__, $this);
+            
+            if ($source_hash && $source_hash !== $destination_hash) {
+                /* translators: %s: Absolute target media file directory destination string path */
+                return new WP_Error( 'permission_issue_copy_dir', sprintf(__( 'Could not restore file due to permission issue - please manually delete this path and try again: %s', 'prime-mover' ), $destination), $destination);
+            }
+            
+            return true;
+    }    
     
     /**
      * Copy by streams
@@ -507,7 +644,7 @@ class PrimeMoverSystemCheckUtilities
         $buffer_size = PRIME_MOVER_STREAM_COPY_CHUNK_SIZE;
         $copy_mode = 'wb';
         
-        $fin = fopen($from, "rb");
+        $fin = PrimeMoverBridgeIO::call('fopen', $from, "rb");
         if (!is_resource($fin)) {
             do_action('prime_mover_log_processed_events', "FROM - is resource returns FALSE ", $blog_id, 'import', __FUNCTION__, $this);
             return false;
@@ -517,7 +654,7 @@ class PrimeMoverSystemCheckUtilities
             
             do_action('prime_mover_log_processed_events', "Resume copying on $from starting at position " . $ret['copychunked_offset'], $blog_id, 'import', __FUNCTION__, $this);
             $copy_mode = 'ab';
-            $seek_res = fseek($fin, $ret['copychunked_offset']);
+            $seek_res = PrimeMoverBridgeIO::call('fseek', $fin, $ret['copychunked_offset']);
             if (-1 === $seek_res) {
                 do_action('prime_mover_log_processed_events', "FIN - Fseek error ", $blog_id, 'import', __FUNCTION__, $this);
             }
@@ -526,7 +663,7 @@ class PrimeMoverSystemCheckUtilities
             
         }
         
-        $fout = fopen($to, $copy_mode);
+        $fout = PrimeMoverBridgeIO::call('fopen', $to, $copy_mode);
         if (!is_resource($fout)) {
             do_action('prime_mover_log_processed_events', "FOUT - is resource returns FALSE ", $blog_id, 'import', __FUNCTION__, $this);
             return false;
@@ -534,11 +671,11 @@ class PrimeMoverSystemCheckUtilities
         
         while(!feof($fin)) {
             $this->maybeTestStreamCopyDelay();
-            $chunk = fread($fin, $buffer_size);
+            $chunk = PrimeMoverBridgeIO::call('fread', $fin, $buffer_size);
             if (false === $chunk) {
                 do_action('prime_mover_log_processed_events', "FIN - Fread returns FALSE ", $blog_id, 'import', __FUNCTION__, $this);
             }
-            $write_res = fwrite($fout, $chunk);
+            $write_res = PrimeMoverBridgeIO::call('fwrite', $fout, $chunk);
             if (false === $write_res) {
                 do_action('prime_mover_log_processed_events', "FOUT - fwrite returns FALSE ", $blog_id, 'import', __FUNCTION__, $this);
             }
@@ -547,14 +684,15 @@ class PrimeMoverSystemCheckUtilities
                 $offset = ftell($fin);
                 $ret['copychunked_offset'] = $offset;
                 $ret['copychunked_under_copy'] = $from;
-                
+                              
+                $ret = $this->getSystemInitialization()->maybeAutomaticBackupTimeout($ret);
                 do_action('prime_mover_log_processed_events', "$retry_timeout seconds time out while doing stream copy $source_id. Need to resume copying $from at position $offset.", $blog_id, 'import', __FUNCTION__, $this);
                 return $ret;
             }
         }
         
-        fclose($fin);
-        fclose($fout);
+        PrimeMoverBridgeIO::call('fclose', $fin);
+        PrimeMoverBridgeIO::call('fclose', $fout);
         
         if (isset($ret['copychunked_offset'])) {
             unset($ret['copychunked_offset']);
@@ -592,7 +730,7 @@ class PrimeMoverSystemCheckUtilities
         $delay = [];
         $sleep = 0;
         if (defined('PRIME_MOVER_TEST_SLOW_COPY') && PRIME_MOVER_TEST_SLOW_COPY) {
-            $delay = unserialize (PRIME_MOVER_TEST_SLOW_COPY);
+            $delay = PrimeMoverBridgeIO::unserialize(PRIME_MOVER_TEST_SLOW_COPY);
         }
         if (empty($delay)) {
             return;
@@ -631,6 +769,7 @@ class PrimeMoverSystemCheckUtilities
     public function copyDir($from = '', $to = '', $skip_list = [], $excluded_filetypes = [], $copy_by_parts = false, $move = false, $start = 0, 
         $blog_id = 0, $processed = 0, $delete_source = true, $source_id = 'default', $resource = [], $ret = []) 
     {
+        $this->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;        
         $dirlist = $wp_filesystem->dirlist($from);       
         
@@ -647,7 +786,7 @@ class PrimeMoverSystemCheckUtilities
             list($file_resource, $dir_resource) = $resource;
         }
         if (is_resource($dir_resource)) {
-            fwrite($dir_resource, $to . PHP_EOL);
+            PrimeMoverBridgeIO::call('fwrite', $dir_resource, $to . PHP_EOL);
         }
         
         if (!isset($ret['copydir_processed'])) {
@@ -663,13 +802,15 @@ class PrimeMoverSystemCheckUtilities
                 $ret['copydir_processed']++;
                 continue;
             }
-            if ( 'f' == $fileinfo['type'] ) {                
+            if ( 'f' == $fileinfo['type'] ) { 
+                
                 $ext = strtolower(pathinfo($filename, PATHINFO_EXTENSION));
                 if (in_array($ext, $excluded_filetypes, true)) {
                     do_action('prime_mover_log_processed_events', "$ext is skip extensions, skipping copy.", $blog_id, 'import', __FUNCTION__, $this);
                     $ret['copydir_processed']++;
                     continue;
-                }             
+                }  
+                                
                 $processfile = $this->processFile(
                     $from . $filename, 
                     $to . $filename, 
@@ -683,16 +824,19 @@ class PrimeMoverSystemCheckUtilities
                
                 if (is_array($processfile) && !isset($processfile['copychunked_offset'])) {
                     if (is_resource($file_resource)) {
-                        fwrite($file_resource, $to . $filename . PHP_EOL);
+                        PrimeMoverBridgeIO::call('fwrite', $file_resource, $to . $filename . PHP_EOL);
                     }
                     
                     $ret['copydir_processed']++;
+                    
+                } elseif (is_wp_error($processfile)) {
+                    return $processfile;
                     
                 } elseif (false === $processfile) {
                     
                     do_action('prime_mover_log_processed_events', 'ERROR copying file ' . $from . $filename . ", retrying with improved permissions.", $blog_id, 'import', __FUNCTION__, $this);
                     $wp_filesystem->chmod( $to . $filename, FS_CHMOD_FILE );
-                    if ( ! $this->processFile(
+                    if ( false === $this->processFile(
                         $from . $filename,
                         $to . $filename,
                         $move,
@@ -704,8 +848,9 @@ class PrimeMoverSystemCheckUtilities
                         )) {
                             
                         do_action('prime_mover_log_processed_events', 'STILL HAVING ERROR copying file ' . $from . $filename . " , bailing out.", $blog_id, 'import', __FUNCTION__, $this);
-                        return new WP_Error( 'copy_failed_copy_dir', __( 'Could not copy file.' ), $to . $filename );
+                        return new WP_Error( 'copy_failed_copy_dir', __( 'Could not copy file.', 'prime-mover' ), $to . $filename );
                     }
+                    
                 } else {
                    
                     return $processfile;
@@ -715,7 +860,7 @@ class PrimeMoverSystemCheckUtilities
                 if ( ! $wp_filesystem->is_dir( $to . $filename ) ) {
                     if ( ! $wp_filesystem->mkdir( $to . $filename, FS_CHMOD_DIR ) ) {                        
                         do_action('prime_mover_log_processed_events', 'ERROR: Unable to create directory: ' . $to . $filename . " as requisite for copying, bail out.", $blog_id, 'import', __FUNCTION__, $this);
-                        return new WP_Error( 'mkdir_failed_copy_dir', __( 'Could not create directory.' ), $to . $filename );
+                        return new WP_Error( 'mkdir_failed_copy_dir', __( 'Could not create directory.', 'prime-mover' ), $to . $filename );
                     } else {
                         
                         if ($copy_by_parts) {                            
@@ -728,29 +873,153 @@ class PrimeMoverSystemCheckUtilities
                         $ret['copydir_processed']++;
                     }
                 }
-                $sub_skip_list = array();
-                foreach ( $skip_list as $skip_item ) {
-                    if ( 0 === strpos( $skip_item, $filename . DIRECTORY_SEPARATOR ) ) {                        
-                        $sub_skip_list[] = preg_replace( '!^' . preg_quote( $filename, '!' ) . $escape . '!i', '', $skip_item );
-                    }
-                }                
-                $result = $this->copyDir( $from . $filename, $to . $filename, $sub_skip_list, $excluded_filetypes, $copy_by_parts, $move, $start, $blog_id, $ret['copydir_processed'], $delete_source, $source_id, $resource, $ret);                                     
-                if (is_wp_error($result))  {
-                    do_action('prime_mover_log_processed_events', 'ERROR: copyDir FROM ' . $from . $filename . ' TO ' . $to . $filename, $blog_id, 'import', __FUNCTION__, $this);
-                    return $result;                              
-                }
-                if (is_array($result) && isset($result['copychunked_offset'])) {                    
-                    return $result;
-                }                
-                if (true === $result && true === $delete_source) {
+                
+                $skip_dir_copying = $this->maybeSkipDirectoryCopying($from . $filename, $to . $filename, $blog_id, $start, $ret);
+                if (is_wp_error($skip_dir_copying))  {                    
+                    return $skip_dir_copying;
+                } elseif (true === $skip_dir_copying && true === $delete_source) {                
                     do_action('prime_mover_log_processed_events',  'Copydir success FROM ' . $from . $filename . ' TO ' . $to . $filename . ' , deleting source.', $blog_id, 'import', __FUNCTION__, $this, true);
                     $wp_filesystem->delete($from . $filename, true);
+                } elseif (is_array($skip_dir_copying) && isset($skip_dir_copying['copychunked_offset'])) {
+                    return $skip_dir_copying;
+                } else {
+                    $sub_skip_list = array();
+                    foreach ( $skip_list as $skip_item ) {
+                        if ( 0 === strpos( $skip_item, $filename . DIRECTORY_SEPARATOR ) ) {
+                            $sub_skip_list[] = preg_replace( '!^' . preg_quote( $filename, '!' ) . $escape . '!i', '', $skip_item );
+                        }
+                    }
+                    $result = $this->copyDir( $from . $filename, $to . $filename, $sub_skip_list, $excluded_filetypes, $copy_by_parts, $move, $start, $blog_id, $ret['copydir_processed'], $delete_source, $source_id, $resource, $ret);
+                    if (is_wp_error($result))  {
+                        do_action('prime_mover_log_processed_events', 'ERROR: copyDir FROM ' . $from . $filename . ' TO ' . $to . $filename, $blog_id, 'import', __FUNCTION__, $this);
+                        return $result;
+                    }
+                    if (is_array($result) && isset($result['copychunked_offset'])) {
+                        return $result;
+                    }
+                    if (true === $result && true === $delete_source) {
+                        do_action('prime_mover_log_processed_events',  'Copydir success FROM ' . $from . $filename . ' TO ' . $to . $filename . ' , deleting source.', $blog_id, 'import', __FUNCTION__, $this, true);
+                        $wp_filesystem->delete($from . $filename, true);
+                    }
                 }
             }
         }        
         return true;
+    }    
+ 
+    /**
+     * Maybe skip directory copying
+     * Usually used with destination folder is not writable however already same content
+     * So we can skip copying.
+     * @param string $source
+     * @param string $destination
+     * @param number $blog_id
+     * @param number $start
+     * @param array $ret
+     * @return boolean|\WP_Error
+     */
+    protected function maybeSkipDirectoryCopying($source = '', $destination = '', $blog_id = 0, $start = 0, $ret = [])
+    {
+        $this->getSystemInitialization()->initializeFs(false);
+        global $wp_filesystem;
+        $source = wp_normalize_path(untrailingslashit($source));
+        $destination = wp_normalize_path(untrailingslashit($destination));
+        
+        if (!$wp_filesystem->is_dir($source) || !$wp_filesystem->is_dir($destination)) {
+            return false;
+        }
+        
+        if (wp_is_writable($destination)) {
+            return false;
+        }
+        
+        $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, __FUNCTION__);
+        $running_time = microtime(true) - $start;
+        if ($running_time > $retry_timeout) {
+            $ret = $this->getSystemInitialization()->maybeAutomaticBackupTimeout($ret);
+            return $this->bailoutAndReturn('timeout need retry', false, $blog_id, $source, $destination, $ret);
+        }
+        
+        $time_left = $retry_timeout - $running_time;
+        if ($time_left < 0) {
+            return $this->bailoutAndReturn('negative time left', false, $blog_id, $source, $destination, $ret);
+        }
+        
+        $dirsize = get_dirsize($source, $time_left);
+        if (null === $dirsize || false === $dirsize) {
+            if (!empty($ret['directory_for_sizing']) && $source === $ret['directory_for_sizing']) {
+                return $this->bailoutAndReturn('repeated timeout', true, $blog_id, $source, $destination,  $ret);
+            } else {
+                return $this->bailoutAndReturn('retry for first time', false, $blog_id, $source, $destination,  $ret, true);
+            }
+        }
+        
+        if (!is_integer($dirsize)) {
+            return $this->bailoutAndReturn('invalid integer', true, $blog_id, $source, $destination,  $ret);
+        }
+        
+        if ($this->getSystemFunctions()->isLargeStreamFile($dirsize)) {
+            return $this->bailoutAndReturn('large directory', true, $blog_id, $source, $destination,  $ret);
+        }
+        
+        $running_time = microtime(true) - $start;
+        if ($running_time > $retry_timeout) {
+            $ret = $this->getSystemInitialization()->maybeAutomaticBackupTimeout($ret);
+            return $this->bailoutAndReturn('timeout need retry', false, $blog_id, $source, $destination,  $ret);
+        }
+        
+        $hash_algo = $this->getSystemInitialization()->getFastHashingAlgo();
+        $source_hash = $this->getSystemFunctions()->hashEntity($source, $hash_algo);
+        
+        $running_time = microtime(true) - $start;
+        if ($running_time > $retry_timeout) {
+            return $this->bailoutAndReturn('timeout need retry', false, $blog_id, $source, $destination,  $ret);
+        }
+        
+        $destination_hash = $this->getSystemFunctions()->hashEntity($destination, $hash_algo);
+        
+        do_action('prime_mover_log_processed_events', "Comparing non-permissive uploads directory folders entity using hash algo: $hash_algo", $blog_id, 'import', __FUNCTION__, $this);
+        do_action('prime_mover_log_processed_events', "Source $source hash: $source_hash and target $destination hash: $destination_hash", $blog_id, 'import', __FUNCTION__, $this);
+        
+        if ($source_hash !== $destination_hash) {
+            /* translators: %s: Absolute target media upload folder directory destination string path */
+            return new WP_Error( 'permission_issue_copy_folder', sprintf(__( 'Could not copy directory due to permission issue - please manually delete this directory and try again: %s', 'prime-mover' ), $destination), $destination);
+        }
+        
+        do_action('prime_mover_log_processed_events', "Copying directory permission success since source and destination content are the same.", $blog_id, 'import', __FUNCTION__, $this);
+        return true;
+    }    
+    
+    /**
+     * Bailout and return
+     * @param string $log
+     * @param boolean $return_error
+     * @param number $blog_id
+     * @param string $source
+     * @param string $destination
+     * @param array $ret
+     * @param boolean $dir_for_sizing
+     * @return \WP_Error|string
+     */
+    protected function bailoutAndReturn($log = '', $return_error = false, $blog_id = 0, $source = '', $destination = '',  $ret = [], $dir_for_sizing = false)
+    {
+        do_action('prime_mover_log_processed_events', "Copying directory permission bailout: $log", $blog_id, 'import', __FUNCTION__, $this);
+        if ($return_error) {
+            /* translators: %s: Absolute target directory folder destination path string */
+            return new WP_Error( 'permission_issue_copy_folder', sprintf(__( 'Could not copy directory due to permission issue - please manually delete this directory and try again: %s', 'prime-mover' ), $destination), $destination);
+            
+        }
+        
+        $ret['copychunked_offset'] = 0;
+        $ret['copychunked_under_copy'] = $source;
+        
+        if ($dir_for_sizing) {
+            $ret['directory_for_sizing'] = wp_normalize_path($source);
+        }
+        
+        return $ret;
     }
-   
+    
     /**
      * Resumable zip extractor
      * @param string $zipfile
@@ -770,11 +1039,13 @@ class PrimeMoverSystemCheckUtilities
     {
         $zip = $this->getSystemInitialization()->getZipArchiveInstance();
         if (true !== $zip->open($zipfile)) {
+            /* translators: %s: Current migration mode operational context tag label (e.g. Export or Import) */
             $return['error'] = sprintf(esc_html__('%s Error opening zip path', 'prime-mover'), $mode);
             return $return;
         }
         
         $zip = $this->getSystemInitialization()->setEncryptionPassword($zip);
+        /* translators: %s: Current migration mode operational context tag label (e.g. Export or Import) */
         $extraction_failed = sprintf(esc_html__('%s Extraction failed.', 'prime-mover'), $mode);
         
         $total_numfiles_zip = $zip->numFiles;
@@ -782,30 +1053,37 @@ class PrimeMoverSystemCheckUtilities
         $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, 'resumableZipExtractor');
         
         for($i = $index; $i < $total_numfiles_zip; $i++) {
-            list($result, $resource, $size, $path, $directory, $name) = $this->computeExtractionParameters($shell, $i, $zip, $extraction_path, $blogid);            
+            
+            list($result, $resource, $size, $path, $directory, $name) = $this->computeExtractionParameters($shell, $i, $zip, $extraction_path, $blogid);
+            if ($result === false && $path === false) {
+                return $this->handleExtractionError($zip, $mode, $blogid, $extraction_failed);
+            }
+            
             if ($directory !== $name ) {
                 $result = wp_mkdir_p($path);
                 continue;
-            }  
+            }
             
-            list($use_extract_to, $chunkSize) = $this->computeChunkSize($size);           
+            list($use_extract_to, $chunkSize) = $this->computeChunkSize($size);
             list($use_extract_to, $resource) = $this->getResource($use_extract_to, $zip, $name, $resource);
             
             if ($use_extract_to) {
                 $result = $zip->extractTo($extraction_path, [$name]);
                 $finished = microtime(true) - $start;
+                
                 if ($result && $finished > $retry_timeout) {
                     return $this->maybeExtractionNeedsToRestart($return, 0, $i, $shell, $ret, $name, $blogid);
-                }                
+                }
             } else {
                 $result = $this->doExtractionByFileLevelChunks($bytes_offset, $name, $blogid, $path, $resource, $chunkSize, $shell, $start, $retry_timeout, $i, $ret, $return);
+                
                 if (is_array($result)) {
                     return $result;
                 }
             }
             
             if ($result) {
-                $bytes_offset = 0;                
+                $bytes_offset = 0;
             } else {
                 return $this->handleExtractionError($zip, $mode, $blogid, $extraction_failed);
             }
@@ -824,7 +1102,7 @@ class PrimeMoverSystemCheckUtilities
      * @return string[]|boolean[]|resource[]
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemCheckUtilities::itGetsResource() 
      */
-    protected function getResource($use_extract_to = false, ZipArchive $zip, $name = '', $resource)
+    protected function getResource($use_extract_to = false, $zip = null, $name = '', $resource = null)
     {
         if ( ! $use_extract_to ) {
             $resource = $zip->getStream($name);
@@ -835,7 +1113,7 @@ class PrimeMoverSystemCheckUtilities
         }
         return [$use_extract_to, $resource];
     }
-    
+     
     /**
      * Compute extraction parameters
      * @param boolean $shell
@@ -845,8 +1123,8 @@ class PrimeMoverSystemCheckUtilities
      * @param number $blogid
      * @return boolean[]|NULL[]|string[]|mixed[]
      */
-    protected function computeExtractionParameters($shell = false, $i = 0, ZipArchive $zip, $extraction_path = '', $blogid = 0)
-    {    
+    protected function computeExtractionParameters($shell = false, $i = 0, $zip = null, $extraction_path = '', $blogid = 0)
+    {
         $this->maybeThrottleExtraction($shell);
         $result = false;
         $resource = null;
@@ -855,9 +1133,22 @@ class PrimeMoverSystemCheckUtilities
         $size = $statindex['size'];
         $name = $zip->getNameIndex($i);
         
-        do_action('prime_mover_log_processed_events', "Extracting from main package: " . $name . " to $extraction_path", $blogid, 'import', 'resumableZipExtractor', $this, true);
+        do_action('prime_mover_log_processed_events', "Extracting from main package: " . $name . " to $extraction_path", $blogid, 'import', 'computeExtractionParameters', $this, true);        
+  
+        $real_base = wp_normalize_path(trailingslashit($extraction_path));
+        $target_path = wp_normalize_path($real_base . $name);
+        $parent_dir = wp_normalize_path(dirname($target_path));
         
-        $path = $extraction_path . $name;
+        if (
+            strpos($name, '..') !== false ||
+            strpos($target_path, '..') !== false ||
+            strpos(trailingslashit($parent_dir), $real_base) !== 0
+            ) {
+                do_action('prime_mover_log_processed_events', "Invalid path detected in zip name: " . $name, $blogid, 'import', 'computeExtractionParameters', $this);
+                return [false, null, 0, false, false, $name];
+            }
+            
+        $path = $target_path;
         $directory = rtrim($name, '/');
         
         return [$result, $resource, $size, $path, $directory, $name];
@@ -909,7 +1200,7 @@ class PrimeMoverSystemCheckUtilities
      * @param array $return
      * @return string|array|boolean
      */
-    protected function doExtractionByFileLevelChunks($bytes_offset = 0, $name = '', $blogid = 0, $path = '', $resource, $chunkSize = 0, $shell = false, 
+    protected function doExtractionByFileLevelChunks($bytes_offset = 0, $name = '', $blogid = 0, $path = '', $resource = null, $chunkSize = 0, $shell = false, 
         $start = 0, $retry_timeout = 0, $i = 0, $ret = [], $return = [])
     {
         $mode = "wb";
@@ -917,7 +1208,7 @@ class PrimeMoverSystemCheckUtilities
             $mode = "ab";
         }
         do_action('prime_mover_log_processed_events', "Opening file $name in $mode for writing.", $blogid, 'import', 'resumableZipExtractor', $this, true);
-        $unzipped = fopen($path, $mode);
+        $unzipped = PrimeMoverBridgeIO::call('fopen', $path, $mode);
         $return = $this->validateResource($return, $unzipped, $resource);
         if ( ! empty($return['error']) ) {
             return $return;
@@ -927,7 +1218,7 @@ class PrimeMoverSystemCheckUtilities
             if ( ! $chunkSize ) {
                 break;
             }
-            $chunk = fread($resource, $chunkSize);
+            $chunk = PrimeMoverBridgeIO::call('fread', $resource, $chunkSize);
             if (false === $chunk) {
                 do_action('prime_mover_log_processed_events', "Fread error detected on seek position $seek_position for entry $name", $blogid, 'import', 'resumableZipExtractor', $this, true);
             }
@@ -940,7 +1231,7 @@ class PrimeMoverSystemCheckUtilities
                 continue;
             }
             if(false !== $chunk) {
-                $result = fwrite($unzipped, $chunk);
+                $result = PrimeMoverBridgeIO::call('fwrite', $unzipped, $chunk);
                 $this->maybeThrottleExtraction($shell);
             } else {
                 do_action('prime_mover_log_processed_events', "Missed write error on seek position $seek_position for entry $name", $blogid, 'import', 'resumableZipExtractor', $this, true);
@@ -950,7 +1241,7 @@ class PrimeMoverSystemCheckUtilities
                 return $this->maybeExtractionNeedsToRestart($return, $current_position, $i, $shell, $ret, $name, $blogid);
             }
         }        
-        $result = fclose($unzipped);
+        $result = PrimeMoverBridgeIO::call('fclose', $unzipped);
         return $result;
     }
     
@@ -975,7 +1266,7 @@ class PrimeMoverSystemCheckUtilities
      * @param resource $resource
      * @return string
      */
-    protected function validateResource($return = [], $unzipped, $resource)
+    protected function validateResource($return = [], $unzipped = null, $resource = null)
     {
         if (! is_resource($unzipped)) {
             $return['error'] = esc_html__("Target path cannot be written", 'prime-mover');
@@ -996,22 +1287,26 @@ class PrimeMoverSystemCheckUtilities
      * @param number $blogid
      * @param string $extraction_failed
      * @return string
-     */
-    protected function handleExtractionError(ZipArchive $zip, $mode = '', $blogid = 0, $extraction_failed = '')
+     */   
+    protected function handleExtractionError(\ZipArchive $zip, $mode = '', $blogid = 0, $extraction_failed = '')
     {
         $error = $zip->getStatusString();
         do_action('prime_mover_log_processed_events', "Some $mode extraction error found.", $blogid, 'import', 'resumableZipExtractor', $this);
+        
         if ($error) {
             $extraction_failed = $extraction_failed . ' ' . $error;
         }
         
-        $return['error'] = $extraction_failed;
-        if (is_resource($zip)) {
-            $zip->close();
+        $return = [
+            'error' => $extraction_failed
+        ];
+       
+        if ($zip instanceof \ZipArchive) {
+            @$zip->close();
         }
         
         return $return;
-    }
+    }    
     
     /**
      * Check if extraction needs to restart , $current_position needs to be zero for native extractor
@@ -1056,13 +1351,15 @@ class PrimeMoverSystemCheckUtilities
             $mode = esc_html__('Media', 'prime-mover');
         }
         if ( ! $media_path ) {
+            /* translators: %s: Current migration mode operational context tag label (e.g. Media or Plugins) */
             $return['error'] = sprintf(esc_html__('%s archive path does not exist', 'prime-mover'), $mode);
             return $return;
         }
         if ( ! $extraction_path) {
+            /* translators: %s: Current migration mode operational context tag label (e.g. Media or Plugins) */
             $return['error'] = sprintf(esc_html__('%s extraction path does not exist', 'prime-mover'), $mode);
             return $return;
-        }        
+        }
         
         $index = 0;
         if ( ! empty($ret['media_zip_last_index'])) {
@@ -1071,11 +1368,11 @@ class PrimeMoverSystemCheckUtilities
         
         $bytes_offset = 0;
         if ( ! empty($ret['zip_bytes_offset'])) {
-            $bytes_offset = (int) $ret['zip_bytes_offset'];            
+            $bytes_offset = (int) $ret['zip_bytes_offset'];
         }
         list($index, $bytes_offset) = $this->getExtractionReprocessingParameters($ret, $index, $bytes_offset, $shell);
         return $this->resumableZipExtractor($media_path, $extraction_path, $extract_start, $index, $bytes_offset, $return, $shell, $mode, $blogid_to_import, $ret);
-    }  
+    }
     
     /**
      * Get extraction reprocessiong parameters
@@ -1090,6 +1387,8 @@ class PrimeMoverSystemCheckUtilities
         if ( ! $shell ) {
             return [$index, $bytes_offset];
         }
+        
+        $this->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;
         $cli_tmpname = $this->getSystemInitialization()->generateCliReprocessingTmpName($ret, $ret['process_id'], $ret['shell_progress_key']);
         if ( ! $this->getSystemFunctions()->nonCachedFileExists($cli_tmpname)) {
@@ -1119,22 +1418,83 @@ class PrimeMoverSystemCheckUtilities
      */
     public function getMaxAllowedPacket()
     {
-        global $wpdb;
-        $result = $wpdb->get_row("SHOW VARIABLES LIKE 'max_allowed_packet'", ARRAY_N);
-        if ( ! is_array($result) ) {
+        return $this->querySQLConfig('max_allowed_packet');
+    }
+    
+    /**
+     * Query config in client dB
+     * @param string $config
+     * @return boolean|number
+     */
+    protected function querySQLConfig($config = 'max_allowed_packet')
+    {
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        $result = false;        
+        if ('max_allowed_packet' === $config) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching 
+            $result = $wpdb->get_row("SHOW VARIABLES LIKE 'max_allowed_packet'", ARRAY_N);
+        }         
+        if ('require_secure_transport' === $config) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            $result = $wpdb->get_row("SHOW VARIABLES LIKE 'require_secure_transport'", ARRAY_N);
+        }       
+        
+        if (!is_array($result)) {
             return false;
         }
+        
         if (empty($result[0]) || empty($result[1])) {
             return false;
         }
-        if ('max_allowed_packet' !== $result[0]) {
+        
+        if ($config !== $result[0]) {
             return false;
         }
-        $max_allowed_packet = (int)$result[1];
-        if ( ! $max_allowed_packet ) {
+        
+        $setting = $result[1];
+        if ('max_allowed_packet' === $config) {
+            $setting = (int)$setting;
+        }
+        
+        if (!$setting) {
             return false;
         }
-        return $max_allowed_packet;        
+        
+        return $setting;  
+    }
+    
+    /**
+     * Returns TRUE if its Windows thumbs.db file
+     * @param string $file
+     * @return boolean
+     */
+    public function isWindowsThumbsDb($file = '', $os_check = true)
+    {
+        if (is_string($file)) {
+            $file = trim($file);
+        }
+        
+        if (!$file) {
+            return false;
+        }
+        
+        $file = wp_normalize_path($file);
+        $filename = basename($file);
+        $is_thumbs = false;
+        
+        if ('Thumbs.db' === $filename && is_file($file)) {
+            $is_thumbs = true;
+        }
+        
+        if (false === $os_check) {
+            return $is_thumbs;
+        }
+        
+        if ($os_check && $is_thumbs && $this->getSystemFunctions()->isWindows()) {
+            return true;
+        }       
+        
+        return false;
     }
     
     /**
@@ -1156,5 +1516,73 @@ class PrimeMoverSystemCheckUtilities
         }
         
         return $count;
+    }
+    
+    /**
+     * Maybe compute stray core mu tables
+     * This applies to all types of imports (e.g. single site import, multisite import)
+     * As we need to get rid of stray tables
+     * @param array $ret
+     * @return array
+     */
+    public function maybeComputeStrayCoreMuTables($ret = [])
+    {        
+        if (!empty($ret['straycoremutables'])) {
+            return $ret;
+        }
+      
+        $origin_db_prefix = '';
+        if (!empty($ret['origin_db_prefix'])) {
+            $origin_db_prefix = $ret['origin_db_prefix'];
+        }
+     
+        if (!$origin_db_prefix) {
+            return $ret;
+        }
+       
+        $wpdb = $this->getSystemInitialization()->getWpdB();        
+        $global_core_mu_tables = array_values($wpdb->tables('ms_global', false, 0));
+        $blog_id = 0;
+        if (isset($ret['blog_id'])) {
+            $blog_id = $ret['blog_id'];
+        }        
+        
+        $exported_db_tables = [];        
+        if (isset($ret['imported_package_footprint']['exported_db_tables'])) {
+            $exported_db_tables = $ret['imported_package_footprint']['exported_db_tables'];
+        }
+        
+        if (!is_array($exported_db_tables) || !is_array($global_core_mu_tables)) {
+            return $ret;
+        }
+        
+        $haystack = [];
+        foreach ($global_core_mu_tables as $table) {
+            $temp = $origin_db_prefix . $table;
+            $haystack[$temp] = "`$temp`";
+        }
+        
+        if ($this->areExportedTablesClean($exported_db_tables, array_keys($haystack))) {
+            do_action('prime_mover_log_processed_events', 'EXPORTED DATABASE TABLES CHECK BEFORE IMPORT: OK', $blog_id, 'import', __FUNCTION__, $this);
+            $ret['straycoremutables'] = [];
+            return $ret;
+        }
+        
+        do_action('prime_mover_log_processed_events', 'EXPORTED DATABASE TABLES CHECK BEFORE IMPORT: CLEANUP NEEDED', $blog_id, 'import', __FUNCTION__, $this);        
+     
+        $ret['straycoremutables'] = array_values($haystack);
+        return $ret;
+    }
+    
+    /**
+     * Return TRUE if exported tables are clean
+     * Otherwise needs cleanup.
+     * @param array $exported_db_tables
+     * @param array $global_core_mu_tables
+     * @return boolean
+     */
+    protected function areExportedTablesClean($exported_db_tables = [], $global_core_mu_tables = [])
+    {
+        return ($exported_db_tables === array_diff($exported_db_tables, $global_core_mu_tables));
     }
 }

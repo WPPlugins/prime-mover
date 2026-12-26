@@ -63,6 +63,8 @@ class PrimeMoverShutdownUtilities
         if ($process_initiated) {
             return;
         }
+        
+        $this->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;
         $error_log_file = $this->getSystemInitialization()->getErrorLogFile($blog_id);
         $error_log_path = $this->getPrimeMoverErrorPath($blog_id, $error_log_file);
@@ -86,7 +88,7 @@ class PrimeMoverShutdownUtilities
     public function getParameters()
     {
         $args = [
-            'prime_mover_errornonce' => FILTER_SANITIZE_STRING,            
+            'prime_mover_errornonce' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),            
             'prime_mover_blogid' => FILTER_SANITIZE_NUMBER_INT,
         ];
         return $this->getSystemInitialization()->getUserInput('get', $args, 'shutdown_error_log', '', 0, true);        
@@ -105,8 +107,9 @@ class PrimeMoverShutdownUtilities
         if ( ! $blog_id ) {
             return false;
         }
-        
-        return get_option( $hash_option . $blog_id ); 
+
+        $option = $hash_option . $blog_id;
+        return get_option($option); 
     }
     
     /**
@@ -139,6 +142,7 @@ class PrimeMoverShutdownUtilities
      */
     public function primeMoverErrorLogExist( $ret = false, $blogid = 0, $errorfilename = '' ) 
     {
+        $this->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;        
         if ( ! $blogid ) {
             $blogid = $this->primeMoverGetProcessedID();
@@ -262,12 +266,37 @@ class PrimeMoverShutdownUtilities
     {
         $blogexport_path = $this->getSystemFunctions()->getExportPathOfThisSubsite($blog_id);
         
+        $this->getSystemFunctions()->initializeFs(false);        
         global $wp_filesystem;
-        if ( ! $wp_filesystem->exists($blogexport_path)) {
-            $wp_filesystem->mkdir($blogexport_path);
+        $created = false;
+        
+        if (!$wp_filesystem->exists($blogexport_path)) {
+            $created = $wp_filesystem->mkdir($blogexport_path);            
+        }      
+        if ($created) {
+            $this->getSystemInitialization()->camouflageFolders($blogexport_path);
         }        
         
         return $blogexport_path . $errorfilename;          
+    }
+    
+    /**
+     * Get auto backup runtime error log path
+     * @param number $blog_id
+     * @return boolean|string
+     */
+    public function getAutoBackupRuntimeErrorLogPath($blog_id = 0)
+    {
+        if (!$blog_id) {
+            return false;
+        }
+        
+        $errorfilename = $this->getSystemInitialization()->generateTroubleShootingLogFileName('autobackup_error', $blog_id);
+        if (!$errorfilename) {
+            return false;
+        }
+        
+        return $this->getPrimeMoverErrorPath($blog_id, $errorfilename);       
     }
     
     /**
@@ -277,18 +306,23 @@ class PrimeMoverShutdownUtilities
      */
     public function phpinfo2array() 
     {
+        if (!function_exists('phpinfo')) {
+            return [];
+        }
+        
         $entitiesToUtf8 = function($input) {
             // http://php.net/manual/en/function.html-entity-decode.php#104617
             return preg_replace_callback("/(&#[0-9]+;)/", function($m) { return mb_convert_encoding($m[1], "UTF-8", "HTML-ENTITIES"); }, $input);
         };
         $plainText = function($input) use ($entitiesToUtf8) {
-            return trim(html_entity_decode($entitiesToUtf8(strip_tags($input))));
+            return trim( html_entity_decode( $entitiesToUtf8( wp_strip_all_tags( $input ) ) ) );
         };
         $titlePlainText = function($input) use ($plainText) {
             return '# '.$plainText($input);
         };
         
         ob_start();
+        // phpcs:ignore WordPress.PHP.DevelopmentFunctions.prevent_path_disclosure_phpinfo -- Required for generating diagnostic system configuration reports.
         phpinfo(-1);
         
         $phpinfo = array('phpinfo' => array());

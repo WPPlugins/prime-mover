@@ -92,21 +92,22 @@ class PrimeMoverCustomMultisite
 
     /**
      * Remove core multisite tables since these are network specific
+     * Hooked to prime_mover_tables_to_export
      * @param array $tables
      * @param number $blogid_to_export
      * @return array
      */
     public function filterCoreMultisiteTables($tables = [], $blogid_to_export = 0)
-    {
+    {        
+        if (!is_multisite() && !$blogid_to_export) {
+            $blogid_to_export = 1;
+        }
+        
         if (!$blogid_to_export) {
             return $tables;
         }
         
-        if (!$this->getSystemFunctions()->isMultisiteMainSite($blogid_to_export, true)) {
-            return $tables;
-        }
-        
-        global $wpdb;
+        $wpdb = $this->getSystemInitialization()->getWpdB();
         $multisite_core_tables = array_values($wpdb->tables('ms_global', true, $blogid_to_export));
         
         return array_diff($tables, $multisite_core_tables);
@@ -114,6 +115,7 @@ class PrimeMoverCustomMultisite
     
     /**
      * Exclude global level tables when restoring on main site
+     * Hooked to prime_mover_tables_for_replacement
      * @param array $all_tables
      * @param number $blog_id
      */
@@ -121,20 +123,17 @@ class PrimeMoverCustomMultisite
     {
         if (!is_array($all_tables) || empty($all_tables) || !$blog_id) {
             return $all_tables;
-        }
+        }        
         
-        if (!$this->getSystemFunctions()->isMultisiteMainSite($blog_id, true)) {
-            return $all_tables;
-        }
-        
-        global $wpdb;
-        
+        $wpdb = $this->getSystemInitialization()->getWpdB();        
         $global_tables = array_values($wpdb->tables('ms_global', true, $blog_id));
-        $global_tables[] = $wpdb->users;
-        $global_tables[] = $wpdb->usermeta;
         
-        $all_tables = array_diff($all_tables, $global_tables);
+        if ($this->getSystemFunctions()->isMultisiteMainSite($blog_id, true)) {
+            $global_tables[] = $wpdb->users;
+            $global_tables[] = $wpdb->usermeta;
+        }        
         
+        $all_tables = array_diff($all_tables, $global_tables);        
         return $all_tables;
     }
     
@@ -172,9 +171,8 @@ class PrimeMoverCustomMultisite
         
         if (empty($replaceables['domain_replace']['search'])) {
             return $replaceables;
-        }
-        
-        $site_url = $replaceables['domain_replace']['search'];        
+        }        
+               
         $replace = $this->getSystemFunctions()->removeSchemeFromUrl($replaceables['domain_replace_uri_http']['replace']);
         
         $wp_upload_adjust = false;
@@ -203,9 +201,9 @@ class PrimeMoverCustomMultisite
         $orig_generic_upload = $replaceables['generic_upload_scheme']['replace'];
         $orig_generic_content = $replaceables['generic_content_scheme']['replace'];        
         
-        $search_upload = parse_url($orig_upload, PHP_URL_HOST);
+        $search_upload = wp_parse_url($orig_upload, PHP_URL_HOST);        
         $search_content = $this->getSiteUrlFromWpContent($orig_content);     
-        $search_generic_upload = parse_url($orig_generic_upload, PHP_URL_HOST);
+        $search_generic_upload = wp_parse_url($orig_generic_upload, PHP_URL_HOST);        
         $search_generic_content = $this->getSiteUrlFromWpContent($orig_generic_content);        
         
         if ($wp_upload_adjust && !$this->isProblemScenario($orig_upload, $replace, $search_upload)) {
@@ -343,7 +341,7 @@ class PrimeMoverCustomMultisite
         if (!$orig_upload_info_url || !$site_url) {
             return '';
         }
-        $domain_current_site_host = parse_url($orig_upload_info_url, PHP_URL_HOST);
+        $domain_current_site_host = wp_parse_url($orig_upload_info_url, PHP_URL_HOST);        
         if (!$domain_current_site_host) {
             return '';
         }
@@ -380,7 +378,7 @@ class PrimeMoverCustomMultisite
      * @param number $blog_id
      * @return string|wpdb
      */
-    public function setWpdBPrefixToGetUsersTableCorrectly($wpdb_prefix = '', wpdb $wpdb, $blog_id = 0)
+    public function setWpdBPrefixToGetUsersTableCorrectly($wpdb_prefix = '', $wpdb = null, $blog_id = 0)
     {
         if (!is_multisite()) {
             return $wpdb_prefix;

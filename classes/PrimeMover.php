@@ -10,6 +10,7 @@ namespace Codexonics\PrimeMoverFramework\classes;
  * information, please view the LICENSE file which was distributed with this
  * source code.
  */
+use Freemius;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -51,6 +52,15 @@ class PrimeMover
         return $this->getHookedMethods()->getSystemAuthorization();
     }
 
+    /**
+     * Get Freemius
+     * @return Freemius
+     */
+    public function getFreemius()
+    {
+        return $this->getSystemAuthorization()->getFreemius();
+    }
+    
     /**
      * Gets hooked methods
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverHookedMethods
@@ -129,8 +139,9 @@ class PrimeMover
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itChecksIfHooksAreOutdated()
      */
     public function primeMoverLoadHooks()
-    {        
-        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+    {       
+        add_action('init', [$this, 'primeMoverCreateFolder'], 1);
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
         $notice_hook = 'admin_notices';
@@ -141,6 +152,13 @@ class PrimeMover
         foreach ($this->getSystemInitialization()->getPrimeMoverAjaxActions() as $action_name => $action_processor) {
             add_action("wp_ajax_{$action_name}", [$this,$action_processor]);
         }
+       
+        /**
+         * Automatic backup support
+         */
+        add_action( "wp_ajax_nopriv_prime_mover_process_export" , [$this,'primeMoverExportProcessor']);
+        add_action( "wp_ajax_nopriv_prime_mover_monitor_export_progress" , [$this,'primeMoverExportProgressProcessor']);
+        add_action( "wp_ajax_nopriv_prime_mover_shutdown_export_process" , [$this,'primeMoverShutdownExportProcessor']);
         
         /**
          * GUI hooks for export, import and delete section in Network -> Sites
@@ -154,7 +172,7 @@ class PrimeMover
         add_action($notice_hook, [$this, 'multisiteShowNetworkAdminNotice'] );
         
         /** System Initialization hooks */
-        add_action('init', [$this, 'primeMoverCreateFolder'], 1);
+        
         add_action('init', [$this, 'primeMoverCreateTmpDownloadsFolder'], 1); 
         add_action('init', [$this, 'primeMoverCreateLockFilesFolder'], 1); 
         add_action('admin_init', [$this, 'multisiteInitializeWpFilesystemApi']);
@@ -165,16 +183,9 @@ class PrimeMover
         add_action('admin_init', [$this, 'initializeSiteInfoLog'], 13);
         add_action('admin_init', [$this, 'initializeExportDirIdentity'], 14);
         add_action('admin_init', [$this, 'initializeCliMustUsePlugin'], 15);
+        add_action('admin_init', [$this, 'initializeAutoBackupLog'], 16);  
+        add_action('admin_init', [$this, 'initializeExportDbLock'], 17);
         
-        /** Initialize importer hooks */
-        add_action('init', [$this, 'importerHooks']);
-        
-        /** Initialize exporter hooks */
-        add_action('init', [$this, 'exporterHooks']);
-        
-        /** System hooks */
-        add_action('init', [$this, 'systemHooks']);
-
         /** System check hooks */
         add_action('init', [$this, 'systemCheckHooks']);
         add_filter('site_option_upload_filetypes', [$this, 'addZipFileTypeSupport'], 10, 3);
@@ -191,20 +202,8 @@ class PrimeMover
         /** Basic menu related hooks */ 
         add_action('network_admin_menu', [$this,'addMenuPage']);
         add_action('admin_menu', [$this,'addMenuPage'], 0);
-        add_action('admin_enqueue_scripts', [$this, 'removeDistractionsOnSettingsPage'], 5, 1);
-        
-        /** Translation-ready */
-        add_action('init', [$this, 'loadPluginTextdomain']);        
+        add_action('admin_enqueue_scripts', [$this, 'removeDistractionsOnSettingsPage'], 5, 1);       
     }   
-    
-    /**
-     * Load plugin text domain
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itLoadsPluginTextDomain()
-     */
-    public function loadPluginTextdomain()
-    {
-        $this->getHookedMethods()->loadPluginTextdomain();
-    }
     
     /**
      * Settings page cleanup
@@ -463,6 +462,23 @@ class PrimeMover
     }
     
     /**
+     * Initialize auto backup log
+     */
+    public function initializeAutoBackupLog()
+    {
+        $blog_id = $this->getSystemInitialization()->getBlogIdOnScheduledBackupPage();
+        if (!$blog_id) {
+            return;
+        }
+        
+        if (!$this->getSystemFunctions()->blogIsUsable($blog_id)) {
+            return;
+        }
+        
+        $this->getSystemInitialization()->initializeAutoBackupLog();
+    }
+    
+    /**
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itInitializesSiteInfoLog()
      */
     public function initializeSiteInfoLog()
@@ -477,6 +493,14 @@ class PrimeMover
     {
         $this->getSystemInitialization()->initializeExportDirIdentity();
     }
+  
+    /**
+     * Initialize export dB Lock
+     */
+    public function initializeExportDbLock()
+    {
+        $this->getSystemInitialization()->initializeExportDbLock();
+    }
     
     /**
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMover::itInitializesCliMustUsePlugin()
@@ -487,49 +511,24 @@ class PrimeMover
             return;
         }
         
+        $is_activation_mode = $this->getSystemFunctions()->isActivationMode();
+        if ($is_activation_mode) {
+            return;
+        }
+        
         $must_use_cli_script = $this->getSystemInitialization()->getCliMustUsePluginPath();
         if ($this->getSystemFunctions()->nonCachedFileExists($must_use_cli_script) && $this->getSystemFunctions()->getMd5File($must_use_cli_script) === $this->getSystemFunctions()->getMd5File(PRIME_MOVER_MUST_USE_PLUGIN_SCRIPT)) {
             return;
         }
         global $wp_filesystem;
-        if ( ! $this->getSystemFunctions()->isWpFileSystemUsable($wp_filesystem)) {
+        if (!$this->getSystemFunctions()->isWpFileSystemUsable($wp_filesystem)) {
             return;
         }
         if (wp_mkdir_p(WPMU_PLUGIN_DIR)) {
             $wp_filesystem->copy(PRIME_MOVER_MUST_USE_PLUGIN_SCRIPT, $must_use_cli_script, true);
         }
     }
-    
-    /************
-     * IMPORTERS*
-     * **********
-     * @compatible 5.6
-     */
-    public function importerHooks()
-    {
-        $this->getImporter()->importerHooks();
-    }
-    
-    /************
-     * EXPORTERS*
-     * **********
-     * @compatible 5.6
-     */
-    public function exporterHooks()
-    {
-        $this->getExporter()->exporterHooks();
-    }
-    
-    /***************
-     * SYSTEM HOOKS*
-     * *************
-     * @compatible 5.6
-     */
-    public function systemHooks()
-    {
-        $this->getSystemFunctions()->systemHooks();
-    }
-    
+        
     /****************
      * SYSTEM CHECKS*
      * **************

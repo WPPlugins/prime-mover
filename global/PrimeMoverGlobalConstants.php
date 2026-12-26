@@ -8,12 +8,14 @@ if (!defined('ABSPATH')) {
     exit;
 }
 
-define('PRIME_MOVER_VERSION', '1.4.9');
+define('PRIME_MOVER_VERSION', '2.2.4');
 define('PRIME_MOVER_PLUGIN_CODENAME', 'Prime Mover');
-define('PRIME_MOVER_BACKUP_MARKUP_VERSION', '1.1.8');
+define('PRIME_MOVER_PRO_PLUGIN_CODENAME', 'Prime Mover PRO');
+define('PRIME_MOVER_BACKUP_MARKUP_VERSION', '1.2.0');
 define('PRIME_MOVER_PLUGIN_PATH', plugin_dir_path(PRIME_MOVER_MAINPLUGIN_FILE));
 define('PRIME_MOVER_SHELL_ARCHIVER_FILENAME', 'prime-mover-shell-archiver.php');
 define('PRIME_MOVER_MUST_USE_PLUGIN_FILENAME', 'prime-mover-cli-plugin-manager.php');
+define('PRIME_MOVER_MUST_USE_PLUGIN_CONSTANT_SCRIPT', '000-prime-mover-constants.php');
 define('PRIME_MOVER_PLUGIN_CORE_PATH', dirname(PRIME_MOVER_PLUGIN_PATH) . DIRECTORY_SEPARATOR);
 define('PRIME_MOVER_WPRIME_CONFIG', 'wprime-config.json');
 define('PRIME_MOVER_WPRIME_CLOSED_IDENTIFIER', 'wprime-readme.txt');
@@ -23,6 +25,7 @@ define('PRIME_MOVER_EXPORT_DIR_SLUG', 'prime-mover-export-files');
 define('PRIME_MOVER_TMP_DIR_SLUG', 'prime-mover-tmp-downloads');
 define('PRIME_MOVER_LOCK_DIR_SLUG', 'prime-mover-lock-files');
 define('PRIME_MOVER_IMPORT_DIR_SLUG', 'prime-mover-import-files');
+define('PRIME_MOVER_SRCH_RLC_BATCH_SIZE', 250);
 
 if (!defined('PRIME_MOVER_DONT_TRACK_USERIP')) {
     define('PRIME_MOVER_DONT_TRACK_USERIP', true);
@@ -40,6 +43,10 @@ if (!defined('CODEXONICS_ACTIVATE_LICENSE_GUIDE')) {
     define('CODEXONICS_ACTIVATE_LICENSE_GUIDE', 'https://codexonics.com/prime_mover/prime-mover/faq-i-cannot-activate-license-please-help/');
 }
 
+if (!defined('CODEXONICS_GDRIVE_CONNECT_DOC')) {
+    define('CODEXONICS_GDRIVE_CONNECT_DOC', 'https://codexonics.com/prime_mover/prime-mover/prime-mover-pro-google-drive-api-integration/#step-4-connect-to-google-drive-api-from-prime-mover-pro-settings-page');
+}
+
 if (!defined('CODEXONICS_LICENSING_GUIDE')) {
     define('CODEXONICS_LICENSING_GUIDE', 'https://codexonics.com/prime_mover/prime-mover/a-complete-guide-on-using-prime-mover-licenses/');
 }
@@ -48,8 +55,44 @@ if (!defined('CODEXONICS_ACTIVATE_PRO_GUIDE')) {
     define('CODEXONICS_ACTIVATE_PRO_GUIDE', 'https://codexonics.com/prime_mover/prime-mover/faq-how-to-activate-prime-mover-pro/');
 }
 
+if (!defined('CODEXONICS_UPGRADE_PLAN_GUIDE')) {
+    define('CODEXONICS_UPGRADE_PLAN_GUIDE', 'https://codexonics.com/prime_mover/prime-mover/how-to-upgrade-your-existing-pro-plan-to-higher-plan/');
+}
+
+if (!defined('CODEXONICS_WHITE_LABEL_GUIDE')) {
+    define('CODEXONICS_WHITE_LABEL_GUIDE', 'https://codexonics.com/prime_mover/prime-mover/faq-i-cannot-activate-license-please-help/#white-label');
+}
+
+if (!defined('CODEXONICS_UNABLE_TO_DOWNLOAD_GUIDE')) {
+    define('CODEXONICS_UNABLE_TO_DOWNLOAD_GUIDE', 'https://codexonics.com/prime_mover/prime-mover/sorry-you-are-not-allowed-to-access-this-page-when-downloading-prime-mover-pro/');    
+}
+
 if (!defined('CODEXONICS_DOCUMENTATION')) {
     define('CODEXONICS_DOCUMENTATION', 'https://codexonics.com/prime_mover/prime-mover/');
+}
+
+if (!defined('CODEXONICS_PACKAGE_MANAGER_RESTORE_GUIDE')) {
+    define('CODEXONICS_PACKAGE_MANAGER_RESTORE_GUIDE', 'https://codexonics.com/prime_mover/prime-mover/how-to-restore-large-packages-with-prime-mover-free-version/#packagemanager');
+}
+
+if (!defined('CODEXONICS_CORRUPT_WPRIME_DOC')) {
+    define('CODEXONICS_CORRUPT_WPRIME_DOC', 'https://codexonics.com/prime_mover/prime-mover/corrupted-wprime-packages-troubleshooting/');
+}
+
+if (!defined('CODEXONICS_NON_USER_ID_ADJUSTMENT_TUTORIAL')) {
+    define('CODEXONICS_NON_USER_ID_ADJUSTMENT_TUTORIAL', 'https://codexonics.com/prime_mover/prime-mover/custom-user-adjustment-usage-feature/');
+}
+
+if (!defined('CODEXONICS_USER_DIFF_FAQ')) {
+    define('CODEXONICS_USER_DIFF_FAQ', 'https://codexonics.com/prime_mover/prime-mover/faq-user-difference-detection-feature/');
+}
+
+if (!defined('CODEXONICS_CUSTOM_CONSTANTS_MU_PLUGINS')) {
+    define('CODEXONICS_CUSTOM_CONSTANTS_MU_PLUGINS', 'https://codexonics.com/prime_mover/prime-mover/how-to-add-default-prime-mover-constants-to-mu-plugins-directory/');
+}
+
+if (!defined('CODEXONICS_COMPATIBLE_LOCAL_APPS')) {
+    define('CODEXONICS_COMPATIBLE_LOCAL_APPS', 'https://codexonics.com/prime_mover/prime-mover/compatible-local-development-apps-prime-mover-plugin/');
 }
 
 if (!defined('PRIME_MOVER_PLUGIN_FILE')) {
@@ -88,12 +131,24 @@ if (!defined('PRIME_MOVER_BATCH_COPY_MEDIA_ARCHIVE')) {
     define('PRIME_MOVER_BATCH_COPY_MEDIA_ARCHIVE', 100);
 }
 
+if (!defined('PRIME_MOVER_DEFAULT_FREE_SLUG')) {
+    define('PRIME_MOVER_DEFAULT_FREE_SLUG', 'prime-mover');
+}
+
+if (!defined('PRIME_MOVER_DEFAULT_PRO_SLUG')) {
+    define('PRIME_MOVER_DEFAULT_PRO_SLUG', 'prime-mover-pro');
+}
+
+if (!defined('PRIME_MOVER_LOG_DEFAULT_USER_ADJUSTMENTS')) {
+    define('PRIME_MOVER_LOG_DEFAULT_USER_ADJUSTMENTS', false);
+}
+
 if (!defined('PRIME_MOVER_DEFAULT_FREE_BASENAME')) {
-    define('PRIME_MOVER_DEFAULT_FREE_BASENAME', 'prime-mover/prime-mover.php');
+    define('PRIME_MOVER_DEFAULT_FREE_BASENAME', PRIME_MOVER_DEFAULT_FREE_SLUG . '/prime-mover.php');
 }
 
 if (!defined('PRIME_MOVER_DEFAULT_PRO_BASENAME')) {
-    define('PRIME_MOVER_DEFAULT_PRO_BASENAME', 'prime-mover-pro/prime-mover.php');
+    define('PRIME_MOVER_DEFAULT_PRO_BASENAME', PRIME_MOVER_DEFAULT_PRO_SLUG . '/prime-mover.php');
 }
 
 if (!defined('PRIME_MOVER_COPYMEDIA_SCRIPT')) {
@@ -104,16 +159,48 @@ if (!defined('PRIME_MOVER_MUST_USE_PLUGIN_SCRIPT')) {
     define('PRIME_MOVER_MUST_USE_PLUGIN_SCRIPT', PRIME_MOVER_PLUGIN_PATH. 'scripts' . DIRECTORY_SEPARATOR . PRIME_MOVER_MUST_USE_PLUGIN_FILENAME);
 }
 
+if (!defined('PRIME_MOVER_PLUGIN_MANAGER_SCRIPT')) {
+    define('PRIME_MOVER_PLUGIN_MANAGER_SCRIPT', WPMU_PLUGIN_DIR. DIRECTORY_SEPARATOR . PRIME_MOVER_MUST_USE_PLUGIN_FILENAME);
+}
+
+if (!defined('PRIME_MOVER_MUST_USE_CONSTANT_SCRIPT')) {
+    define('PRIME_MOVER_MUST_USE_CONSTANT_SCRIPT', PRIME_MOVER_PLUGIN_PATH. 'scripts' . DIRECTORY_SEPARATOR . PRIME_MOVER_MUST_USE_PLUGIN_CONSTANT_SCRIPT);
+}
+
 if (!defined('PRIME_MOVER_LARGE_FILESIZE')) {
     define('PRIME_MOVER_LARGE_FILESIZE', 104857600);
+}
+
+if (!defined('PRIME_MOVER_FIXED_ARRAY_MEMORY_LIMIT')) {
+    define('PRIME_MOVER_FIXED_ARRAY_MEMORY_LIMIT', 134217728);
+}
+
+if (!defined('PRIME_MOVER_NATIVE_ARRAY_MEMORY_LIMIT')) {
+    define('PRIME_MOVER_NATIVE_ARRAY_MEMORY_LIMIT', 16777216);
+}
+
+if (!defined('PRIME_MOVER_LARGE_FILESIZE_STREAM')) {
+    define('PRIME_MOVER_LARGE_FILESIZE_STREAM', 2147483648);
+}
+
+if (!defined('PRIME_MOVER_DEFAULT_FAST_HASH_ALGO')) {
+    define('PRIME_MOVER_DEFAULT_FAST_HASH_ALGO', 'md4');
 }
 
 if (!defined('PRIME_MOVER_CRON_TEST_MODE')) {
     define('PRIME_MOVER_CRON_TEST_MODE', false);
 }
 
+if (!defined('PRIME_MOVER_XDEBUG_DEV_MODE')) {
+    define('PRIME_MOVER_XDEBUG_DEV_MODE', false);
+}
+
 if (!defined('PRIME_MOVER_CRON_DELETE_TMP_INTERVALS')) {
     define('PRIME_MOVER_CRON_DELETE_TMP_INTERVALS', 86400);
+}
+
+if (!defined('PRIME_MOVER_CRON_DELETE_PARTFILE_INTERVALS')) {
+    define('PRIME_MOVER_CRON_DELETE_PARTFILE_INTERVALS', 172800);
 }
 
 if (!defined('PRIME_MOVER_RETRY_TIMEOUT_SECONDS')) {
@@ -128,6 +215,10 @@ if (!defined('PRIME_MOVER_RESTORE_URL_DOC') ) {
     define('PRIME_MOVER_RESTORE_URL_DOC', 'https://codexonics.com/prime_mover/prime-mover/how-to-export-and-restore-using-pro-version/');
 }
 
+if (!defined('PRIME_MOVER_ALTERNATIVE_DOWNLOAD_DOC') ) {
+    define('PRIME_MOVER_ALTERNATIVE_DOWNLOAD_DOC', 'https://codexonics.com/prime_mover/prime-mover/faq-how-to-download-wprime-package-via-other-methods/');
+}
+
 if (!defined('PRIME_MOVER_PRICING_PAGE') ) {
     define('PRIME_MOVER_PRICING_PAGE', 'https://codexonics.com/prime_mover/prime-mover/pricing/');
 }
@@ -136,12 +227,24 @@ if (!defined('PRIME_MOVER_GET_BLOGID_TUTORIAL') ) {
     define('PRIME_MOVER_GET_BLOGID_TUTORIAL', 'https://codexonics.com/prime_mover/prime-mover/how-to-get-multisite-target-blog-id/');
 }
 
+if (!defined('PRIME_MOVER_RESETDB_TUTORIAL') ) {
+    define('PRIME_MOVER_RESETDB_TUTORIAL', 'https://codexonics.com/prime_mover/prime-mover/how-to-create-fresh-wordpress-install-with-specific-administrator-email/');
+}
+
+if (!defined('PRIME_MOVER_RESETDB_MULTISITE_TUTORIAL')) {
+    define('PRIME_MOVER_RESETDB_MULTISITE_TUTORIAL', 'https://codexonics.com/prime_mover/prime-mover/how-to-create-a-fresh-wordpress-multisite-install-with-a-specific-network-administrator-email/');
+}
+
+if (!defined('PRIME_MOVER_FIX_MU_SCRIPT_TUTORIAL')) {
+    define('PRIME_MOVER_FIX_MU_SCRIPT_TUTORIAL', 'https://codexonics.com/prime_mover/prime-mover/troubleshooting-unable-to-activate-prime-mover-in-restricted-mu-plugins-directory/');
+}
+
 if (!defined('PRIME_MOVER_CLI_TIMEOUT_SECONDS') ) {
     define('PRIME_MOVER_CLI_TIMEOUT_SECONDS', 450);
 }
 
 if (!defined('PRIME_MOVER_PHPDUMP_BATCHSIZE') ) {
-    define('PRIME_MOVER_PHPDUMP_BATCHSIZE', 5000);
+    define('PRIME_MOVER_PHPDUMP_BATCHSIZE', 250);
 }
 
 if (!defined('PRIME_MOVER_THRESHOLD_BYTES_MEDIA') ) {
@@ -154,6 +257,10 @@ if (!defined('PRIME_MOVER_THRESHOLD_BYTES_PLUGIN') ) {
 
 if (!defined('PRIME_MOVER_ENABLE_EVENT_LOG') ) {
     define('PRIME_MOVER_ENABLE_EVENT_LOG', true);
+}
+
+if (!defined('PRIME_MOVER_BYPASS_LANGUAGE_FOLDER_EXPORT')) {
+    define('PRIME_MOVER_BYPASS_LANGUAGE_FOLDER_EXPORT', false);
 }
 
 if (!defined('PRIME_MOVER_ENABLE_FILE_LOG') ) {
@@ -192,10 +299,169 @@ if (!defined('PRIME_MOVER_CUSTOMER_LOOKUP_LIMIT')) {
     define('PRIME_MOVER_CUSTOMER_LOOKUP_LIMIT', 20);
 }
 
+if (!defined('PRIME_MOVER_NON_USER_ADJUSTMENT_LOOKUP_LIMIT')) {
+    define('PRIME_MOVER_NON_USER_ADJUSTMENT_LOOKUP_LIMIT', 5);
+}
+
 if (!defined('PRIME_MOVER_POSTAUTHORS_UPDATE_LIMIT')) {
     define('PRIME_MOVER_POSTAUTHORS_UPDATE_LIMIT', 30);
 }
 
+if (!defined('PRIME_MOVER_GEARBOX_RETRY_INTERVAL')) {
+    define('PRIME_MOVER_GEARBOX_RETRY_INTERVAL', 15000);
+}
+
+if (!defined('PRIME_MOVER_FETCH_RESTOREFILE_RETRY_INTERVAL')) {
+    define('PRIME_MOVER_FETCH_RESTOREFILE_RETRY_INTERVAL', 15000);
+}
+
+if (!defined('PRIME_MOVER_STANDARD_PROGRESS_RETRY_INTERVAL')) {
+    define('PRIME_MOVER_STANDARD_PROGRESS_RETRY_INTERVAL', 37000);
+}
+
+if (!defined('PRIME_MOVER_RETRY_REQUEST_RESENDING_INTERVAL')) {
+    define('PRIME_MOVER_RETRY_REQUEST_RESENDING_INTERVAL', 15000);
+}
+
+if (!defined('PRIME_MOVER_STANDARD_IMMEDIATE_RESENDING')) {
+    define('PRIME_MOVER_STANDARD_IMMEDIATE_RESENDING', 15000);
+}
+
 if (!defined('PRIME_MOVER_LOWEST_PRIORITY')) {
     define('PRIME_MOVER_LOWEST_PRIORITY', 100000);
+}
+
+if (!defined('PRIME_MOVER_IDEAL_PHP_VERSION')) {
+    define('PRIME_MOVER_IDEAL_PHP_VERSION', '7.0');
+}
+
+if (!defined('PRIME_MOVER_GDRIVE_PHP_VERSION')) {
+    define('PRIME_MOVER_GDRIVE_PHP_VERSION', '7.4');
+}
+
+if (!defined('PRIME_MOVER_USER_ADJUSTMENT_TEST_DELAY')) {
+    define('PRIME_MOVER_USER_ADJUSTMENT_TEST_DELAY', 3);
+}
+
+if (!defined('PRIME_MOVER_MAX_BROWSER_UPLOAD_FILESIZE')) {
+    define('PRIME_MOVER_MAX_BROWSER_UPLOAD_FILESIZE', 2147483648);
+}
+
+if (!defined('PRIME_MOVER_UNICODE_CHARSET')) {
+    define('PRIME_MOVER_UNICODE_CHARSET', 'utf8');
+}
+
+if (!defined('PRIME_MOVER_DEFAULT_MYSQL_PORT')) {
+    define('PRIME_MOVER_DEFAULT_MYSQL_PORT', 3306);
+}
+
+if (!defined('PRIME_MOVER_DEPRECATED_UNICODE_CHARSET')) {
+    define('PRIME_MOVER_DEPRECATED_UNICODE_CHARSET', 'utf8mb3');
+}
+
+if (!defined('PRIME_MOVER_MODERN_UNICODE_CHARSET')) {
+    define('PRIME_MOVER_MODERN_UNICODE_CHARSET', 'utf8mb4');
+}
+
+if (!defined('PRIME_MOVER_CAN_COMPLETE_PACKAGE_BE_DEV')) {
+    define('PRIME_MOVER_CAN_COMPLETE_PACKAGE_BE_DEV', false);
+}
+
+if (!defined('PRIME_MOVER_CRON_AUTOBACKUP_LOOP_INTERVAL')) {
+    define('PRIME_MOVER_CRON_AUTOBACKUP_LOOP_INTERVAL', 37);
+}
+
+if (!defined('PRIME_MOVER_CRON_AUTOBACKUP_EXPORT_INTERVAL')) {
+    define('PRIME_MOVER_CRON_AUTOBACKUP_EXPORT_INTERVAL', 15);
+}
+
+if (!defined('PRIME_MOVER_CRON_AUTOBACKUP_DEFAULT_TIMEOUT')) {
+    define('PRIME_MOVER_CRON_AUTOBACKUP_DEFAULT_TIMEOUT', 50);
+}
+
+if (!defined('PRIME_MOVER_CRON_AUTOBACKUP_DEFAULT_PROGRESS_INTERVAL')) {
+    define('PRIME_MOVER_CRON_AUTOBACKUP_DEFAULT_PROGRESS_INTERVAL', 'prime_mover_every_ninety_seconds');
+}
+
+if (!defined('PRIME_MOVER_EVENTS_VIEWER_LIST_TABLE_ITEMS')) {
+    define('PRIME_MOVER_EVENTS_VIEWER_LIST_TABLE_ITEM', 10);
+}
+
+if (!defined('PRIME_MOVER_CRON_DELETE_AUTOBACKUPLOG_INTERVALS')) {
+    define('PRIME_MOVER_CRON_DELETE_AUTOBACKUPLOG_INTERVALS', 15778800);
+}
+
+if (!defined('PRIME_MOVER_CRON_AUTOBACKUP_EXPIRATION')) {
+    define('PRIME_MOVER_CRON_AUTOBACKUP_EXPIRATION', 86400);
+}
+
+if (!defined('PRIME_MOVER_PRICING_PAGE_DEVELOPMENT_MODE')) {
+    define('PRIME_MOVER_PRICING_PAGE_DEVELOPMENT_MODE', false);
+}
+
+if (!defined('PRIME_MOVER_FORCE_NATIVE_USER_INSERT')) {
+    define('PRIME_MOVER_FORCE_NATIVE_USER_INSERT', false);
+}
+
+if (!defined('PRIME_MOVER_LOG_RELATIVE_REPLACEABLE_PROCESS')) {
+    define('PRIME_MOVER_LOG_RELATIVE_REPLACEABLE_PROCESS', false);
+}
+
+if (!defined('PRIME_MOVER_EXCLUDE_EXTERNAL_RELATIVE_SRCHRPLC')) {
+    define('PRIME_MOVER_EXCLUDE_EXTERNAL_RELATIVE_SRCHRPLC', true);
+}
+
+if (!defined('PRIME_MOVER_MUST_PLUGIN_MANAGER_CLASS')) {
+    define('PRIME_MOVER_MUST_PLUGIN_MANAGER_CLASS', 'Codexonics\PrimeMoverFramework\general\PrimeMoverMustUsePluginManager');
+}
+
+if (!defined('PRIME_MOVER_MYSQLI_QUERY_RETRY_COUNT')) {
+    define('PRIME_MOVER_MYSQLI_QUERY_RETRY_COUNT', 5);
+}
+
+if (!defined('PRIME_MOVER_MYSQLI_QUERY_DELAY_MS')) {
+    define('PRIME_MOVER_MYSQLI_QUERY_DELAY_MS', 1000);
+}
+
+if (!defined('PRIME_MOVER_FORCE_RESUMABLE_METHOD')) {
+    define('PRIME_MOVER_FORCE_RESUMABLE_METHOD', false);
+}
+
+if (!defined('PRIME_MOVER_PREVIEW_DOMAINS')) {
+    define('PRIME_MOVER_PREVIEW_DOMAINS', json_encode (
+        [
+            'hostingersite.com',
+            'builder-preview.com'
+        ]
+        ));
+}
+
+if (!defined('PRIME_MOVER_DEFAULT_EXCLUDED_PLUGINS')) {
+    define('PRIME_MOVER_DEFAULT_EXCLUDED_PLUGINS', json_encode (
+        [
+            'advanced-wp-reset.php',
+            'all-in-one-wp-migration',
+            'wp-health'
+        ]
+        ));
+}
+
+if (!defined('PRIME_MOVER_DEFAULT_EXCLUDED_PACKAGE_TYPES')) {
+    define('PRIME_MOVER_DEFAULT_EXCLUDED_PACKAGE_TYPES', json_encode (
+        [
+            'wpress',
+            'wpstg',
+            'daf'
+        ]
+        ));
+}
+
+if (!defined('PRIME_MOVER_DEFAULT_EXCLUDED_UPLOADS_DIR')) {
+    define('PRIME_MOVER_DEFAULT_EXCLUDED_UPLOADS_DIR', json_encode (
+        [
+            'backupbuddy_backups',
+            'backwpup',
+            'wp-staging'
+        ]
+        ));
 }

@@ -14,8 +14,8 @@ namespace Codexonics\PrimeMoverFramework\users;
 use Codexonics\PrimeMoverFramework\cli\PrimeMoverCLIArchive;
 use WP_User_Query;
 use wpdb;
-use SplFixedArray;
 use WP_Error;
+use WP_User;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -29,6 +29,7 @@ if (! defined('ABSPATH')) {
 class PrimeMoverUserQueries
 {         
     private $cli_archiver;
+    private $user_id;
     
     const PRIME_MOVER_USER_TAXONOMY_OPTION = 'prime_mover_user_taxonomy';
    
@@ -38,7 +39,26 @@ class PrimeMoverUserQueries
      */
     public function __construct(PrimeMoverCLIArchive $cli_archiver)
     {
-        $this->cli_archiver = $cli_archiver;        
+        $this->cli_archiver = $cli_archiver;
+        $this->user_id = 0;
+    }
+    
+    /**
+     * Set user ID
+     * @param number $user_id
+     */
+    public function setUserId($user_id = 0)
+    {
+        $this->user_id = $user_id;
+    }
+    
+    /**
+     * Get user ID
+     * @return string|number
+     */
+    public function getUserId()
+    {
+        return $this->user_id;
     }
     
     /**
@@ -62,12 +82,8 @@ class PrimeMoverUserQueries
      * @return []
      */
     public function getUserTaxonomies($blog_id = 0)
-    {
-        if (is_multisite()) {
-            return get_option(self::PRIME_MOVER_USER_TAXONOMY_OPTION);
-        } else {
-            return get_object_taxonomies('user');
-        }
+    {        
+        return get_option(self::PRIME_MOVER_USER_TAXONOMY_OPTION);
     }
     
     /**
@@ -100,6 +116,7 @@ class PrimeMoverUserQueries
         list($ret, $taxonomies) = $this->getUsersTaxonomy($ret, $blog_id);
         
         if ( ! is_array($taxonomies) || empty($taxonomies)) {
+            $this->getSystemFunctions()->restoreCurrentBlog();
             do_action('prime_mover_log_processed_events', 'No user taxonomies, skipping..', $blog_id, 'import', __FUNCTION__, $this);
             return $ret;
         }
@@ -134,7 +151,10 @@ class PrimeMoverUserQueries
                         $object_offset = $object_offset + 5;                              
                         $this->maybeEnableUserImportExportTestMode(10, false);
                         $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, __FUNCTION__);
-                        if ( (microtime(true) - $start_time) > $retry_timeout) {                            
+                        if ( (microtime(true) - $start_time) > $retry_timeout) {
+                            /**
+                             * In multisite, the restore_current_blog is called on generateUserTaxRetryParameters method
+                             */
                             return $this->generateUserTaxRetryParameters($ret, $object_offset, $offset, $taxonomies, $processed_object_ids, $updated_count_array, $retry_timeout, $blog_id);
                         }
                     }
@@ -265,8 +285,10 @@ class PrimeMoverUserQueries
     {
         $update_usertax_progress = '';
         if ($updated_count) {
+            /* translators: %d: Numerical count of database user taxonomy associations successfully updated so far */
             $update_usertax_progress = sprintf(esc_html__('%d completed', 'prime-mover'), $updated_count);
         }
+        /* translators: %s: Dynamic localized runtime progress counter string indicating total completed user taxonomies */
         $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Importing user taxonomies.. %s', 'prime-mover'), $update_usertax_progress), 'import' );
     }
     
@@ -344,19 +366,20 @@ class PrimeMoverUserQueries
             return $processed_object_ids;
         }
         $result = false;
-        global $wpdb;
-        
+        $wpdb = $this->getSystemInitialization()->getWpdB();        
         $data = ['object_id' => $object_id, 'term_taxonomy_id' => $term_taxonomy_id];
         $format = ['%d','%d'];
         
         $exist_query = "SELECT object_id FROM $wpdb->term_relationships WHERE object_id = %d AND term_taxonomy_id = %d";
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
         $exist_prepared = $wpdb->prepare($exist_query, $object_id, $term_taxonomy_id);
-        $exist_call = $wpdb->get_var($exist_prepared);
-        
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+        $exist_call = $wpdb->get_var($exist_prepared);        
         if ( $exist_call ) {            
             $processed_object_ids[$object_id] = $term_taxonomy_id;
             
         } else {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching 
             $result = $wpdb->insert($wpdb->term_relationships, $data, $format);
         }
         
@@ -389,9 +412,9 @@ class PrimeMoverUserQueries
        
         if ( ! $this->maybeDeleteTermAssociation($processed_object_ids, $object_id, $term_taxonomy_id) ) {            
             return false;
-        }        
-        
-        global $wpdb;        
+        }              
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching 
         return $wpdb->delete($wpdb->term_relationships, ['object_id' => $object_id, 'term_taxonomy_id' => $term_taxonomy_id], ['%d', '%d']);
     }
     
@@ -422,10 +445,12 @@ class PrimeMoverUserQueries
      */
     protected function getTermTaxonomyId($taxonomy = '', $offset = 0)
     {        
-        global $wpdb;
-        
+        $wpdb = $this->getSystemInitialization()->getWpdB();        
         $query = "SELECT term_taxonomy_id FROM {$wpdb->term_taxonomy} WHERE taxonomy = %s ORDER BY term_taxonomy_id ASC LIMIT %d, 1";
+        
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
         $prepared = $wpdb->prepare($query, $taxonomy, $offset);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
         $results = $wpdb->get_results($prepared, ARRAY_A);        
 
         return wp_list_pluck($results, 'term_taxonomy_id');      
@@ -439,10 +464,11 @@ class PrimeMoverUserQueries
      */
     protected function getUsersInTerms($term_taxonomy_id = 0, $offset = 0)
     {
-        global $wpdb;
-        
+        $wpdb = $this->getSystemInitialization()->getWpdB();        
         $query = "SELECT object_id FROM {$wpdb->term_relationships} WHERE term_taxonomy_id = %d ORDER BY object_id ASC LIMIT %d, 5";
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
         $prepared = $wpdb->prepare($query, $term_taxonomy_id, $offset);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
         $results = $wpdb->get_results($prepared, ARRAY_A);        
         
         return wp_list_pluck($results, 'object_id'); 
@@ -485,160 +511,54 @@ class PrimeMoverUserQueries
     } 
     
     /**
-     * Maybe save user taxonomy if its implemented
+     * Get system utilities
+     * @return \Codexonics\PrimeMoverFramework\utilities\PrimeMoverSystemUtilities
+     */
+    public function getSystemUtilities()
+    {
+        return $this->getCliArchiver()->getSystemChecks()->getSystemCheckUtilities()->getSystemUtilities();
+    }
+    
+    /**
+     * Set user taxonomy so it can be exported
      * @param boolean $single_site
      */
-    public function maybeSaveUserTaxonomy($single_site = false)
-    {
-        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+    public function maybeSaveUserTaxonomy()
+    {  
+        if (wp_doing_ajax() || wp_doing_cron()) {
             return;
         }
-        if ($this->maybeSkipUserTaxonomyInitialize($single_site)) {
-            return;
-        }        
+        
         $multisite = false;
         $current_blog_id = 0;
         if (is_multisite()) {
             $multisite = true;
             $current_blog_id = get_current_blog_id();
-        }        
-        if ( ! $current_blog_id && $multisite) {
+        }
+        
+        if (!$current_blog_id && $multisite) {
             return;
-        }        
-        if ($this->isHeadRequestInValid($single_site, $current_blog_id)) {
+        }    
+       
+        $this->getSystemFunctions()->switchToBlog($current_blog_id); 
+        if (!$this->getSystemInitialization()->isAdministrator(false)) {
+            $this->getSystemFunctions()->restoreCurrentBlog();
             return;
-        }        
-        $this->getSystemFunctions()->switchToBlog($current_blog_id);        
+        }             
+                        
         $taxonomies = get_object_taxonomies('user');
-        if ( ! is_array($taxonomies) || empty($taxonomies)) {
-            do_action('prime_mover_log_processed_events', 'No user taxonomy detected', $current_blog_id, 'export', __FUNCTION__, $this);
+        if ( !is_array($taxonomies) || empty($taxonomies)) {
             delete_option(self::PRIME_MOVER_USER_TAXONOMY_OPTION);
+            $this->getSystemFunctions()->restoreCurrentBlog();
             return;
         }
-        do_action('prime_mover_log_processed_events', 'User taxonomy detected, saving to dB: ', $current_blog_id, 'export', __FUNCTION__, $this);
-        do_action('prime_mover_log_processed_events', $taxonomies, $current_blog_id, 'export', __FUNCTION__, $this);
         
-        update_option(self::PRIME_MOVER_USER_TAXONOMY_OPTION, $taxonomies);
+        $this->getSystemFunctions()->updateBlogOption($current_blog_id, self::PRIME_MOVER_USER_TAXONOMY_OPTION, $taxonomies, false, '', true, true);        
+        do_action('prime_mover_do_anything_on_wp_loaded');
+        
         $this->getSystemFunctions()->restoreCurrentBlog();
-    }
-    
-    /**
-     * Checks if head request is valid
-     * @param boolean $single_site
-     * @param number $current_blog_id
-     * @return boolean
-     */
-    protected function isHeadRequestInValid($single_site = false, $current_blog_id = 0)
-    {
-        if ($single_site) {
-            return false;
-        }
+    }    
         
-        if ( ! is_multisite() || ! $current_blog_id) {
-            return false;
-        }
-             
-        $input_server = $this->getSystemInitialization()->getUserInput('server',
-            [
-                'HTTP_X_PRIME_MOVER_USERTAXONOMY' => FILTER_SANITIZE_STRING,
-                'REQUEST_METHOD' => FILTER_SANITIZE_STRING
-            ],
-            'initialize_usertaxonomy_subsite', '', 0, true, true
-            );       
-        
-        if ( ! $this->getSystemFunctions()->isHeadRequest($input_server) || empty($input_server['HTTP_X_PRIME_MOVER_USERTAXONOMY'] ) ) {
-            return true;
-        }
-        
-        $auth = $this->getSystemInitialization()->getAuthKey();
-        $url = get_blogaddress_by_id($current_blog_id);
-        $origin_signature = $auth . $url;
-        $computed = hash('sha512', $origin_signature);
-        
-        return $input_server['HTTP_X_PRIME_MOVER_USERTAXONOMY'] !== $computed;        
-    }
-    
-    /**
-     * Maybe skip user taxonomy initialize
-     * @param boolean $single_site
-     * @return boolean
-     */
-    protected function maybeSkipUserTaxonomyInitialize($single_site = false)
-    {
-        $current_filter = current_filter();
-        if ( ! is_multisite() && 'wp_loaded' === $current_filter) {
-            return true;
-        }
-        
-        if ( ! is_multisite() && ! $single_site ) {
-            return true;
-        }
-        
-        if (is_multisite() && is_main_site()) {
-            return true;
-        }
-        
-        return false;        
-    }
-    
-    /**
-     * Maybe initialize user taxonomies
-     * @param number $blogid_to_export
-     * @param array $ret
-     * @mainsitesupport_affected
-     */
-    public function maybeInitializeUserTaxonomies($blogid_to_export = 0, $ret = [])
-    {
-        if ( ! $blogid_to_export) {
-            return;
-        }
-        $blog_id = 0;
-        if (isset($ret['prime_mover_export_targetid']) ) {
-            $blog_id = $ret['prime_mover_export_targetid'];
-        }        
-        $blog_id = (int)$blog_id;                    
-        if (!empty($ret['prime_mover_export_type']) && 'single-site' === $this->getSystemFunctions()->generalizeExportTypeBasedOnGiven($ret)) {
-            return;
-        } 
-        
-        $this->getProgressHandlers()->updateTrackerProgress(esc_html__('Initializing taxonomy..', 'prime-mover'), 'export' );
-        if (is_multisite()) {
-            $cookies = [];
-            foreach ( $_COOKIE as $name => $value ) {
-                $cookies[] = new \WP_Http_Cookie( ['name' => $name, 'value' => $value] );
-            }
-            
-            $url = get_blogaddress_by_id($blogid_to_export );
-            if ( ! $url ) {
-                return;
-            }
-            do_action('prime_mover_log_processed_events', 'In multisite, calling head to initialize user taxonomies', $blogid_to_export, 'export', __FUNCTION__, $this);
-            
-            $params = $this->generateHeadParams($cookies, $url);
-            wp_remote_head($url, $params); 
-            
-        } else {
-            do_action('prime_mover_log_processed_events', 'In single site, initializing user taxonomies and saving to db', $blogid_to_export, 'export', __FUNCTION__, $this);
-            $this->maybeSaveUserTaxonomy(true);            
-        }               
-    }
-    
-    /**
-     * Generate head params
-     * @param array $cookies
-     * @param string $url
-     * @return []
-     */
-    protected function generateHeadParams($cookies = [], $url = '')
-    {
-        $params = ['reject_unsafe_urls' => false, 'sslverify' => false, 'cookies' => $cookies];
-        $auth = $this->getSystemInitialization()->getAuthKey();
-        $origin_signature = $auth . $url;
-        
-        $params['headers'] = ['X-Prime-Mover-UserTaxonomy'=> hash('sha512', $origin_signature)];
-        return $params;
-    }
-    
     /**
      * Maybe enable user import test mode
      * @param number $sleep
@@ -655,6 +575,30 @@ class PrimeMoverUserQueries
     }
     
     /**
+     * Bail out and return $ret array
+     * @param array $ret
+     * @param string $leftoff_identifier
+     * @param string $update_variable
+     * @param boolean $last_processor
+     * @param string $handle_unique_constraint
+     * @param string $table
+     * @param object $wpdb
+     * @param array $non_user_adjustment
+     * @param boolean $set_foreign_key_checks
+     * @return array
+     */
+    private function bailOutAndReturnRetArray($ret = [], $leftoff_identifier = '', $update_variable = '', $last_processor = false, 
+        $handle_unique_constraint = '', $table = '', $wpdb = null, $non_user_adjustment = [], $set_foreign_key_checks = false)
+    {       
+        $ret = $this->cleanUpRetArrayAfterCustomerIdProcessing($ret, $leftoff_identifier, $update_variable, $last_processor,
+            $handle_unique_constraint, $table, $wpdb, $non_user_adjustment, $set_foreign_key_checks);
+        
+        $this->getSystemFunctions()->restoreCurrentBlog();
+        
+        return $ret;
+    }
+    
+    /**
      * dB Update Helper
      * @param array $ret
      * @param string $table
@@ -667,33 +611,43 @@ class PrimeMoverUserQueries
      * @param number $start_time
      * @param boolean $last_processor
      * @param string $handle_unique_constraint
-     * @return array
+     * @param array $non_user_adjustment
+     * @param array $filter_clause
+     * @return array|boolean
      */
     public function dBCustomerUserIdsHelper($ret = [], $table = '', $blogid_to_import = 0, $leftoff_identifier = '', $primary_index = '', $column_strings = '',
-        $update_variable = '', $progress_identifier = '', $start_time = 0, $last_processor = false, $handle_unique_constraint = '')
+        $update_variable = '', $progress_identifier = '', $start_time = 0, $last_processor = false, $handle_unique_constraint = '', $non_user_adjustment = [], $filter_clause = [])
     {
-        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
-            return $ret;
-        }
+        $wpdb = $this->getSystemInitialization()->getWpdB();
         $this->getSystemFunctions()->switchToBlog($blogid_to_import);
         
-        global $wpdb;
-        $wpdb->flush();
-        if ($handle_unique_constraint) {
-            $this->dropIndexesConstraint($table, $wpdb, $handle_unique_constraint);
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return $this->bailOutAndReturnRetArray($ret, $leftoff_identifier, $update_variable, $last_processor, $handle_unique_constraint, $table, $wpdb, $non_user_adjustment);
         }
         
+        $wpdb->flush();
+        $set_foreign_key_checks = false;
+        if ($handle_unique_constraint) {
+            $set_foreign_key_checks = $this->dropIndexesConstraint($table, $wpdb, $handle_unique_constraint);
+        }        
         $table_exists = false;
-        if ($wpdb->get_var( "SHOW TABLES LIKE '{$wpdb->prefix}{$table}';")) {
+        $table_like = "{$wpdb->prefix}{$table}";
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+        $sql = $wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($table_like));
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+        if ($wpdb->get_var($sql)) {
             $table_exists = true;
         }
-       
+        
         if (!$table_exists) {
-            $this->getSystemFunctions()->restoreCurrentBlog();
-            return $ret;
+            do_action('prime_mover_log_processed_events', "$table TABLE DOES NOT EXIST - SKIPPING THIS USER ADJUSTMENT TABLE PROCESSING." , $blogid_to_import, 'import', __FUNCTION__, $this);
+            return $this->bailOutAndReturnRetArray($ret, $leftoff_identifier, $update_variable, $last_processor, $handle_unique_constraint, $table, $wpdb, $non_user_adjustment);
         }
         
-        $query = $this->seekCustomersToUpdateQuery($ret, $leftoff_identifier, $table, $primary_index, $column_strings);
+        $query = $this->seekCustomersToUpdateQuery($ret, $leftoff_identifier, $table, $primary_index, $column_strings, $non_user_adjustment, $filter_clause);
+        if (!$query) {
+            return $this->bailOutAndReturnRetArray($ret, $leftoff_identifier, $update_variable, $last_processor, $handle_unique_constraint, $table, $wpdb, $non_user_adjustment);
+        }        
         $customers_updated = 0;
         if (isset($ret[$update_variable])) {
             $customers_updated = $ret[$update_variable];
@@ -701,19 +655,27 @@ class PrimeMoverUserQueries
         
         $update_customers_progress = '';
         if ($customers_updated) {
+            /* translators: %d: Numerical count of database entities successfully updated with mapped user IDs so far */
             $update_customers_progress = sprintf(esc_html__('%d completed', 'prime-mover'), $customers_updated);
         }
         
-        $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Updating %s.. %s', 'prime-mover'), $progress_identifier, $update_customers_progress), 'import' );
+        /* translators: %1$s: Dynamically generated text description identifier labeling the target third-party table, %2$s: Dynamic localized runtime progress counter string indicating total completed records */
+        $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Updating %1$s.. %2$s', 'prime-mover'), $progress_identifier, $update_customers_progress), 'import' );
         $user_equivalence = $ret['user_equivalence'];
-        while ($results = $wpdb->get_results($query, ARRAY_A)) {
+        
+        $format = ARRAY_A;
+        if (is_array($non_user_adjustment) && !empty($non_user_adjustment['format'])) {
+            $format = $non_user_adjustment['format'];
+            $format = constant($format);
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+        while ($results = $wpdb->get_results($query, $format)) {
             if (empty($results)) {
                 break;
             } else {
-                $ret = $this->updateCustomerIds($results, $user_equivalence, $ret, $update_variable, $column_strings, $table, $leftoff_identifier);
-            }
-            
-            $query = $this->seekCustomersToUpdateQuery($ret, $leftoff_identifier, $table, $primary_index, $column_strings);
+                $ret = $this->updateCustomerIds($results, $user_equivalence, $ret, $update_variable, $column_strings, $table, $leftoff_identifier, $non_user_adjustment, $filter_clause, $set_foreign_key_checks);
+            }            
+            $query = $this->seekCustomersToUpdateQuery($ret, $leftoff_identifier, $table, $primary_index, $column_strings, $non_user_adjustment, $filter_clause);
             $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, __FUNCTION__);
             if ((microtime(true) - $start_time) > $retry_timeout) {
                 $this->getSystemFunctions()->restoreCurrentBlog();
@@ -722,26 +684,48 @@ class PrimeMoverUserQueries
                 $ret['prime_mover_thirdparty_processing_retry'] = true;
                 return $ret;
             }
-        }
-        
-        $ret = $this->cleanUpRetArrayAfterCustomerIdProcessing($ret, $leftoff_identifier, $update_variable, $last_processor, $handle_unique_constraint, $table, $wpdb);
-        $this->getSystemFunctions()->restoreCurrentBlog();
-        
-        return $ret;
-    }
+        }        
+        return $this->bailOutAndReturnRetArray($ret, $leftoff_identifier, $update_variable, $last_processor, $handle_unique_constraint, $table, $wpdb, $non_user_adjustment, $set_foreign_key_checks);
+    }    
     
-    /**
-     * Drop indexes constraint
-     * Must be done on switched tables
+        /**
+     * Drop indexes constraint or disable foreign key checks
      * @param string $table
      * @param wpdb $wpdb
      * @param string $index
+     * @return boolean
      */
-    protected function dropIndexesConstraint($table = '', wpdb $wpdb, $index = '')
+    protected function dropIndexesConstraint($table = '', $wpdb = null, $index = '')
     {
-        $wpdb->query("ALTER TABLE {$wpdb->prefix}{$table} DROP INDEX {$index}");
+        if (1 === $this->indexExists($table, $wpdb, $index)) {
+            $tbl = "{$wpdb->prefix}{$table}";
+            /* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.SchemaChange */
+            $wpdb->query("ALTER TABLE `{$tbl}` DROP INDEX {$index}");
+            /* phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.SchemaChange */
+            return false;
+        } else {
+            /* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching */
+            $wpdb->query("SET FOREIGN_KEY_CHECKS=0");
+            /* phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching */
+            return true;
+        }
     }
 
+    /**
+     * Check if index key exists before dropping and adding the constraint
+     * @param string $table
+     * @param wpdb $wpdb
+     * @param string $index
+     * @return number|boolean
+     */
+    protected function indexExists($table = '', $wpdb = null, $index = '')
+    {
+        $tbl = "{$wpdb->prefix}{$table}";   
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+        $res = $wpdb->query($wpdb->prepare("SHOW KEYS FROM `{$tbl}` WHERE Key_name=%s", $index));
+        return $res;
+    }
+    
     /**
      * Query customers to update using MySQL seek method for faster performance
      * @param array $ret
@@ -749,93 +733,222 @@ class PrimeMoverUserQueries
      * @param string $table
      * @param string $primary_index
      * @param string $column_strings
-     * @return string
+     * @param array $non_user_adjustment
+     * @param array $filter_clause
+     * @return mixed|NULL|array|string
      */
-    protected function seekCustomersToUpdateQuery($ret = [], $leftoff_identifier = '', $table = '', $primary_index = '', $column_strings = '')
+    protected function seekCustomersToUpdateQuery($ret = [], $leftoff_identifier = '', $table = '', $primary_index = '', $column_strings = '', $non_user_adjustment = [], $filter_clause = [])
     {
-        global $wpdb;
-        $where = 'WHERE user_id IS NOT NULL';
+        $query = '';                
+        if (!empty($non_user_adjustment)) {
+            $query = apply_filters('prime_mover_non_user_adjustment_select_query', '', $ret, $leftoff_identifier, $table, $primary_index, $column_strings);            
+        } 
+        
+        if ($query) {
+            return $query;
+        }
+                
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        $user_id_column = $this->parsePrimaryIndexUserColumns($column_strings, 'user');
+        $where = "WHERE {$user_id_column} IS NOT NULL";
         
         $left_off = 0;
         if (isset($ret[$leftoff_identifier])) {
             $left_off = $ret[$leftoff_identifier];
-        }
-        
+        }        
         if ($left_off) {
+            // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
             $where .= $wpdb->prepare(" AND {$primary_index} < %d", $left_off);
+        }        
+        if (is_array($filter_clause) && isset($filter_clause['where_clause']) && is_array($filter_clause['where_clause']) && !empty($filter_clause['where_clause'])) {
+            $where_clause = $filter_clause['where_clause'];
+            $where .= " AND (";
+            foreach ($where_clause as $clause) {
+                if (is_array($clause) && !empty($clause['field']) && !empty($clause['value'])) {
+                    $field = $clause['field'];
+                    $value = $clause['value'];
+                    $condition = '';
+                    if (!empty($clause['condition']) && in_array($clause['condition'], ['OR', 'AND'], true)) {
+                        $condition = $clause['condition'];
+                    }
+                    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                    $where .= $wpdb->prepare("{$field} = %s", $value);
+                    if ($condition) {
+                        $where .= " {$condition} ";
+                    }
+                }
+            }
+            $where .= " )";
+        }
+        // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $orderby = $wpdb->prepare("ORDER BY {$primary_index} DESC LIMIT %d", PRIME_MOVER_CUSTOMER_LOOKUP_LIMIT); 
+        $tbl = "{$wpdb->prefix}{$table}";
+        return "SELECT {$column_strings} FROM `{$tbl}` {$where} {$orderby}";                
+    } 
+    
+    /**
+     * Parse primary index user columns
+     * @param string $column_strings
+     * @param string $res_mode
+     * @return array
+     */
+    public function parsePrimaryIndexUserColumns($column_strings = '', $res_mode = 'array')
+    {
+        $column_names = array_map('trim', explode("," , $column_strings));
+        list($primary_index, $user_id_column) = $column_names;
+                
+        if ('pri' === $res_mode) {
+            return $primary_index;
         }
         
-        $orderby = $wpdb->prepare("ORDER BY {$primary_index} DESC LIMIT %d", PRIME_MOVER_CUSTOMER_LOOKUP_LIMIT);
+        if ('user' === $res_mode) {
+            return $user_id_column;
+        }
         
-        return "SELECT {$column_strings} FROM {$wpdb->prefix}{$table} {$where} {$orderby}";
-    } 
+        return $column_names;        
+    }
     
     /**
      * Update customer IDs to migrated user IDs
      * @param array $results
-     * @param SplFixedArray $user_equivalence
+     * @param mixed $user_equivalence
      * @param array $ret
      * @param string $update_variable
      * @param string $column_strings
      * @param string $table
      * @param string $leftoff_identifier
+     * @param array $non_user_adjustment
+     * @param array $filter_clause
+     * @param boolean $set_foreign_key_checks
      * @return array
      */
-    protected function updateCustomerIds($results = [], SplFixedArray $user_equivalence, $ret = [], $update_variable = '', $column_strings = '',
-        $table = '', $leftoff_identifier = '')
+    protected function updateCustomerIds($results = [], $user_equivalence = null, $ret = [], $update_variable = '', $column_strings = '',
+        $table = '', $leftoff_identifier = '', $non_user_adjustment = [], $filter_clause = [], $set_foreign_key_checks = false)
     {
         if (empty($results)) {
             return;
         }
+                
         $customers_updated = 0;
         if (isset($ret[$update_variable])) {
             $customers_updated = (int)$ret[$update_variable];
         }
         
-        $column_names = array_map('trim', explode("," , $column_strings));
-        list($primary_index, $user_id_column) = $column_names;
-        
+        list($primary_index, $user_id_column) = $this->parsePrimaryIndexUserColumns($column_strings);        
         $primary_index_id = 0;
-        foreach ($results as $result) {
-            if (!isset($result[$primary_index]) || !isset($result[$user_id_column])) {
-                continue;
-            }
+        $processing_serialized = $this->isSerialized($filter_clause);
+       
+        $processing_non_user_adjustment = false;
+        if (!empty($non_user_adjustment)) {
+            $processing_non_user_adjustment = true;
+        }
+        
+        foreach ($results as $result) {            
+            $this->maybeEnableUserImportExportTestMode(PRIME_MOVER_USER_ADJUSTMENT_TEST_DELAY, false);             
+            if ($processing_non_user_adjustment) {             
+                $validated = $this->validateResultFormat($result, $user_id_column, $primary_index);
+                if (is_bool($validated) && false === $validated) {
+                    continue;
+                }
+                
+                list($primary_index_id, $value) = $this->validateResultFormat($result, $user_id_column, $primary_index);
+                $primary_index_id = apply_filters('prime_mover_non_user_adjustment_update_data', $primary_index_id, $value, $table, $primary_index, $user_id_column, $leftoff_identifier, $ret, $filter_clause);                
+                
+            } else {
+                
+                if (!isset($result[$primary_index]) || !isset($result[$user_id_column])) {
+                    continue;
+                }
+                
+                $primary_index_id = (int)$result[$primary_index];
+                if (!$primary_index_id) {
+                    continue;
+                }
+                
+                $migrated_user_id = 0;
+                if ($processing_serialized) {
+                    $migrated_user_id = apply_filters('prime_mover_process_serialized_data_user_adjustment', $migrated_user_id , $result, $user_equivalence, $update_variable);     
+                    
+                } else {                 
+                    $user_id = (int)$result[$user_id_column];
+                    if (!$user_id) {
+                        continue;
+                    }
+                    
+                    if (!isset($user_equivalence[$user_id])) {
+                        continue;
+                    }
+                    
+                    $migrated_user_id = (int)$user_equivalence[$user_id];
+                    if (!$migrated_user_id) {
+                        continue;
+                    }
+                    
+                    if ($migrated_user_id === $user_id) {
+                        continue;
+                    }                    
+                }
+                
+                if (!$migrated_user_id) {
+                    continue;
+                }
+               
+                $primary_index_id = $this->updateCustomerUserIdBySQL($primary_index_id, $migrated_user_id, $table, $primary_index, $user_id_column, '', $processing_serialized, $set_foreign_key_checks, $user_id);                
+            }   
             
-            $primary_index_id = (int)$result[$primary_index];
-            $user_id = (int)$result[$user_id_column];
-            
-            if (!$primary_index_id || !$user_id) {
-                continue;
-            }
-            
-            if (!isset($user_equivalence[$user_id])) {
-                continue;
-            }
-            
-            $migrated_user_id = (int)$user_equivalence[$user_id];
-            if (!$migrated_user_id) {
-                continue;
-            }
-            
-            if ($migrated_user_id === $user_id) {
-                continue;
-            }
-            
-            $this->maybeEnableUserImportExportTestMode(3, false);
-            $primary_index_id = $this->updateCustomerUserIdBySQL($primary_index_id, $migrated_user_id, $table, $primary_index, $user_id_column);
-            if ( ! is_wp_error($primary_index_id) || !$primary_index_id) {
+            if (!is_wp_error($primary_index_id) || !$primary_index_id) {
                 $customers_updated++;
             }
         }
         
-        if ($primary_index_id) {
+        if ($primary_index_id) {            
             $ret[$leftoff_identifier] = $primary_index_id;
         }
         
-        $ret[$update_variable] = $customers_updated;
+        $ret[$update_variable] = $customers_updated;        
         return $ret;
     }
 
+    /**
+     * Valdate result format
+     * Returns false if data is invalid
+     * Otherwise return validated data (which could either be an array or object)
+     * 
+     * @param mixed $result
+     * @param mixed $user_id_column
+     * @param mixed $primary_index
+     * @return array| boolean
+     */
+    protected function validateResultFormat($result, $user_id_column, $primary_index)
+    {        
+        
+        if (is_object($result) && isset($result->{$primary_index}) && isset($result->{$user_id_column})) {
+            $primary_index_id = $result->{$primary_index};
+            $value = $result->{$user_id_column};
+        }
+        
+        if (is_array($result) && isset($result[$primary_index]) && isset($result[$user_id_column])) {
+            $primary_index_id = $result[$primary_index];
+            $value = $result[$user_id_column];
+        }      
+        
+        if (!$primary_index_id || !$value) {
+            return false;
+        }      
+        return [$primary_index_id, $value];           
+    }
+    
+    /**
+     * Checks if the callback is meant to process serialized data
+     * This does not check if data is actually serialized.
+     * @param array $filter_clause
+     * @return boolean
+     */
+    protected function isSerialized($filter_clause = [])
+    {
+        return (isset($filter_clause['is_serialized']) && true === $filter_clause['is_serialized']);
+    }
+    
     /**
      * Update migrated customer user ID via SQL for best performance
      * @param number $primary_index_id
@@ -843,19 +956,51 @@ class PrimeMoverUserQueries
      * @param string $table
      * @param string $primary_index
      * @param string $user_id_column
+     * @param string $query
+     * @param boolean $is_serialized
+     * @param boolean $set_foreign_key_checks
+     * @param number $user_id
      * @return \WP_Error|number
      */
-    private function updateCustomerUserIdBySQL($primary_index_id = 0, $migrated_user_id = 0, $table = '', $primary_index = '', $user_id_column = '')
-    {
-        global $wpdb;
-        $prep = $wpdb->prepare("
-            UPDATE {$wpdb->prefix}{$table}
-            SET {$user_id_column} = %d
-            WHERE {$primary_index} = %d",
-            $migrated_user_id, $primary_index_id
-        );
-        
-        $res = $wpdb->query($prep);
+    public function updateCustomerUserIdBySQL($primary_index_id = 0, $migrated_user_id = 0, $table = '', $primary_index = '', $user_id_column = '', 
+        $query = '', $is_serialized = false, $set_foreign_key_checks = false, $user_id = 0)
+    {        
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        $tbl = "{$wpdb->prefix}{$table}";
+        if (!$query && $is_serialized && is_string($migrated_user_id)) { 
+            // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $query = $wpdb->prepare("
+                   UPDATE `{$tbl}`
+                   SET {$user_id_column} = %s
+                   WHERE {$primary_index} = %d",
+                   $migrated_user_id, $primary_index_id
+            );  
+            // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        }         
+        if (!$query) {
+            if ($set_foreign_key_checks && $user_id) {
+                // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                $query = $wpdb->prepare("
+                   UPDATE `{$tbl}`
+                   SET {$user_id_column} = %d
+                   WHERE {$primary_index} = %d AND {$user_id_column} = %d",
+                   $migrated_user_id, $primary_index_id, $user_id
+                ); 
+                // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            } else {
+                // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                $query = $wpdb->prepare("
+                   UPDATE `{$tbl}`
+                   SET {$user_id_column} = %d
+                   WHERE {$primary_index} = %d",
+                   $migrated_user_id, $primary_index_id
+                ); 
+                // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            }
+            
+        }        
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+        $res = $wpdb->query($query);
         if (false === $res) {
             return new WP_Error('update_author_error', esc_html__( 'Error updating author', 'prime-mover'));
         }
@@ -872,10 +1017,12 @@ class PrimeMoverUserQueries
      * @param string $handle_unique_constraint
      * @param string $table
      * @param wpdb $wpdb
+     * @param array $non_user_adjustment
+     * @param boolean $set_foreign_key_checks
      * @return array
      */
     protected function cleanUpRetArrayAfterCustomerIdProcessing($ret = [], $leftoff_identifier = '', $update_variable = '',
-        $last_processor = false, $handle_unique_constraint = '', $table = '', wpdb $wpdb)
+        $last_processor = false, $handle_unique_constraint = '', $table = '', $wpdb = null, $non_user_adjustment = [], $set_foreign_key_checks = false)
     {
         if (isset($ret[$leftoff_identifier])) {
             unset($ret[$leftoff_identifier]);
@@ -893,14 +1040,13 @@ class PrimeMoverUserQueries
             unset($ret['prime_mover_thirdparty_processing_retry']);
         }
         
-        if ($last_processor) {
+        if ($last_processor && empty($non_user_adjustment)) {
             $this->invalidateReportCacheAfterMigration();
         }
         
         if ($handle_unique_constraint) {
-            $this->enForceIndexesConstraint($table, $wpdb, $handle_unique_constraint);
-        }
-        
+            $this->enForceIndexesConstraint($table, $wpdb, $handle_unique_constraint, $set_foreign_key_checks);
+        }        
         return $ret;
     }
     
@@ -910,8 +1056,7 @@ class PrimeMoverUserQueries
     protected function invalidateReportCacheAfterMigration()
     {
         $transient_name  = 'woocommerce_reports-transient-version';
-        $transient_value = (string) time();
-        
+        $transient_value = (string) time();        
         set_transient($transient_name, $transient_value);
     }
     
@@ -921,28 +1066,50 @@ class PrimeMoverUserQueries
      * @param string $table
      * @param wpdb $wpdb
      * @param string $index
+     * @param boolean $set_foreign_key_checks
      */
-    protected function enForceIndexesConstraint($table = '', wpdb $wpdb, $index = '')
+    protected function enForceIndexesConstraint($table = '', $wpdb = null, $index = '', $set_foreign_key_checks = false)
     {
-        $wpdb->query("ALTER TABLE {$wpdb->prefix}{$table} ADD CONSTRAINT {$index} UNIQUE ({$index})");
+        if ($set_foreign_key_checks) {
+            /* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching */
+            $wpdb->query("SET FOREIGN_KEY_CHECKS=1");
+            /* phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching */
+        } else if (0 === $this->indexExists($table, $wpdb, $index)) {
+            $tbl = "{$wpdb->prefix}{$table}";
+            /* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.SchemaChange */
+            $wpdb->query("ALTER TABLE `{$tbl}` ADD CONSTRAINT {$index} UNIQUE ({$index})");
+            /* phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter, WordPress.DB.DirectDatabaseQuery.SchemaChange */
+        }
     }
     
     /**
      * Do flexible validation, if requisites not meet this returns $ret array
-     * Otherwise return false.
+     * Otherwise return false, which by default enables user equivalence check.
+     * IMPORTANT: Call this public method directly if you want to set $user_equivalence_check to FALSE.
      * @param array $ret
      * @param number $blogid_to_import
-     * @param string $target_plugin
+     * @param array $target_plugin
+     * @param boolean $user_equivalence_check
      * @return string|boolean
      */
-    public function maybeRequisitesNotMeetForAdjustment($ret = [], $blogid_to_import = 0, $target_plugin = '')
+    public function maybeRequisitesNotMeetForAdjustment($ret = [], $blogid_to_import = 0, $target_plugin = [], $user_equivalence_check = true)
     {
         if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             $ret['error'] = esc_html__('Unauthorized', 'prime-mover');
             return $ret;
         }
         
-        if (!isset($ret['imported_package_footprint']['plugins'][$target_plugin])) {
+        $valid_target_plugin = false;
+        if (is_string($target_plugin) || is_array($target_plugin)) {
+            $valid_target_plugin = true;
+        }
+        
+        if (!$valid_target_plugin) {
+            return $ret;
+        }
+        
+        $exists = $this->getSystemUtilities()->isTargetPluginExistsInFootPrint($target_plugin, $ret);        
+        if (empty($exists)) {
             return $ret;
         }
         
@@ -955,11 +1122,72 @@ class PrimeMoverUserQueries
             $mismatch_count = $ret['user_mismatch_count'];
         }
         
-        if (!$mismatch_count ) {
-            do_action('prime_mover_log_processed_events', "Post mismatch count is zero, skipping WC customer lookup update.", $blogid_to_import, 'import', __FUNCTION__, $this);
+        if (!$mismatch_count && $user_equivalence_check) {
+            do_action('prime_mover_log_processed_events', "User equivalence check enabled - but post mismatch count is zero, skipping third party processing user update.", $blogid_to_import, 'import', __FUNCTION__, $this);
             return $ret;
         }
         
         return false;
+    }
+    
+    /**
+     * Insert user to database
+     * @param array $userdata
+     * @param number $source_user_id
+     * @return number|WP_Error
+     */
+    public function insertUser($userdata = [], $source_user_id = 0)
+    {        
+        $filter_enable = true;
+        if ($this->userIdExists($source_user_id)) {
+            $filter_enable = false;
+        }        
+        
+        if ($filter_enable && defined('PRIME_MOVER_FORCE_NATIVE_USER_INSERT') && true === PRIME_MOVER_FORCE_NATIVE_USER_INSERT) {
+            $filter_enable = false;
+        }
+        
+        if ($filter_enable) {
+            $this->setUserId($source_user_id);
+            add_filter('query', [$this, 'maybePreserveUserId'], 0, 1);
+        }      
+        
+        $user_id_updated = wp_insert_user($userdata);
+        
+        if ($filter_enable) {            
+            remove_filter('query', [$this, 'maybePreserveUserId'], 0, 1);
+            $this->setUserId(0);
+        }
+        
+        return $user_id_updated;
+    }
+    
+    /**
+     * Checks if user ID exists in database
+     * @param number $id
+     * @return WP_User|boolean
+     */
+    public function userIdExists($id = 0)
+    {
+        return get_user_by('ID', $id);
+    }
+    
+    /**
+     * Maybe preserve user IDs
+     * @param string $query
+     * @return string
+     */
+    public function maybePreserveUserId($query = '')
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return $query;
+        }
+        
+        $target_user_id = $this->getUserId();
+        if (!$target_user_id) {
+            return $query;
+        }
+        
+        return $this->getSystemUtilities()->filterIdToTargetInQuery($query, 'users', 'ID', $target_user_id);
     }
 }

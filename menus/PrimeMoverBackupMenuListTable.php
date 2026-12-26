@@ -13,6 +13,7 @@ namespace Codexonics\PrimeMoverFramework\menus;
 
 use WP_List_Table;
 use Codexonics\PrimeMoverFramework\classes\PrimeMover;
+use Freemius;
 
 /**
  * Prime Mover Backups List Table
@@ -30,6 +31,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     private $sites_with_backups;
     private $backup_utilities;
     private $openssl_utilities;
+    private $master_notes;
     
     /**
      * Initialize hooks
@@ -73,6 +75,15 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     public function getSystemAuthorization()
     {
         return $this->getPrimeMover()->getSystemAuthorization();
+    }
+    
+    /**
+     * Get Freemius
+     * @return Freemius
+     */
+    public function getFreemius()
+    {
+        return $this->getSystemAuthorization()->getFreemius();    
     }
     
     /**
@@ -155,6 +166,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         $this->sites_with_backups = $sites_with_backups;
         $this->backup_utilities = $utilities['backup_utilities'];
         $this->openssl_utilities = $utilities['openssl_utilities'];
+        $this->master_notes = [];
         
         parent::__construct( [
             'singular'  => 'prime_mover_backup',     
@@ -163,6 +175,24 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         ] );        
     }    
  
+    /**
+     * Get master notes
+     * @return array
+     */
+    public function getMasterNotes()
+    {
+        return $this->master_notes;
+    }
+    
+    /**
+     * Set master notes
+     * @param array $notes
+     */
+    public function setMasterNotes($notes = [])
+    {
+        $this->master_notes = $notes;
+    }
+    
     /**
      * Get backup utilities
      */
@@ -178,7 +208,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenuListTable::itShowsNoItems()
      */
     public function no_items() {
-        _e( 'No packages found.' );
+        esc_html_e( 'No packages found.', 'prime-mover' );        
     }
     
     /**
@@ -190,8 +220,8 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     public function column_default($item, $column_name)
     {
         switch($column_name){
-            default:
-                return print_r($item,true);
+            default:                
+                return prime_mover_print_dbg($item);
         }
     }    
     
@@ -204,12 +234,12 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      */
     public function column_package_name($item)
     {        
-        return $item['package_name'];
-    }  
+        return esc_html($item['package_name']);
+    }   
     
     public function column_target_blog_id($item)
     {
-        return $item['target_blog_id'];
+        return esc_html($item['target_blog_id']);
     }
     
     /**
@@ -217,7 +247,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      */
     public function column_site_title($item)
     {
-        return $item['site_title'];
+        return esc_html($item['site_title']);
     }
     
     /**
@@ -225,7 +255,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      */
     public function column_package_type($item) 
     {
-        return strtoupper($item['package_type']);
+        return esc_html(strtoupper($item['package_type']));
     }    
     
     /**
@@ -233,7 +263,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      */
     public function column_package_mode($item) 
     {
-        return $item['package_mode'];
+        return esc_html($item['package_mode']);
     }
     
     /**
@@ -241,7 +271,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      */
     public function column_date_created($item) 
     {
-        return $item['date_created'];
+        return esc_html($item['date_created']);
     }
     
     /**
@@ -249,7 +279,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      */
     public function column_package_size($item) 
     {
-        return $item['package_size'];
+        return esc_html($item['package_size']);
     }    
     
     /**
@@ -266,7 +296,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     public function column_include_users($item)
     {
         if (isset($item['include_users'])) {
-            return $item['include_users'];
+            return esc_html($item['include_users']);
         } else {
             return '---';    
         }        
@@ -286,6 +316,57 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             esc_attr__('Download this package to your Desktop', 'prime-mover') . '">' . esc_html__('Download', 'prime-mover') . '</a>';        
     }
 
+    /**
+     * Output package notes
+     * @return string
+     */
+    public function column_package_notes($item)
+    {
+        $sanitized_package_name = '';
+        $blog_id = $this->getBlogId();
+        
+        if (isset($item['sanitized_package_name'])) {
+            $sanitized_package_name = $item['sanitized_package_name'];
+        }
+        
+        $sanitized_package_name = trim($sanitized_package_name);        
+        return '<div class="prime-mover-package-notes" data-blog-id="' . $blog_id . '" data-package-id="' . esc_attr($sanitized_package_name) . '">' . $this->getBackupNotesPerPackage($blog_id, $sanitized_package_name) . '</div>';               
+    } 
+
+    /**
+     * Get backup notes per package
+     * @param number $blog_id
+     * @param string $sanitized_package_name
+     * @return string
+     */
+    private function getBackupNotesPerPackage($blog_id = 0, $sanitized_package_name = '')
+    {
+        $notes = $this->getNotesdB($blog_id, $sanitized_package_name);
+        $notes = trim($notes);
+        if (!empty($notes)) {
+            return esc_html($notes) . ' <span class="dashicons dashicons-edit prime-mover-edit-icon" title="' . esc_attr__('Edit note', 'prime-mover') . '"></span>';
+        }
+        
+        return '<button type="button" title="' . esc_attr($this->getCustomNotesDescription()) . '" class="button-link prime-mover-add-note-btn">' .
+            '<span class="dashicons dashicons-edit prime-mover-add-note-icon"></span>' .
+            '<span class="prime-mover-add-note-text">' . esc_html__('Add note', 'prime-mover') . '</span>' .
+            '</button>';
+    }
+    
+    /**
+     * Get the note text value of the package given it's blog ID and package ID
+     * @param number $blog_id
+     * @param string $package_id
+     * @return string
+     */
+    private function getNotesdB($blog_id = 0, $package_id = '')
+    {
+        $blog_id = absint($blog_id);
+        $master_notes = $this->getMasterNotes();
+        
+        return isset($master_notes[$blog_id][$package_id]) ? $master_notes[$blog_id][$package_id] : '';
+    }
+    
     /**
      * Get migrate site URL to copy to clipboard
      * @param array $item
@@ -320,10 +401,10 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
                 <a href="<?php echo esc_url($item['download_url'])?>" aria-label="Download"><?php esc_html_e('Download', 'prime-mover'); ?></a> |
             </span>
             <span class="prime-mover-blog-id-row-action" id="js-prime-mover-blog-id-row-action">
-                <?php esc_html_e('Blog ID', 'prime-mover'); ?> : <?php echo $item['target_blog_id']; ?> | 
+                <?php esc_html_e('Blog ID', 'prime-mover'); ?> : <?php echo esc_html($item['target_blog_id']); ?> | 
             </span>            
             <span class="prime-mover-encryption-row-action" id="js-prime-mover-encryption-row-action">
-                <?php esc_html_e('Encrypted', 'prime-mover'); ?> : <?php echo $item['encryption_status']; ?> |
+                <?php esc_html_e('Encrypted', 'prime-mover'); ?> : <?php echo esc_html($item['encryption_status']); ?> |
             </span>
         </div>
         <button type="button" class="toggle-row"><span class="screen-reader-text"><?php esc_html_e( 'Show more details', 'prime-mover' ) ?></span></button>
@@ -337,11 +418,11 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      * @see WP_List_Table::column_cb()
      */
     public function column_cb($item)
-    {
+    {        
         return sprintf(
             '<input type="checkbox" name="%1$s[]" value="%2$s" />',
              $this->_args['singular'],  
-             $item['package_filepath']                
+            $item['package_filepath']
             );
     }    
   
@@ -355,6 +436,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         $columns = [
             'cb'        => '<input type="checkbox" />',             
             'package_name' => esc_html__('Package name', 'prime-mover'),
+            'package_notes' => esc_html__('Notes', 'prime-mover'),
             'package_type' => esc_html__('Package type', 'prime-mover'),
             'target_blog_id' => esc_html__('Target blog ID', 'prime-mover'),
             'package_mode' => esc_html__('Package mode', 'prime-mover'),            
@@ -377,6 +459,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     {
         return [            
             'package_name' => __('File name of the package.', 'prime-mover'),
+            'package_notes' => $this->getCustomNotesDescription(),
             'package_type' => __('This is MULTISITE if package targets multisite or SINGLE-SITE if package targets WordPress single site.', 'prime-mover'),
             'target_blog_id' => __("This is the target subsite blog ID for a MULTISITE package. This is always '1' for a SINGLE SITE or if it's a MULTISITE MAIN SITE.", 'prime-mover'),
             'package_mode' => __('This describes what is included in the package.', 'prime-mover'),            
@@ -385,8 +468,18 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             'package_size' => __('This is the size of the package.', 'prime-mover'),
             'include_users' => __('By default, users are included in the package.', 'prime-mover'),
             'restore_backup' => __('Restore this package to this site.', 'prime-mover'),
+            'migrate' => __('Migrate package to target site via remote URL migration. This feature requires a PRO version on the target site.', 'prime-mover'),
             'download' => __('Download this package to your Desktop. You can also download using cPanel and FTP by going to the current site package path.', 'prime-mover')
         ];
+    }
+    
+    /**
+     * Get custom notes description
+     * @return string
+     */
+    private function getCustomNotesDescription()
+    {
+        return __('Add custom notes to document details for this backup or migration package.', 'prime-mover');
     }
     
     /**
@@ -440,7 +533,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         $input_data =  $this->getSystemInitialization()->getUserInput('get', 
             [
                 'prime_mover_backup' => [
-                'filter' => FILTER_SANITIZE_STRING,
+                'filter' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
                 'flags'  => FILTER_REQUIRE_ARRAY,
             ]
             ], 'prime_mover_backups', '', $blog_id, true, true);
@@ -448,15 +541,18 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         if (empty($input_data['prime_mover_backup']) || ! is_array($input_data['prime_mover_backup'])) {
             return;
         }   
+        
         $deleted = [];
-        $blog_id = $this->getBlogId();
+        $blog_id = $this->getBlogId();        
         foreach ($input_data['prime_mover_backup'] as $backup) {
+            
+            $backup = $this->getPrimeMover()->getSystemFunctions()->computeDynamicPathsPreviewDomains($backup, $blog_id);            
             $delete_result = $this->getPrimeMover()->getSystemFunctions()->primeMoverDoDelete($backup);           
             if ($delete_result) {
                 $deleted[] = $backup;
                 $this->getSystemUtilities()->cleanOptionsRelatedToThisBackup($backup, $blog_id);
             }
-            do_action('prime_mover_after_singlezipfile_delete', $blog_id);
+            do_action('prime_mover_after_singlezipfile_delete', $blog_id, basename($backup));
         }
         
         if ( ! empty($deleted) ) {
@@ -470,7 +566,7 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
      */
     protected function isDeletingAuthorized()
     {        
-        $input = $this->getSystemInitialization()->getUserInput('get', ['_wpnonce' => FILTER_SANITIZE_STRING], 'prime_mover_backups');
+        $input = $this->getSystemInitialization()->getUserInput('get', ['_wpnonce' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter()], 'prime_mover_backups');
         return ('delete' === $this->current_action() && $this->getSystemAuthorization()->isUserAuthorized() && isset($input['_wpnonce']) && 
             $this->getPrimeMover()->getSystemFunctions()->primeMoverVerifyNonce($input['_wpnonce'], 'bulk-prime_mover_backups', true));
     }
@@ -482,12 +578,12 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     { 
     ?>	
     	<div class="notice notice-success is-dismissible">
-    		<p><?php _e('Successfully deleted the following backups', 'prime-mover'); ?>: </p>
+    		<p><?php esc_html_e('Successfully deleted the following backups', 'prime-mover'); ?>: </p>
     		<ul class="ul-disc">
     		<?php 
     		foreach ($backups as $backup) {
     		?>    
-    		    <li><?php echo $backup;?></li>
+    		    <li><?php echo esc_html($backup);?></li>
     		<?php 
     		}
     		?>
@@ -506,51 +602,22 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         if ('bottom' === $which) {
             return;    
         }
-        $this->displayMultisiteBlogIdSelectors();
+        
+        $blog_ids = $this->getSitesWithBackups();
+        $queried_id = $this->getBlogId();
+        
+        $this->displayMultisiteBlogIdSelectors($blog_ids, $queried_id);
         do_action('prime_mover_do_extra_tablenav');
     }
   
     /**
      * Display multisite blog ID selectors
      */
-    protected function displayMultisiteBlogIdSelectors()
+    protected function displayMultisiteBlogIdSelectors($blog_ids = [], $queried_id = 0)
     {
-        if ( ! is_multisite() ) {
-            return;
-        }
-        $blog_ids = $this->getSitesWithBackups();
-        $queried_id = $this->getBlogId();
-        ?>
-        <p class="prime-mover-backup-menu-site-selection"><label><span><?php esc_html_e("Select or Enter a blog ID", 'prime-mover');?></span></label>
-        <?php if ( ! $this->isSafari()) { ?>
-        <span class="myarrow">
-        <?php } ?>
-        <input class="prime-mover-site-selector js-prime-mover-site-selector" list="prime-mover-backups-datalist" size="12" value="<?php echo esc_attr($queried_id); ?>" name="prime-mover-select-blog-to-query" />
-        <?php if ( ! $this->isSafari()) { ?>
-        </span>
-        <?php } ?>
-        <datalist id ="prime-mover-backups-datalist" >
-            <?php 
-            foreach ($blog_ids as $blog_id) {
-            ?>
-                <option value="<?php echo esc_attr($blog_id);?>"><?php echo $blog_id; ?></option>  
-            <?php   
-            }
-            ?>
-        </datalist>
-        <button class="button js-prime-mover-clear-site prime-mover-clear-site" type="button"><?php esc_html_e('Clear value to select new site', 'prime-mover'); ?></button></p>
-    <?php       
+        $this->getSystemUtilities()->displayMultisiteBlogIdSelectors($blog_ids, $queried_id);
     }
-    
-    /**
-     * Check if Safari
-     * @return boolean
-     */
-    private function isSafari()
-    {
-        return (isset($_SERVER['HTTP_USER_AGENT']) && false !== stripos( $_SERVER['HTTP_USER_AGENT'], 'Safari' ) && false === stripos( $_SERVER['HTTP_USER_AGENT'], 'Chrome'));      
-    }
-    
+        
     /**
      * Get blog ID
      * @return number
@@ -673,14 +740,17 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             
             if (isset($backup_meta['include_users'])) {
                 $backup_array['include_users'] = $backup_meta['include_users'];
-            }            
+            } 
+            
             $formatted[] = $backup_array;
         }
+       
+        $this->getBackupUtilities()->updateValidatedBackupsArrayInDb($formatted, $current_backup_hash, $option_name, $blog_id, $backups_hash_db);        
+        do_action('prime_mover_after_packages_update', $backups, $refresh, $blog_id, $current_backup_hash);
         
-        $this->getBackupUtilities()->updateValidatedBackupsArrayInDb($formatted, $current_backup_hash, $option_name, $blog_id, $backups_hash_db);
         return $formatted;
     }
-        
+    
     /**
      * Get encryption text
      * @param string|boolean $encryption_status
@@ -761,16 +831,19 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         if (!is_multisite() && 'single-site' === $package_type && false === apply_filters('prime_mover_is_loggedin_customer', false)) {            
             list($url, $class, $note, $link_text, $link_active) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath, $encryption_status);
             
-        } elseif (!is_multisite() && 'multisite' === $package_type) {           
-            $note = sprintf(esc_html__('You cannot restore a %s package to a %s configuration.', 'prime-mover'), $package_type, $this->getCurrentSiteType());
+        } elseif (!is_multisite() && 'multisite' === $package_type) {
+            /* translators: %1$s: Package type, %2$s: Site type */
+            $note = sprintf(esc_html__('You cannot restore a %1$s package to a %2$s configuration.', 'prime-mover'), $package_type, $this->getCurrentSiteType());
             
         } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id === $blog_id && false === apply_filters('prime_mover_is_loggedin_customer', false)) {            
             list($url, $class, $note, $link_text, $link_active) = $this->restoreFreeBackupParameters($blog_id, $backup_filepath, $encryption_status);
             
-        } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id !== $blog_id ) {            
-            $note = sprintf(esc_html__('You cannot restore a multisite package with blog ID of %d to a subsite with blog ID of %d', 'prime-mover'), $target_blog_id, $blog_id);                        
+        } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id !== $blog_id ) {
+            /* translators: %1$d: Source subsite numerical blog ID, %2$d: Target subsite numerical blog ID */
+            $note = sprintf(esc_html__('You cannot restore a multisite package with blog ID of %1$d to a subsite with blog ID of %2$d', 'prime-mover'), $target_blog_id, $blog_id);                        
             
-        } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id === $blog_id && ! get_blogaddress_by_id($blog_id)) {           
+        } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id === $blog_id && ! get_blogaddress_by_id($blog_id)) {
+            /* translators: %d: Blog id */
             $note = sprintf(esc_html__('Subsite with blog ID: %d does not exist, please create the site first.', 'prime-mover'), $blog_id);                       
         
         } elseif (is_multisite() && 'multisite' === $package_type && $target_blog_id === $blog_id && false === apply_filters('prime_mover_multisite_blog_is_licensed', false, $blog_id)) {  
@@ -782,8 +855,9 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             $url = $this->getRestoreUrl($blog_id, $sanitized_name);
             $class = "button prime-mover-menu-button js-prime-mover-restore-icon";            
             
-        } else {            
-            $note = sprintf(esc_html__('You cannot restore a %s package to a %s configuration.', 'prime-mover'), $package_type, $this->getCurrentSiteType());                    
+        } else {
+            /* translators: %1$s: Package type, %2$s: Current site type */
+            $note = sprintf(esc_html__('You cannot restore a %1$s package to a %2$s configuration.', 'prime-mover'), $package_type, $this->getCurrentSiteType());                    
         }
         
         if ($enable_restore_link) {
@@ -823,7 +897,8 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         if ('true' === $encryption_status) { 
             $note = esc_html__('Restoring encrypted package is a PRO feature. Please upgrade or activate license to restore this package.', 'prime-mover');
             $class = "js-prime-mover-upgrade-button-simple prime-mover-upgrade-button-simple button";
-            $url = $this->getSystemInitialization()->getUpgradeUrl();
+            $url = apply_filters('prime_mover_filter_upgrade_pro_url', $this->getFreemius()->get_upgrade_url(), $blog_id);  
+            
             $link_text = apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__( 'Upgrade to PRO', 'prime-mover' ), $blog_id);
             $link_active = false;
         }
@@ -906,9 +981,9 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     {        
         return $this->getSystemInitialization()->getUserInput('get',
             [
-                'order' => FILTER_SANITIZE_STRING,
-                'orderby' => FILTER_SANITIZE_STRING,
-                'page' => FILTER_SANITIZE_STRING
+                'order' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+                'orderby' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+                'page' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter()
             ], 'prime_mover_backup_menu_sort');       
     }
  
@@ -920,11 +995,15 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
     public function print_column_headers( $with_id = true ) {
         list( $columns, $hidden, $sortable, $primary ) = $this->get_column_info();
         
-        $current_url = set_url_scheme( 'http://' . $_SERVER['HTTP_HOST'] . $_SERVER['REQUEST_URI'] );
+        $http_host   = isset( $_SERVER['HTTP_HOST'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_HOST'] ) ) : '';
+        $request_uri = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
+        
+        $current_url = set_url_scheme( 'http://' . $http_host . $request_uri );
         $current_url = remove_query_arg( 'paged', $current_url );
         
+        /* phpcs:disable WordPress.Security.NonceVerification.Recommended */
         if ( isset( $_GET['orderby'] ) ) {
-            $current_orderby = $_GET['orderby'];
+            $current_orderby = sanitize_text_field( wp_unslash( $_GET['orderby'] ) );
         } else {
             $current_orderby = '';
         }
@@ -934,15 +1013,25 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
         } else {
             $current_order = 'asc';
         }
+        /* phpcs:enable WordPress.Security.NonceVerification.Recommended */
         
         if ( ! empty( $columns['cb'] ) ) {
             static $cb_counter = 1;
-            $columns['cb']     = '<label class="screen-reader-text" for="cb-select-all-' . $cb_counter . '">' . __( 'Select All' ) . '</label>'
-                . '<input id="cb-select-all-' . $cb_counter . '" type="checkbox" />';
-                $cb_counter++;
+            $columns['cb']     = '<label class="screen-reader-text" for="cb-select-all-' . $cb_counter . '">' . __( 'Select All', 'prime-mover' ) . '</label>'
+            . '<input id="cb-select-all-' . $cb_counter . '" type="checkbox" />';
+            $cb_counter++;
         }
         
         foreach ( $columns as $column_key => $column_display_name ) {
+            
+            if ('migrate' === $column_key) {
+                $column_display_name = '<a class="prime-mover-external-link" href="' . esc_url(PRIME_MOVER_RESTORE_URL_DOC . "#remote-url-restore-dialog"). '">' . $column_display_name . '</a>';     
+            }
+            
+            if ('download' === $column_key) {
+                $column_display_name = '<a class="prime-mover-external-link" href="' . esc_url(PRIME_MOVER_ALTERNATIVE_DOWNLOAD_DOC). '">' . $column_display_name . '</a>';
+            }
+            
             $class = array( 'manage-column', "column-$column_key" );
             
             if ( in_array( $column_key, $hidden, true ) ) {
@@ -1002,6 +1091,8 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
             if ('th' === $tag && $attribute) {                
                 $title = "title='" . esc_attr($attribute) . "'";    
             }
+            
+            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Replicating standard WordPress Core WP_List_Table framework mapping.
             echo "<$tag $title $scope $id $class>$column_display_name</$tag>";
         }
     }
@@ -1020,7 +1111,10 @@ class PrimeMoverBackupMenuListTable extends WP_List_Table
       
         $this->_column_headers = array($columns, $hidden, $sortable);
         $this->processBulkAction();
-        $data = $this->getBackupsData();  
+        $data = $this->getBackupsData(); 
+        
+        $master_notes = $this->getPrimeMover()->getSystemFunctions()->getSiteOption($this->getSystemInitialization()->getPrimeMoverPackageNotesOption(), []);
+        $this->setMasterNotes($master_notes);
         
         $sort_params = $this->getSortRequestParameters();
         if (!empty($sort_params['orderby']) && !empty($sort_params['order'])) {

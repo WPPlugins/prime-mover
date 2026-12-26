@@ -112,6 +112,276 @@ class PrimeMoverCleanUp
         add_action('prime_mover_before_streaming_errorlog', [$this, 'maybeCleanUpCorruptedPackage'], 10, 1);
         add_action('prime_mover_deactivated', [$this, 'maybeCleanupMuScript']);
         add_action('admin_init', [$this, 'maybeCleanUpOutdatedLockFiles'], 0);
+        
+        add_action('prime_mover_before_doing_export', [$this, 'maybeCleanUpFallBackUserMeta'], 250, 2);
+        add_action('prime_mover_after_completing_export', [$this, 'maybeCleanUpFallBackUserMeta'], 250);
+        add_action('prime_mover_after_db_processing', [$this, 'maybeDeactivatePluginsOnRestore'], 0, 2);
+        
+        add_action('prime_mover_before_doing_import', [$this, 'maybeCleanUpFallBackUserMeta'], 250, 2);
+        add_action('prime_mover_after_actual_import', [$this, 'maybeCleanUpFallBackUserMeta'], 250);
+        add_filter('prime_mover_standard_extensions', [$this, 'exludeAdvancedWpResetInPluginsExport'], 99, 1 ); 
+        
+        add_filter('prime_mover_filter_export_footprint', [$this, 'excludeAnyPluginsInFootprint'], 10000);  
+        add_filter('prime_mover_excluded_filetypes_export', [$this, 'excludeThirdPartyPackagesFromAnyArchive'], 20, 1);
+        add_filter('prime_mover_excluded_media_folders', [$this, 'excludeThirdPartyFoldersInMediaExport'], 100, 1); 
+    }
+
+    /**
+     * Exclude third party folders in media export
+     * This applies to both single-site and multisite.
+     * @param array $excluded_dir
+     * @return array
+     */
+    public function excludeThirdPartyFoldersInMediaExport($excluded_dir = [])
+    {
+        if (!is_array($excluded_dir)) {
+            return $excluded_dir;
+        }
+        
+        $base_uploads = $this->getSystemInitialization()->getBackupBaseDirectory(false, false);
+        $excluded_directories = $this->getSystemInitialization()->getDefaultExcludedMediaDir();
+        $base_uploads = wp_normalize_path($base_uploads);
+        
+        foreach ($excluded_directories as $excluded_directory) {
+            $folder_name = sanitize_file_name(basename($excluded_directory));
+            if (empty($folder_name)) {
+                continue;
+            }
+            
+            $exclusion_path = wp_normalize_path(trailingslashit($base_uploads) . $folder_name);
+            if (file_exists($exclusion_path)) {
+                $exclusion_path = wp_normalize_path(realpath($exclusion_path));
+            } else {
+                $real_base = realpath($base_uploads);
+                if ($real_base !== false) {
+                    $exclusion_path = wp_normalize_path(trailingslashit($real_base) . $folder_name);
+                }
+            }
+            
+            if (strpos($exclusion_path, $base_uploads) !== 0) {
+                continue;
+            }
+            
+            if (!in_array($exclusion_path, $excluded_dir)) {
+                $excluded_dir[] = $exclusion_path;
+            }
+        }
+        
+        return $excluded_dir;
+    }    
+    
+    /**
+     * To save space and bandwidth, we excluded known third-party package file extensions.
+     * This applies to both single-site and multisite.
+     * @param array $ext
+     * @return array
+     */
+    public function excludeThirdPartyPackagesFromAnyArchive($ext = [])
+    {
+        $excluded_types = $this->getSystemInitialization()->getDefaultExcludedPackageTypes();
+        if (empty($excluded_types) || !is_array($excluded_types)) {
+            return $ext;
+        }
+        
+        $excluded_types = array_filter($excluded_types);
+        if (empty($excluded_types)) {
+            return $ext;
+        }
+        
+        foreach ($excluded_types as $excluded_type) {
+            if (!in_array($excluded_type, $ext)) {
+                $ext[] = $excluded_type;
+            }  
+        }
+        
+        return $ext;
+    }
+    
+    /**
+     * Cleanup any third party plugins in export footprint -internal use only.
+     * This overrides the plugin exclusion feature
+     * Only overridable by PRIME_MOVER_DEFAULT_EXCLUDED_PLUGINS constant
+     * @param array $export_system_footprint
+     * @return array
+     */
+    public function excludeAnyPluginsInFootprint($export_system_footprint = []) 
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return $export_system_footprint;
+        }
+        
+        $has_plugins = !empty($export_system_footprint['plugins']) && is_array($export_system_footprint['plugins']);
+        $has_all_plugins = !empty($export_system_footprint['all_plugins']) && is_array($export_system_footprint['all_plugins']);
+        
+        if (!$has_plugins && !$has_all_plugins) {
+            return $export_system_footprint;
+        }
+        
+        $targets = $this->getSystemInitialization()->getDefaultExcludedPlugins();
+        if (empty($targets) || !is_array($targets)) {
+            return $export_system_footprint;
+        }
+        
+        $targets = array_filter($targets); 
+        if (empty($targets)) {
+            return $export_system_footprint;
+        }
+        
+        $pattern = '/' . implode('|', array_map('preg_quote', $targets)) . '/i';
+        if ($has_plugins) {
+            $export_system_footprint['plugins'] = array_filter(
+                $export_system_footprint['plugins'],
+                function($plugin_path) use ($pattern) {
+                    return !preg_match($pattern, $plugin_path);
+                },
+                ARRAY_FILTER_USE_KEY
+                );
+        }
+        
+        if ($has_all_plugins) {
+            $export_system_footprint['all_plugins'] = array_filter(
+                $export_system_footprint['all_plugins'],
+                function($plugin_path) use ($pattern) {
+                    return !preg_match($pattern, $plugin_path);
+                }
+                );
+            
+            $export_system_footprint['all_plugins'] = array_values($export_system_footprint['all_plugins']);
+        }
+        
+        return $export_system_footprint;
+    }
+    
+    
+    /**
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCleanUp::itDoesNotDeactivateReallySimpleSSLSecureSite() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCleanUp::itSkipsReallySimpleSSLDeactivationNotAuthorized() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCleanUp::itDeactivatesReallySimpleSSLPluginInsecureSite() 
+     * 
+     * Deactivate plugins on restore for a single looping instance to improve performance.
+     * @param array $ret
+     * @param number $blog_id
+     */
+    public function maybeDeactivatePluginsOnRestore($ret = [], $blog_id = 0)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        
+        $this->getSystemFunctions()->switchToBlog($blog_id);
+        $active_plugins = $this->getSystemFunctions()->getActivatedPlugins();
+        
+        if (!is_array($active_plugins)) {
+            $this->getSystemFunctions()->restoreCurrentBlog();
+            return;
+        }
+        
+        $deactivate = [];
+        foreach ($active_plugins as $plugin) {
+            if ($this->disablePluginsOnRestore($plugin)) {
+                $deactivate[] = $plugin;
+            }            
+        }
+        
+        /**
+         * Deactivate at once.
+         */
+        if (!empty($deactivate)) {
+            $this->getSystemFunctions()->deactivatePlugins($deactivate, true);
+        }
+        
+        $this->getSystemFunctions()->restoreCurrentBlog();
+    }
+    
+    /**
+     * Disable plugins on restore.
+     * Returns TRUE to deactivate otherwise FALSE.
+     * @param string $plugin
+     */
+    protected function disablePluginsOnRestore($plugin = '')
+    {        
+        /**
+         * Advanced WP Reset should be disabled on multisite, as it is not supported.
+         */
+        if (false !== strpos($plugin, 'advanced-wp-reset.php') && is_multisite()) {
+            return true;
+        }        
+        
+        /**
+         * Really simple SSL needs to be disabled on sites that don't have SSL.
+         */
+        if (false !== strpos($plugin, 'rlrsssl-really-simple-ssl.php') && !is_ssl() ) {
+            return true;
+        }        
+        
+        return false;                
+    }
+    
+    /**
+     * Exclude any third party plugins by default on export
+     * This overrides the plugin exclusion feature
+     * Only overridable by PRIME_MOVER_DEFAULT_EXCLUDED_PLUGINS
+     * @param array $plugin_file
+     * @return array
+     */
+    public function exludeAdvancedWpResetInPluginsExport(array $plugin_file)
+    {
+        $targets = $this->getSystemInitialization()->getDefaultExcludedPlugins();
+        if (empty($targets) || !is_array($targets)) {
+            return $plugin_file;
+        }
+        
+        foreach ($targets as $target) {
+            $plugin_file[] = $target;
+        }
+        
+        return $plugin_file;
+    }
+    
+    /**
+     * Maybe clean up fall back user meta so they won't interfere with export/import
+     * @param number $blog_id
+     * @param boolean $process_initiated
+     */
+    public function maybeCleanUpFallBackUserMeta($blog_id = 0, $process_initiated = false)
+    {
+        if (is_multisite()) {
+            return;
+        }
+        
+        $locked = false;
+        $hook = current_filter();
+               
+        if (in_array($hook, ['prime_mover_before_doing_export', 'prime_mover_before_doing_import']) && true === $process_initiated) {
+            return;
+        }
+        
+        $file_locked_status = apply_filters('prime_mover_db_is_still_locked', false);
+        $user_locked_status = $this->getSystemInitialization()->getPrimeMoverCurrentDbExportUser();
+        $user_locked_status = (int)$user_locked_status;
+        
+        if (true === $file_locked_status && $user_locked_status > 0) {
+            $locked = true;
+        }
+        
+        if (true === $locked) {
+            return;
+        }
+        
+        $user_id = $this->getSystemInitialization()->getCurrentUserId();     
+        $user_id = (int)$user_id;
+        if (!$user_id) {
+            return;
+        }
+        
+        $fallback_keys = $this->getSystemInitialization()->getExcludedMetaKeyOnExportImport();
+        $delete_success = [];
+        foreach($fallback_keys as $key) {
+            $delete_success[$key] = delete_user_meta($user_id, $key);
+        }
+                
+        do_action('prime_mover_log_processed_events', "CLEANING UP FALLBACK USER META ON {$hook} ACTION HOOK USING user ID: $user_id.", 1, 'common', __FUNCTION__, $this);
+        do_action('prime_mover_log_processed_events', $delete_success, 1, 'common', __FUNCTION__, $this);        
     }
     
     /**
@@ -260,9 +530,13 @@ class PrimeMoverCleanUp
             return;
         }
         
-        $blogexport_path = $this->getSystemFunctions()->getExportPathOfThisSubsite($blog_id);       
+        $blogexport_path = $this->getSystemFunctions()->getExportPathOfThisSubsite($blog_id);     
+        $created = false;
         if ($blogexport_path) {
-            wp_mkdir_p($blogexport_path);
+            $created = wp_mkdir_p($blogexport_path);
+        }
+        if ($created) {
+            $this->getSystemInitialization()->camouflageFolders($blogexport_path);
         }
     }
     
@@ -297,9 +571,9 @@ class PrimeMoverCleanUp
            <p><?php echo esc_html__('Prime Mover plugin detected incorrectly placed backup packages for this subsite. 
 Please move WPRIME packages FROM: ', 'prime-mover');?></p>
 
-           <p><strong><?php echo $incorrect; ?></strong></p>           
+           <p><strong><?php echo esc_html($incorrect); ?></strong></p>           
            <p><?php echo esc_html__('TO :', 'prime-mover');?></p>           
-           <p><strong><?php echo $correct; ?></strong></p>
+           <p><strong><?php echo esc_html($correct); ?></strong></p>
            <p><?php echo esc_html__('If you do not need these packages, please delete them. 
 Prime Mover plugin will auto-delete this wrong export directory. Thank you!', 'prime-mover'); ?></p> 
         </div>    

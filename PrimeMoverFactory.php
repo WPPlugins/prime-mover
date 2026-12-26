@@ -1,6 +1,10 @@
 <?php
 namespace Codexonics;
 
+if (!defined('ABSPATH')) {
+    exit;
+}
+
 /*
  * This file is part of the Codexonics package.
  *
@@ -41,9 +45,9 @@ use Codexonics\PrimeMoverFramework\utilities\PrimeMoverFreemiusIntegration;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCompatibility;
 use Codexonics\PrimeMoverFramework\streams\PrimeMoverResumableDownloadStream;
 use Codexonics\PrimeMoverFramework\streams\PrimeMoverIterators;
-use Codexonics\PrimeMoverFramework\cli\PrimeMoverCLIShellArchiver;
 use Codexonics\PrimeMoverFramework\cli\PrimeMoverCLIArchive;
 use Codexonics\PrimeMoverFramework\menus\PrimeMoverBackupMenus;
+use Codexonics\PrimeMoverFramework\menus\PrimeMoverAutoBackupEventViewer;
 use Codexonics\PrimeMoverFramework\menus\PrimeMoverGearBoxScreenOptions;
 use Codexonics\PrimeMoverFramework\utilities\PrimeMoverBackupUtilities;
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverUsers;
@@ -58,78 +62,45 @@ use Codexonics\PrimeMoverFramework\streams\PrimeMoverDatabaseUtilities;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverFreemiusCompat;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCustomMultisite;
 use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverWooCommerceCompat;
+use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverBuddyPressCompat;
+use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverMultilingualCompat;
+use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverHotFix;
+use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverMigrationOptions;
+use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverPageBuilderCompat;
+use Codexonics\PrimeMoverFramework\compatibility\PrimeMoverCustomConfig;
 use wpdb;
-
-if (! defined('ABSPATH')) {
-    exit;
-}
 
 /**
  *  Instantiate new plugin object and uninstallation methods.
  */
 class PrimeMoverFactory
-{
-
-    /**
-     * Mode of execution, CLI or normal
-     * @var boolean
-     */
-    private $cli = false;
-    
-    /**
-     * Parameters passed, $argv for CLI
-     * @var array
-     */
-    private $parameters = [];
-    
-    /**
-     * Constructor
-     * @param boolean $cli
-     * @param array $parameters
-     */
-    public function __construct($cli = false, $parameters = [])
-    {
-        $this->cli = $cli;
-        $this->parameters = $parameters;
-    }
-    
-    /**
-     * Get Cli
-     * @return boolean
-     */
-    public function getCli()
-    {
-        return $this->cli;
-    }
-    
-    /**
-     * Get parameters
-     * @return array
-     */
-    public function getParameters()
-    {
-        return $this->parameters;
-    }
+{        
     /**
      * Initialize hook
      */
     public function initHook()
     {
         add_action('init', [$this, 'composeObjects'], 0);
-        add_filter( 'determine_current_user', [$this, 'setUser'], 10, 1 );
+    } 
+    
+    /**
+     * Load activation hook
+     */
+    public function loadActivationHook()
+    {
+        register_activation_hook(PRIME_MOVER_MAINPLUGIN_FILE, [$this, 'cleanUpMuScriptBeforeActivation']);
     }
     
     /**
-     * Set user if needed
-     * @param mixed $user
-     * @return mixed
+     * Clean MU script before activation
      */
-    public function setUser($user)
+    public function cleanUpMuScriptBeforeActivation()
     {
-        if ($this->getCli() && defined('PRIME_MOVER_COPY_MEDIA_SHELL_USER') && defined('PRIME_MOVER_DOING_SHELL_ARCHIVE') && PRIME_MOVER_DOING_SHELL_ARCHIVE) {
-            return PRIME_MOVER_COPY_MEDIA_SHELL_USER;
-        }        
-        return $user;        
+        if (!current_user_can('delete_plugins')) {
+            return;
+        }
+        
+        $this->removePluginManagerOnUninstall();
     }
     
     /**
@@ -137,30 +108,33 @@ class PrimeMoverFactory
      */
     public function composeObjects()
     {        
-        $prime_mover_user = wp_get_current_user();
-        $lock_utilities = new PrimeMoverLockUtilities();
-
-        $system_authorization = new PrimeMoverSystemAuthorization($prime_mover_user);        
+        $prime_mover_user = wp_get_current_user();  
+        $freemius = prime_mover_get_freemius_sdk();
+        
+        $system_authorization = new PrimeMoverSystemAuthorization($prime_mover_user,  $freemius);        
         $system_initialization = new PrimeMoverSystemInitialization($system_authorization);        
         
         $openssl_utilities = new PrimeMoverOpenSSLUtilities($system_initialization);
-        $openssl_utilities->initHooks();
+        $openssl_utilities->initHooks(); 
         
         $system_functions = new PrimeMoverSystemFunctions($system_initialization);  
+        $system_functions->systemHooks();
+        
+        $lock_utilities = new PrimeMoverLockUtilities($system_functions);        
+        $lock_utilities->initHooks();
+        
         $system_utilities = new PrimeMoverSystemUtilities($system_functions);
         $system_utilities->initHooks();          
         
         $shutdown_utilities = new PrimeMoverShutdownUtilities($system_functions);
         
-        global $pm_fs;
-        
-        $freemius_integration = new PrimeMoverFreemiusIntegration($shutdown_utilities, $pm_fs);
+        $freemius_integration = new PrimeMoverFreemiusIntegration($shutdown_utilities);
         $freemius_integration->initHooks(); 
         
         $progress_handlers = new PrimeMoverProgressHandlers($shutdown_utilities);
         $progress_handlers->initHooks();
         
-        $system_check_utilities = new PrimeMoverSystemCheckUtilities($system_functions); 
+        $system_check_utilities = new PrimeMoverSystemCheckUtilities($system_functions, $system_utilities); 
         $system_check_utilities->initHooks();
         
         $system_checks = new PrimeMoverSystemChecks($system_check_utilities);        
@@ -182,9 +156,12 @@ class PrimeMoverFactory
         $archiver->initHooks();
         
         $importer = new PrimeMoverImporter($cli_archiver, $users);
+        $importer->importerHooks();
+        
         $iterators = new PrimeMoverIterators($system_functions);         
         $exporter = new PrimeMoverExporter($stream_entity, $iterators, $cli_archiver, $users);       
-         
+        $exporter->exporterHooks();
+        
         $export_utilities = new PrimeMoverExportUtilities($exporter);
         $export_utilities->initHooks();        
       
@@ -242,6 +219,12 @@ class PrimeMoverFactory
         
         $wc_compat = new PrimeMoverWooCommerceCompat($prime_mover, $utilities);
         $wc_compat->initHooks();
+
+        $pb_compat = new PrimeMoverPageBuilderCompat($prime_mover, $utilities);
+        $pb_compat->initHooks();
+        
+        $ml_compat = new PrimeMoverMultilingualCompat($prime_mover, $utilities);
+        $ml_compat->initHooks();
         
         $caching_compat = new PrimeMoverCachingCompat($prime_mover, $utilities);
         $caching_compat->initHooks();
@@ -252,22 +235,31 @@ class PrimeMoverFactory
         $custom_mu = new PrimeMoverCustomMultisite($prime_mover, $utilities);
         $custom_mu->initHooks();
         
-        $db_utilities = new PrimeMoverDatabaseUtilities($prime_mover, $utilities);
-        $db_utilities->initHooks();
+        $bp_compat = new PrimeMoverBuddyPressCompat($prime_mover, $utilities);
+        $bp_compat->initHooks();
+
+        $hotfix = new PrimeMoverHotFix($prime_mover, $utilities);
+        $hotfix->initHooks();
+
+        $customconfig = new PrimeMoverCustomConfig($prime_mover, $utilities);
+        $customconfig->initHooks();
         
-        if ($this->getCli()) {
-            $parameters = $this->getParameters();
-            $cli = new PrimeMoverCLIShellArchiver($prime_mover, $utilities, $parameters);
-            $cli->initHooks();
-        }       
+        $migration_options = new PrimeMoverMigrationOptions($prime_mover, $utilities);
+        $migration_options->initHooks();
+        
+        $db_utilities = new PrimeMoverDatabaseUtilities($prime_mover, $utilities);
+        $db_utilities->initHooks();    
                
         $backup_menu = new PrimeMoverBackupMenus($prime_mover, $utilities);
-        $backup_menu->initHooks();        
+        $backup_menu->initHooks();
+        
+        $events_menu = new PrimeMoverAutoBackupEventViewer($prime_mover, $backup_menu, $utilities);
+        $events_menu->initHooks(); 
                 
-        $fcompat = new PrimeMoverFreemiusCompat($prime_mover, $utilities, $pm_fs);
+        $fcompat = new PrimeMoverFreemiusCompat($prime_mover, $utilities);
         $fcompat->registerHooks();
         
-        do_action( 'prime_mover_load_module_apps', $prime_mover, $utilities);        
+        do_action( 'prime_mover_load_module_apps', $prime_mover, $utilities);  
     }
     
     /**
@@ -279,9 +271,32 @@ class PrimeMoverFactory
         if (!current_user_can('delete_plugins')) {
             return;
         }
-        $this->removePluginManagerOnUninstall();
+        
+        $this->removePluginManagerOnUninstall();        
         $this->removePrimeMoverDirectoriesOnUninstall();
         $this->removePrimeMoverOptionsInDb();
+        $this->removePrimeMoverCrons();
+    }
+    
+    /**
+     * Remove Prime Mover cron hooks on uninstall
+     */
+    private function removePrimeMoverCrons()
+    {
+        if (!function_exists('prime_mover_cron_hooks')) {
+            return;
+        }
+        
+        $prime_mover_crons = prime_mover_cron_hooks();
+        if (!is_array($prime_mover_crons)) {
+            return;
+        }
+        
+        foreach ($prime_mover_crons as $cron_hook) {
+            if ($cron_hook && is_string($cron_hook)) {
+                wp_unschedule_hook($cron_hook);
+            }            
+        }
     }
     
     /**
@@ -304,7 +319,7 @@ class PrimeMoverFactory
         } else {
             delete_option($option);
         }
-        if (primeMoverIsShaString($option)) {
+        if (prime_mover_is_sha_string($option)) {
             if ($network) {
                 delete_site_option($option . '_filename');
             } else {
@@ -361,7 +376,7 @@ class PrimeMoverFactory
      * @param number $user_id
      * @return array|array
      */
-    private function getPrimeMoverHashedOptions($table = '', $field = '', wpdb $wpdb, $user_id = 0)
+    private function getPrimeMoverHashedOptions($table = '', $field = '', $wpdb = null, $user_id = 0)
     {     
         $valid_tb = [$wpdb->options, $wpdb->usermeta];
         if (is_multisite()) {
@@ -371,7 +386,7 @@ class PrimeMoverFactory
         if (!in_array($field, $valid_fields) || !in_array($table, $valid_tb)) {
             return [];
         }        
-        
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
         $results = $wpdb->get_results($this->returnOptionQuery($field, $table, $user_id), ARRAY_A);                 
         if (!is_array($results)) {
             return [];
@@ -387,10 +402,10 @@ class PrimeMoverFactory
             if (is_array($exploded) && isset($exploded[0])) {
                 $string = $exploded[0];
             }
-            return primeMoverIsShaString($string);
+            return prime_mover_is_sha_string($string);
         });
     }
-    
+        
     /**
      * Remove plugin manager on uninstall
      */
@@ -400,14 +415,14 @@ class PrimeMoverFactory
         if (!file_exists($mu)) {
             return;
         }
-        unlink($mu);
+        wp_delete_file($mu);
     }
     
     /**
      * Remove Prime Mover directories on uninstall
      */
     private function removePrimeMoverDirectoriesOnUninstall()
-    {
+    {        
         $upload_dir = wp_upload_dir();
         if (!isset($upload_dir['basedir'])) {
             return;
@@ -512,18 +527,9 @@ class PrimeMoverFactory
 
 /**
  * Instantiate
- * @var \PrimeMoverFramework\PrimeMoverFactory $loaded_instance
  */
-$cli = false;
-$parameters = [];
-if ("cli" === php_sapi_name()) {
-    $cli = true;
-    
-    /** @var Type $argv Command Line arguments*/
-    global $argv;
-    $parameters = $argv;
-}
-$loaded_instance = new PrimeMoverFactory($cli, $parameters);
-$loaded_instance->initHook();
+$prime_mover_loaded_instance = new PrimeMoverFactory();
+$prime_mover_loaded_instance->initHook();
+$prime_mover_loaded_instance->loadActivationHook();
 
-pm_fs()->add_action('after_uninstall', [$loaded_instance, 'primeMoverCleanUpOnUninstall']);
+prime_mover_fs()->add_action('after_uninstall', [$prime_mover_loaded_instance, 'primeMoverCleanUpOnUninstall']);

@@ -126,52 +126,36 @@ class PrimeMoverRequirementsCheck
         $passes = false;
 
         $phpversion_check = $this->getPHPVersionDependencies()->phpPasses();
-        $wpversion_check = $this->getCoreWPDependencies()->wpPasses();        
+        $wpversion_check = $this->getCoreWPDependencies()->wpPasses();   
+        $tableprefixcheck = $this->getCoreWPDependencies()->tablePrefixPass();
+        $database_check = $this->getCoreWPDependencies()->databasePass();
         $phpextensions_check = $this->getPHPCoreFunctionDependencies()->extensionsRequisiteCheck();
         $phpfunction_check = $this->getPHPCoreFunctionDependencies()->functionRequisiteCheck();
         $filesystem_check = $this->getFileSystemPermissionChecks()->fileSystemPermissionsRequisiteCheck();
         $pluginfoldername_check = $this->getPluginFolderNameDependency()->slugPasses();
         $coresaltdependency_check = $this->getCoreSaltDependency()->saltPasses();
         
-        if ( $phpversion_check && $wpversion_check && $phpextensions_check && $phpfunction_check && $filesystem_check && $pluginfoldername_check && $coresaltdependency_check) {
+        if ( $phpversion_check && $wpversion_check && $phpextensions_check && $phpfunction_check && $filesystem_check && $pluginfoldername_check && $coresaltdependency_check && $tableprefixcheck && $database_check) {
             $passes = true;
         }
         
         if (! $passes) {
-            global $pm_fs;
-            if (is_object($pm_fs)) {
-                remove_action( 'admin_init', array($pm_fs, '_admin_init_action' ));
+            global $prime_mover_fs;
+            if (is_object($prime_mover_fs)) {
+                remove_action( 'admin_init', array($prime_mover_fs, '_admin_init_action' ));
             }            
             add_action('admin_init', array( $this, 'deactivate' ));
         }
         
         return $passes;
     }
-    
-    /**
-     * Handle deactivate status
-     * @compatible 5.6
-     */
-    private function handleDeactivateStatus()
-    {
-        $input_get = filter_input_array(INPUT_GET, array('activate' => FILTER_VALIDATE_BOOLEAN));
-        if (isset($input_get['activate'])) {
-            unset($_GET['activate']);
-            $_GET['deactivate'] = true;
-        }
-    }
-    
+        
     /**
      * Deactivate plugin
      * @compatible 5.6
      */
     public function deactivate()
     {
-        if ( defined( 'PRIME_MOVER_MAINPLUGIN_FILE' ) ) {
-            $this->handleDeactivateStatus();
-            $plugin_basename = plugin_basename(PRIME_MOVER_MAINPLUGIN_FILE);
-            
-            deactivate_plugins($plugin_basename);
-        }
+        prime_mover_auto_deactivate_plugin();
     }
 }

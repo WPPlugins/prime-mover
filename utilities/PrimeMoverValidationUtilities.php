@@ -119,7 +119,21 @@ class PrimeMoverValidationUtilities
         add_filter("prime_mover_get_validation_id_prime_mover_refresh_backups", [$this, 'returnValidationRefreshBackups']);
         add_filter("prime_mover_get_validation_id_initialize_usertaxonomy_subsite", [$this, 'returnValidationUserTaxHeaders'], 10);
         
-        add_filter("prime_mover_get_validation_id_prime_mover_activate_validate", [$this, 'returnValidationActivation'], 10);        
+        add_filter("prime_mover_get_validation_id_prime_mover_activate_validate", [$this, 'returnValidationActivation'], 10);  
+        add_filter("prime_mover_get_validation_id_force_permalink_redirect", [$this, 'returnValidationForcePermalinkRedirect'], 10); 
+    }
+    
+    /**
+     * Return validation of force permalink redirect
+     * @return string[]
+     */
+    public function returnValidationForcePermalinkRedirect()
+    {
+        return [
+            'prime_mover_force_redirect_to_permalinks' => 'yes',
+            'prime_mover_force_redirect_nonce' => 'nonce',
+            'prime_mover_target_blogid' => 'positive_int'
+        ];
     }
     
     /**
@@ -285,7 +299,7 @@ class PrimeMoverValidationUtilities
             return $log;
         }
         if ($source === 'dumpDbForExport') {
-            global $wpdb;
+            $wpdb = $this->getPrimeMover()->getSystemInitialization()->getWpdB();
             
             $log = str_replace($wpdb->dbuser, 'XXXXXXX', $log);
             $log = str_replace($wpdb->dbpassword, 'XXXXXXX', $log);
@@ -474,6 +488,7 @@ class PrimeMoverValidationUtilities
             'prime_mover_encrypt_db' => ['true', 'false'],
             'prime_mover_userexport_setting' => ['true', 'false'],
             'prime_mover_dropbox_upload' => ['true', 'false'],
+            'prime_mover_force_utf8' => ['true', 'false'],
             'prime_mover_gdrive_upload' => ['true', 'false'],
             'prime_mover_export_targetid' => 'positive_int',
             'prime_mover_export_type' => ['single-site-export', 'multisite-export', 'multisitebackup-export'],

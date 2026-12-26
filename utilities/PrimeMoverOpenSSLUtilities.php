@@ -11,6 +11,7 @@ namespace Codexonics\PrimeMoverFramework\utilities;
  * source code.
  */
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization;
+use Freemius;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -28,7 +29,7 @@ class PrimeMoverOpenSSLUtilities
      * Cipher method
      * @var string
      */
-    private $cipher = 'AES-256-CBC';
+    private $cipher = PRIME_MOVER_OPENSSL_CIPHER;
     
     /**
      * 
@@ -42,8 +43,8 @@ class PrimeMoverOpenSSLUtilities
      */
     public function __construct(PrimeMoverSystemInitialization $system_initialization)
     {
-        $this->system_initialization = $system_initialization;        
-    }
+        $this->system_initialization = $system_initialization; 
+    }    
     
     /**
      * Get system authorization
@@ -54,6 +55,15 @@ class PrimeMoverOpenSSLUtilities
         return $this->getSystemInitialization()->getSystemAuthorization();
     }
 
+    /**
+     * Get Freemius
+     * @return Freemius
+     */
+    public function getFreemius()
+    {
+        return $this->getSystemAuthorization()->getFreemius();
+    }
+    
     /**
      * Get system initialization
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization
@@ -140,6 +150,7 @@ class PrimeMoverOpenSSLUtilities
             return;
         }
         
+        $this->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;
         $path = $ret['temp_folder_path'];
         
@@ -232,8 +243,13 @@ class PrimeMoverOpenSSLUtilities
         }
         
         $unzipped_directory	= $ret['unzipped_directory'];
+        if (isset($ret['blog_id'])) {
+            $unzipped_directory = $this->getSystemInitialization()->getDynamicPathsPreviewDomains($unzipped_directory, $ret['blog_id']);
+        }
+        
         $signature_file	= $unzipped_directory . $this->getSystemInitialization()->getSignatureFile();
         
+        $this->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;        
         
         if ( ! $wp_filesystem->exists($signature_file)) {
@@ -357,9 +373,20 @@ class PrimeMoverOpenSSLUtilities
             $ret['error'] = esc_html__("Signature or blog ID is not set. Please check.", 'prime-mover');
             return $ret;
         }
-        if (!$this->isOpenSSLCustomer($blog_id)) {
-            $ret['error'] = sprintf(esc_html__("Restoring encrypted package is a PRO feature. Please %s to restore this package.", 'prime-mover'), '<a href="' . 
-                esc_url($this->getSystemInitialization()->getUpgradeUrl()) . '">' . esc_html__('upgrade to Prime Mover PRO', 'prime-mover') . '</a>');
+        
+        $upgrade_url = apply_filters('prime_mover_filter_upgrade_pro_url', $this->getFreemius()->get_upgrade_url(), $blog_id);
+        $upgrade_text = apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__('upgrade to Prime Mover PRO', 'prime-mover') , $blog_id, false);
+        
+        if (!$this->isOpenSSLCustomer($blog_id)) {            
+            $ret['error'] = sprintf(
+                wp_kses(
+                    /* translators: %1$s: Premium features promotion destination URL link string path, %2$s: Dynamically filtered upgrade action text phrase (e.g. upgrade to Prime Mover PRO) */
+                    __( 'Restoring encrypted package is a PRO feature. <a href="%1$s">%2$s</a> to restore this package.', 'prime-mover' ),
+                    [ 'a' => [ 'href' => true ] ]
+                    ),
+                esc_url( $upgrade_url ),
+                $upgrade_text
+                );
             return $ret;
         }
         $validation_result = $this->verifyKeyHelper($data, $blog_id, true);
@@ -419,33 +446,7 @@ class PrimeMoverOpenSSLUtilities
      */
     public function openSSLDecrypt($ciphertext = '', $key = '', $return_null_on_false = false)
     {
-        if ( ! $ciphertext || ! $key ) {
-            if ($return_null_on_false) {
-                return null;
-            } else {
-                return $ciphertext;
-            }            
-        }
-        $cipher_method = $this->getCipherMethod();
-        $c = base64_decode($ciphertext);
-        $ivlen = openssl_cipher_iv_length($cipher_method);
-        $iv = substr($c, 0, $ivlen);
-        $sha2len = 32;
-        $hmac = substr($c, $ivlen, $sha2len);
-        $ciphertext_raw = substr($c, $ivlen+$sha2len);
-        $original_plaintext = @openssl_decrypt($ciphertext_raw, $cipher_method, $key, OPENSSL_RAW_DATA, $iv);
-        if ( false === $original_plaintext  && $return_null_on_false) {
-            return null;
-        }
-        $calcmac = hash_hmac('sha256', $ciphertext_raw, $key, true);
-        if ( ! is_string($hmac) || ! is_string($calcmac)) {
-            return $ciphertext;
-        }
-        if (hash_equals($hmac, $calcmac))
-        {
-            return $original_plaintext;
-        }
-        return $ciphertext;
+        return prime_mover_openssl_decrypt($ciphertext, $key, $return_null_on_false);
     }
     
     /**
@@ -456,14 +457,8 @@ class PrimeMoverOpenSSLUtilities
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSettings::itSavesEncryptedSettings()
      */
     public function openSSLEncrypt($plaintext = '', $key = '')
-    {
-        $cipher_method = $this->getCipherMethod();
-        $ivlen = openssl_cipher_iv_length($cipher_method);
-        $iv = openssl_random_pseudo_bytes($ivlen);
-        
-        $ciphertext_raw = openssl_encrypt($plaintext, $cipher_method, $key, OPENSSL_RAW_DATA, $iv);
-        $hmac = hash_hmac('sha256', $ciphertext_raw, $key, true);
-        return base64_encode( $iv.$hmac.$ciphertext_raw );
+    {        
+        return prime_mover_openssl_encrypt($plaintext, $key);
     }    
 
     /**

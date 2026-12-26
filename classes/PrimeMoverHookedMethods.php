@@ -11,6 +11,8 @@ namespace Codexonics\PrimeMoverFramework\classes;
  * source code.
  */
 
+use Freemius;
+
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -70,6 +72,15 @@ class PrimeMoverHookedMethods
     }
     
     /**
+     * Get Freemius
+     * @return Freemius
+     */
+    public function getFreemius()
+    {
+        return $this->getSystemAuthorization()->getFreemius();
+    }
+    
+    /**
      * Get System checks
      * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemChecks
      * @compatible 5.6
@@ -98,18 +109,25 @@ class PrimeMoverHookedMethods
      */
     public function primeMoverAddNetworkColumn($column_headers = [])
     {
-        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return $column_headers;
         }
+        
+        $is_activation_mode = $this->getSystemFunctions()->isActivationMode();
+        if ($is_activation_mode) {
+            return $column_headers;
+        }
+        
         /**
          * Add custom export/import columns if export folder created
+         * And when activation mode completed.
          */
         if (true === $this->getSystemChecks()->primeMoverEssentialRequisites()) {
             $column_headers['multisite_export_column']	=	esc_html__('Export Site', 'prime-mover');
             $column_headers['multisite_import_column'] 	=	esc_html__('Import Site', 'prime-mover');
         }
         
-        return $column_headers ;
+        return $column_headers;
     }
     
     /**
@@ -187,26 +205,39 @@ class PrimeMoverHookedMethods
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
+        
+        $is_activation_mode = $this->getSystemFunctions()->isActivationMode();
+        if ($is_activation_mode) {
+            return;
+        }
+        
         if ( ! is_multisite() && ! $blog_id ) {
             $blog_id = 1;
         }
         $rendered = false;        
+        $disabled = $this->getSystemFunctions()->maybeDisableExportImportNoPermissions($blog_id);
         if (true === $this->getSystemChecks()->primeMoverEssentialRequisites()) {
             $button_text = $this->generateExportButtonText($blog_id);
             $blog_id	= intval($blog_id);
             if ($this->maybeLoadMigrationSection($column_name, $blog_id)) {
                 $rendered = true;
                 $blogaddress_by_id	= $this->getBlogAddress($blog_id);
-                $tooltip_button = sprintf(esc_html__('Export %s with blog ID: %d', 'prime-mover'), $blogaddress_by_id, $blog_id);
+                /* translators: %1$s: Blogaddress by id, %2$d: Blog id */
+                $tooltip_button = sprintf(esc_html__('Export %1$s with blog ID: %2$d', 'prime-mover'), $blogaddress_by_id, $blog_id);
                 if ( ! is_multisite() ) {
                     $tooltip_button = esc_html__('Export site', 'prime-mover');
                 }
                 $button_class = apply_filters('prime_mover_filter_button_class', $this->getSystemInitialization()->defaultButtonClasses(), $blog_id);
                 ?>
-			<input	name="prime_mover_exportbutton" 
-					value="<?php echo $button_text; ?>" 
+            <?php 
+            if ($disabled) {
+                $tooltip_button = $this->getSystemFunctions()->maybeShowPermissionIssuesOnToolTip($blog_id, 'export');
+            }
+            ?>
+			<input	<?php echo esc_attr($disabled); ?> name="prime_mover_exportbutton" 
+					value="<?php echo esc_attr($button_text); ?>" 
 					data-primemover-button-class="<?php echo esc_attr($button_class);?>"
-					class="<?php echo $button_class; ?> prime_mover_exportbutton js-prime_mover_exportbutton"
+					class="<?php echo esc_attr($button_class); ?> prime_mover_exportbutton js-prime_mover_exportbutton"
 					title="<?php echo esc_attr($tooltip_button); ?>"
 					id ="js-prime_mover_exporting_blog_<?php echo esc_attr($blog_id) ; ?>"
 					data-multisiteblogid = "<?php echo esc_attr($blog_id); ?>" 				
@@ -220,11 +251,11 @@ class PrimeMoverHookedMethods
             }
             
             if (!$rendered && $this->getSystemFunctions()->isMultisiteMainSite($blog_id) && $this->isColumnsMatched('export', $column_name, $blog_id)) {
-                $upgrade_url = network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
+                $upgrade_url = apply_filters('prime_mover_filter_upgrade_pro_url', $this->getFreemius()->get_upgrade_url(), $blog_id); 
             ?>	
 		    <a title="<?php echo esc_attr__('Upgrade or activate license to create backup/export the main site.', 'prime-mover'); ?>" href="<?php echo esc_url($upgrade_url);?>" 
 		    class="js-prime-mover-upgrade-button-simple prime-mover-upgrade-button-simple prime_mover_exportbutton button">
-		    <?php echo apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__( 'Upgrade to PRO', 'prime-mover' ), $blog_id); ?></a>			
+		    <?php echo wp_kses_post(apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__( 'Upgrade to PRO', 'prime-mover' ), $blog_id)); ?></a>			
 			<?php                          
             }
         }
@@ -239,8 +270,10 @@ class PrimeMoverHookedMethods
     protected function generateExportButtonText($blog_id = 0)
     {
         $target = apply_filters('prime_mover_filter_export_button_text', esc_html__('EXPORT', 'prime-mover'), $blog_id);   
-        if (is_multisite()) {
-            $text = sprintf(('%s %s : %d'), $target, esc_html__('blog ID', 'prime-mover'), esc_attr($blog_id));
+        if (is_multisite()) {            
+            /* translators: %1$s: Capitalized action label (e.g., EXPORT), %2$d: Numerical Blog ID */
+            $text = sprintf(esc_html__('%1$s blog ID : %2$d', 'prime-mover'), $target, esc_attr($blog_id));
+            
         } else {
             $text = $target;
         }
@@ -266,6 +299,12 @@ class PrimeMoverHookedMethods
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
+        
+        $is_activation_mode = $this->getSystemFunctions()->isActivationMode();
+        if ($is_activation_mode) {
+            return;
+        }
+        
         if ( ! is_multisite() && ! $blog_id ) {
             $blog_id = 1;
         }
@@ -286,11 +325,11 @@ class PrimeMoverHookedMethods
             }
             
             if (!$rendered && $this->getSystemFunctions()->isMultisiteMainSite($blog_id) && $this->isColumnsMatched('import', $column_name, $blog_id)) {
-                $upgrade_url = network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
+                $upgrade_url = apply_filters('prime_mover_filter_upgrade_pro_url', $this->getFreemius()->get_upgrade_url(), $blog_id)
                 ?>
 		        <a title="<?php echo esc_attr__('Upgrade or activate license to migrate/restore the main site.', 'prime-mover'); ?>" href="<?php echo esc_url($upgrade_url);?>" 
 		        class="js-prime-mover-upgrade-button-simple prime-mover-upgrade-button-simple prime-mover-fileupload-label button">
-		        <?php echo apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__( 'Upgrade to PRO', 'prime-mover' ), $blog_id); ?></a>			
+		        <?php echo wp_kses_post(apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__( 'Upgrade to PRO', 'prime-mover' ), $blog_id)); ?></a>			
 			<?php                          
             }
         }
@@ -335,7 +374,7 @@ class PrimeMoverHookedMethods
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itChecksIfNotSitesPageOnMultisite() 
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itChecksIfNotSitesPageOnSingleSite()
      */
-    protected function maybeWeAreNotOnSitesPage($hook = '')
+    public function maybeWeAreNotOnSitesPage($hook = '')
     {
         global $current_screen;
         if (is_multisite()) {
@@ -360,11 +399,17 @@ class PrimeMoverHookedMethods
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
+
+        $min = '.min';
+        if (defined('SCRIPT_DEBUG') && SCRIPT_DEBUG) {
+            $min = '';
+        }
         
         if ($this->getSystemFunctions()->maybeLoadMenuAssets()) {
+            $css_file = "prime-mover-panel-icon$min.css";            
             wp_enqueue_style(
                 'prime_mover_panel_dashicons',
-                esc_url_raw(plugins_url('res/css/prime-mover-panel-icon.css', dirname(__FILE__))),
+                esc_url_raw( plugins_url( "res/css/{$css_file}", dirname( __FILE__ ) ) ),
                 [],
                 PRIME_MOVER_VERSION
                 );
@@ -374,15 +419,14 @@ class PrimeMoverHookedMethods
             return;
         }
         $this->getSystemInitialization()->setIsNetworkSites(true);
-        $min = '.min';
-        if ( defined('SCRIPT_DEBUG') && SCRIPT_DEBUG ) {
-            $min = '';
-        }
+
         $core_js = "prime-mover-js-network-admin$min.js";
-        $jszip = "zip.js";
+        $jszip = "zip$min.js";
         
         $uncompress_js = "uncompress$min.js"; 
         $untar_js = "libuntar$min.js"; 
+        $prime_mover_network_admin_css = "prime_mover_css_network_admin$min.css";        
+        
         if ( ! is_multisite() ) {
             remove_all_actions( 'admin_notices' );
         }
@@ -417,7 +461,7 @@ class PrimeMoverHookedMethods
         
         wp_enqueue_style(
             'prime_mover_css_network_admin',
-                esc_url_raw(plugins_url('res/css/prime_mover_css_network_admin.css', dirname(__FILE__))),
+                esc_url_raw(plugins_url("res/css/$prime_mover_network_admin_css", dirname(__FILE__))),
                 ['wp-jquery-ui-dialog'],
                 PRIME_MOVER_VERSION
                 );
@@ -460,8 +504,23 @@ class PrimeMoverHookedMethods
                         'prime_mover_spinner_zipanalysis_text' => esc_js(__('Analyzing resources..', 'prime-mover')),                        
                         'prime_mover_zipjs_workers' => esc_url_raw(plugins_url('res/js/zip-library/', dirname(__FILE__))),
                         'prime_mover_media_decryption_error' => $this->getSystemInitialization()->returnCommonMediaDecryptionError(),
-                        'prime_mover_phpuploads_misconfigured' => $this->getSystemFunctions()->maybeUploadParametersMisconfigured(),
-                        'prime_mover_upload_misconfiguration_error' => esc_js(__('Aborting upload ! PHP upload is misconfigured. POST_MAX_SIZE setting in php.ini should be greater than UPLOAD_MAX_FILESIZE', 'prime-mover')),
+                        'prime_mover_phpuploads_misconfigured' => $this->getSystemFunctions()->maybeUploadParametersMisconfigured(),                         
+                         
+                        'prime_mover_upload_misconfiguration_error' => sprintf(
+                            wp_kses(
+                            /* translators: %s: Codexonics package manager restore documentation URL address */
+                                __( 'Upload package restore is not possible due to PHP upload misconfiguration. Please <a class="prime-mover-external-link" target="_blank" href="%s">restore using package manager</a>.', 'prime-mover' ),
+                                [
+                                    'a' => [
+                                        'class'  => true,
+                                        'target' => true,
+                                        'href'   => true,
+                                    ],
+                                ]
+                            ),
+                            esc_url(CODEXONICS_PACKAGE_MANAGER_RESTORE_GUIDE)
+                        ),
+                    
                         'prime_mover_invalid_package' => esc_js(__('Invalid file type or corrupted package.', 'prime-mover')),
                         'prime_mover_exceeded_browser_limit' => esc_js(__('Restoring package beyond 4GB is not supported by browser uploads. Please upgrade to premium version and use remote URL restore feature.', 'prime-mover')),
                 ])
@@ -494,17 +553,44 @@ class PrimeMoverHookedMethods
 		<?php 
             
         if (false === $this->getSystemInitialization()->getMultisiteExportFolderCreated()) {
+            $export_folder = $this->getSystemFunctions()->getExportDirectoryPermissionPathToFix();
+            if ($export_folder) {
             ?>				
-			<p><?php echo esc_html__('Prime Mover plugin is not yet ready to use. Error: Unable to create its own export folder. 
+			<p><?php 			
+			echo sprintf(
+			    wp_kses(
+			    /* translators: %1$s: ERROR!, %2$s: Export folder path string */
+			        __( '<strong>%1$s</strong>: Unable to create Prime Mover plugin export folder: <code>%2$s</code>. Please make sure WordPress has permission for this path.', 'prime-mover' ),
+			        [
+			            'strong' => [],
+			            'code'   => [],
+			        ]
+			    ),
+			    esc_html__( 'ERROR!', 'prime-mover' ),
+			    esc_html( $export_folder )
+			); ?></p>
+				
+			<?php
+            } else {
+            ?>
+            <p><?php echo esc_html__('Prime Mover plugin is not yet ready to use. Error: Unable to create its own export folder. 
 					This is required to export sites. Please make sure WordPress has permission to create folder in your uploads directory.', 'prime-mover'); ?></p>
 				
 			<?php
+            }
         }
             if (false === $this->getSystemInitialization()->getMultisiteWpFilesystemInitialized()) {
-                ?>			
-			<p><?php echo sprintf ( esc_html__('Prime Mover plugin is activated but not yet ready to use. %s.', 
-			    'prime-mover'), 
-			    '<strong>' . esc_html__('Error: WordPress FileSystem API not set since it requires DIRECT FILE PERMISSIONS', 'prime-mover') . '</strong>'); ?></p>
+                ?>		
+				<p>
+                <?php 
+                echo wp_kses(
+                    __( 'Prime Mover plugin is activated but not yet ready to use. <strong>Error: WordPress FileSystem API not set since it requires DIRECT FILE PERMISSIONS</strong>.', 'prime-mover' ),
+                    [
+                        'strong' => [],
+                    ]
+                ); 
+                ?>
+               </p>
 			<p><?php echo esc_html__('Make sure WordPress is creating files as the same owner as the WordPress files.', 'prime-mover'); ?></p>
 			
 		<?php
@@ -528,17 +614,19 @@ class PrimeMoverHookedMethods
 		</div>
 		<?php
         }
-    }
+    }    
     
     /**
      * Single site migration callback
      */
     public function singleSiteMigrationCallBack()
     {
+        $backup_dir = $this->getSystemFunctions()->getExportDirectoryPermissionPathToFix(1); 
         $backups_menu_url = $this->getSystemFunctions()->getBackupMenuUrl();
     ?>
         <div class="wrap">
            <h1 class="wp-heading-inline"><?php esc_html_e( 'Migration Tools', 'prime-mover' ); ?></h1>
+           <?php do_action('prime_mover_single_site_package_manager_notices', $backup_dir); ?> 
            <a title="<?php esc_attr_e('Go to package manager', 'prime-mover');?>" href="<?php echo esc_url($backups_menu_url);?>" class="page-title-action"><?php esc_html_e('Go to Package Manager', 'prime-mover');?></a>
            <div class="card">              
                  <div class="prime_mover_exporter_block">  
@@ -548,8 +636,10 @@ class PrimeMoverHookedMethods
                              'prime-mover' ); 
                          ?></em></p>  
                      </div>                                      
-                     <?php                        
+                     <?php
+                     if (!$this->getSystemInitialization()->getRootBackupDirUnwritable(1)) {
                          do_action('prime_mover_exporter_block');
+                     }                         
                      ?>
                  </div>
           </div>    
@@ -562,7 +652,9 @@ class PrimeMoverHookedMethods
                          ?></em></p>                                               
                      </div>                                                                        
                       <?php 
+                      if (!$this->getSystemInitialization()->getRootBackupDirUnwritable(1)) {
                          do_action('prime_mover_importer_block');
+                      }
                       ?>
                 </div>       
 	       </div>
@@ -587,6 +679,11 @@ class PrimeMoverHookedMethods
      */
     public function addExportImportOptionsSingleSite()
     {
+        $is_activation_mode = $this->getSystemFunctions()->isActivationMode();
+        if ($is_activation_mode) {
+            return;
+        }
+        
         add_submenu_page( 'tools.php', esc_html__('Migration Tools', 'prime-mover'), 
             esc_html__('Migration Tools', 'prime-mover'),
             'manage_options', 'migration-tools', [$this, 'singleSiteMigrationCallBack']);
@@ -606,8 +703,12 @@ class PrimeMoverHookedMethods
             $required_cap = 'manage_options';
         }
         
-        add_menu_page( esc_html__('Prime Mover Control Panel', 'prime-mover'), esc_html__('Prime Mover', 'prime-mover'),
-        $required_cap, 'migration-panel-settings', [$this, 'addMenuPageCallBack'], 'dashicons-multisitemigrationpaneldashicons');
+        add_menu_page(
+            /* translators: %s: Plugin title */
+            sprintf(esc_html__('%s Control Panel', 'prime-mover'), $this->getSystemInitialization()->getPrimeMoverPluginTitle()), 
+            
+            sprintf('%s', $this->getSystemInitialization()->getPrimeMoverPluginTitle()),
+            $required_cap, 'migration-panel-settings', [$this, 'addMenuPageCallBack'], 'dashicons-multisitemigrationpaneldashicons');
         
         do_action('prime_mover_run_menus');
     }
@@ -620,7 +721,9 @@ class PrimeMoverHookedMethods
     {
         ?>
       <div class="wrap">
-         <h1><?php esc_html_e('Prime Mover Control Panel', 'prime-mover')?></h1>
+         <h1><?php 
+         /* translators: %s: Plugin title */
+         echo sprintf(esc_html__('%s Control Panel', 'prime-mover'), esc_html($this->getSystemInitialization()->getPrimeMoverPluginTitle())); ?></h1>
            <?php do_action('prime_mover_dashboard_content');?> 
       </div>       
     <?php     
@@ -650,14 +753,5 @@ class PrimeMoverHookedMethods
                 do_action("prime_mover_admin_notices");
             }
         }
-    }
-    
-    /**
-     * Load plugin text domain
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverHookedMethods::itLoadsPluginTextDomain()
-     */
-    public function loadPluginTextdomain()
-    {
-        load_plugin_textdomain( 'prime-mover', false, basename(PRIME_MOVER_PLUGIN_PATH) . '/languages/' );
     }
 }

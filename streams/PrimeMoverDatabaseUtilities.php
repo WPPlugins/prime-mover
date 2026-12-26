@@ -12,6 +12,9 @@ namespace Codexonics\PrimeMoverFramework\streams;
  */
 
 use Codexonics\PrimeMoverFramework\classes\PrimeMover;
+use wpdb;
+use PDO;
+use PDOException;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -32,6 +35,8 @@ class PrimeMoverDatabaseUtilities
     private $openssl_utilities;
     private $db_encryption_key;
     private $maybe_enc;
+    private $user_adj_columns;
+    private $table_specific_collations;
     
     /**
      * Construct
@@ -46,7 +51,63 @@ class PrimeMoverDatabaseUtilities
         $this->random_prefix = '';
         $this->openssl_utilities = $utilities['openssl_utilities'];
         $this->db_encryption_key = '';
-        $this->maybe_enc = false;
+        $this->maybe_enc = false;        
+        $this->user_adj_columns = [];
+        $this->table_specific_collations = [];
+    }
+    
+    /**
+     * Set user adjustment columns
+     * @param array $user_adj_columns
+     */
+    public function setUserAdjColumns($user_adj_columns = [])
+    {
+        $this->user_adj_columns = $user_adj_columns;
+    }
+ 
+    /**
+     * Set table specific collations
+     * @param array $tbl_specific_collations
+     */
+    public function setTableSpecificCollations($tbl_specific_collations = [])
+    {
+        $this->table_specific_collations = $tbl_specific_collations;
+    }
+    
+    /**
+     * Get table specific collations
+     * @return array
+     */
+    public function getTableSpecificCollations()
+    {
+        return $this->table_specific_collations;
+    }
+    
+    /**
+     * Get user adjustment columns
+     * @return array
+     */
+    public function getUserAdjColumns()
+    {
+        return $this->user_adj_columns;
+    }
+    
+    /**
+     * Get int types
+     * @return string[]
+     */
+    public function getIntTypes()
+    {
+        return $this->getSystemInitialization()->getIntTypes();
+    }
+    
+    /**
+     * Get System check utilities
+     * @return \Codexonics\PrimeMoverFramework\utilities\PrimeMoverSystemCheckUtilities
+     */
+    public function getSystemCheckUtilities()
+    {
+        return $this->getPrimeMover()->getSystemChecks()->getSystemCheckUtilities();
     }
     
     /**
@@ -101,13 +162,442 @@ class PrimeMoverDatabaseUtilities
         add_filter('prime_mover_filter_export_db_data', [$this, 'updateUserRoleToRandomPrefix'], 7, 1);
         
         add_filter('prime_mover_filter_export_db_data', [$this, 'encryptData'], 10, 1);        
-        add_filter('prime_mover_cleanup_ret_array_afterdump', [$this, 'cleanUpDbRetArrayDump'], 10, 1);
+        add_filter('prime_mover_filter_ret_after_db_dump', [$this, 'cleanUpDbRetArrayDump'], 10, 1);
         add_filter('prime_mover_filter_db_port', [$this, 'initializePortForPDO'], 10, 2);
         
         add_action('prime_mover_before_doing_export', [$this, 'maybeFixedCorruptedUserMetaTable'], 99, 2);
-        add_action('prime_mover_before_doing_import', [$this, 'maybeFixedCorruptedUserMetaTable'], 99, 2);        
+        add_action('prime_mover_before_doing_import', [$this, 'maybeFixedCorruptedUserMetaTable'], 99, 2);   
+        add_filter('prime_mover_inject_db_parameters', [$this, 'checkdBUserPrivilege'], 10, 2);
+        
+        add_filter('prime_mover_inject_db_parameters', [$this, 'getMySQLDumpBatchSize'], 15, 2);
+        add_filter('prime_mover_filter_sql_query', [$this, 'maybeAdjustConstraints'], 10, 1);
+        add_filter('prime_mover_filter_sql_query', [$this, 'maybeSlowDownQueryForTestingPurposes'], 99, 1);
+        
+        add_filter('prime_mover_filter_sql_query', [$this, 'maybeRunDbRestoreHeaders'], 1, 5);
+        add_filter('prime_mover_inject_db_parameters', [$this, 'getRequireSecureTransport'], 20, 2);
+        add_filter('prime_mover_filter_pdo_dsn', [$this, 'maybeFilterPdoDsn'], 10, 5);
+        
+        add_filter('prime_mover_filter_sql_query', [$this, 'maybeRemovePageCompression'], 100, 1);
+        add_filter('prime_mover_filter_sql_query', [$this, 'maybeRemovePageCheckSum'], 200, 1);
+        add_filter('prime_mover_filter_ret_after_db_dump', [$this, 'maybeAddUserAdjColumns'], 50, 1);
+        
+        add_filter('prime_mover_filter_ret_after_db_dump', [$this, 'maybeAddTableSpecificCollations'], 60, 1);
     }
- 
+
+    /**
+     * Maybe add table specific collations
+     * @param array $ret
+     * @return array
+     */
+    public function maybeAddTableSpecificCollations($ret = [])
+    {
+        if (isset($ret['tbl_specific_collations'])) {
+            return $ret;
+        }
+        
+        $table_specific_collations = $this->getTableSpecificCollations();
+        if (is_array($table_specific_collations) && !empty($table_specific_collations)) {
+            $ret['tbl_specific_collations'] = $table_specific_collations;
+        }
+        
+        return $ret;
+    }
+    
+    /**
+     * Maybe add user adjustment columns
+     * @param array $ret
+     * @return array
+     */
+    public function maybeAddUserAdjColumns($ret = [])
+    {
+        if (isset($ret['autouser_id_adjust'])) {
+            return $ret;
+        }
+        
+        $user_adj_columns = $this->getUserAdjColumns();
+        if (is_array($user_adj_columns ) && !empty($user_adj_columns)) {
+            $ret['autouser_id_adjust'] = $user_adj_columns;
+        }
+        
+        return $ret;
+    }
+    
+    /**
+     * Maybe adjust page compressed parameter in CREATE TABLE call during site dB restore.
+     * @param string $query
+     * @return string
+     */
+    public function maybeRemovePageCompression($query = '')
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || !$query) {
+            return $query;
+        }
+        
+        if (0 !== strpos($query, "CREATE TABLE")) {
+            return $query;
+        }
+        
+        return str_replace("`PAGE_COMPRESSED`='ON'", '', $query);
+    }
+    
+    /**
+     * Maybe adjust page checksum parameter in CREATE TABLE call during site dB restore.
+     * @param string $query
+     * @return string
+     */
+    public function maybeRemovePageCheckSum($query = '')
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || !$query) {
+            return $query;
+        }
+        
+        if (0 !== strpos($query, "CREATE TABLE")) {
+            return $query;
+        }
+        
+        return str_replace("PAGE_CHECKSUM=1", '', $query);
+    }
+    
+    /**
+     * Filter PDO DSN depending on whether a non-port or port connection is supported
+     * @param array $pdo_connection
+     * @param array $pdo_connection_ported
+     * @param number $port
+     * @param array $ret
+     * @param boolean $native_port_set
+     * @return array
+     */
+    public function maybeFilterPdoDsn($pdo_connection = [], $pdo_connection_ported = [], $port = 3306, $ret = [], $native_port_set = false)
+    {
+        /**
+         * @var string $no_port
+         * @var string $ported
+         * 
+         * Parse into individual variables
+         */
+        list($mysql_server, $no_port) = $pdo_connection;
+        list($mysql_server_ported, $ported) = $pdo_connection_ported;
+       
+        $hash_algo = $this->getSystemInitialization()->getFastHashingAlgo();
+        $key_no_port = hash($hash_algo, $mysql_server);
+        $key_port = hash($hash_algo, $mysql_server_ported);
+        
+        $require_secure_transport = $this->getSystemCheckUtilities()->maybeEnableRequireSecureTransportPdo([], $ret);
+        $return = [
+            $key_no_port => $pdo_connection,
+            $key_port => $pdo_connection_ported
+        ];
+       
+        $pdo_connection_mode = '';
+        if (!empty($ret['pdo_connection_mode'])) {
+            $pdo_connection_mode = $ret['pdo_connection_mode'];
+        }
+        
+        $log_blogid = 0;
+        if (isset($ret['original_blogid'])) {
+            $log_blogid = $ret['original_blogid'];
+        }
+        $log_blogid = (int)$log_blogid = 0;;
+        if ('no_port_conn' === $pdo_connection_mode) {
+            do_action('prime_mover_log_processed_events', "No port connection already established - skipping PDO instance check.", $log_blogid, 'export', __FUNCTION__, $this);
+            return $pdo_connection;
+        }
+        
+        if ('ported_conn' === $pdo_connection_mode) {
+            do_action('prime_mover_log_processed_events', "Port connection already established - skipping PDO instance check.", $log_blogid, 'export', __FUNCTION__, $this);
+            return $pdo_connection_ported;
+        }
+             
+        $try = $mysql_server;
+        $catch = $mysql_server_ported;
+        
+        if ($native_port_set) {
+            $try = $mysql_server_ported;
+            $catch = $mysql_server;
+        }
+        
+        try {
+            /**
+             * PDO try first connection parameters.
+             * @var \PDO $pdo_instance
+             */
+            if (empty($require_secure_transport)) {
+                $pdo_instance = @new PDO($try, DB_USER, DB_PASSWORD);                
+            } else {
+                $pdo_instance = @new PDO($try, DB_USER, DB_PASSWORD, $require_secure_transport);
+            }
+            
+            $pdo_instance = null;            
+            
+            $key = hash($hash_algo, $try);
+            return $return[$key];
+            
+        } catch (PDOException $pe) {
+            
+            /**
+             * PDO retry second connection parameters.
+             * @var \PDO $pdo_instance
+             */
+            if (empty($require_secure_transport)) {
+                $pdo_instance = @new PDO($catch, DB_USER, DB_PASSWORD);
+            } else {
+                $pdo_instance = @new PDO($catch, DB_USER, DB_PASSWORD, $require_secure_transport);
+            }
+            
+            $pdo_instance = null;
+            
+            $key = hash($hash_algo, $catch);
+            return $return[$key];
+        }
+        
+        return $pdo_connection;
+    }
+    
+    /**
+     * Maybe restore db file headers
+     * @param string $query
+     * @param array $ret
+     * @param number $q
+     * @param wpdb $wpdb
+     * @param boolean $is_retry
+     * @return string
+     */
+    public function maybeRunDbRestoreHeaders($query = '', $ret = [], $q = 0,  $wpdb = null, $is_retry = false)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return $query;
+        }
+        
+        if (!$is_retry) {
+            return $query;
+        }
+        
+        if (0 !== $q) {
+            return $query;            
+        }
+        
+        if (!is_object($wpdb)) {
+            return $query; 
+        }       
+        foreach ($this->restoredBFileHeaders() as $header) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+            $wpdb->query($header);
+        }
+              
+        return $query;
+    }
+    
+    /**
+     * Restore File headers on dB restore retry
+     * @return string[]
+     */
+    protected function restoredBFileHeaders()
+    {
+        $headers = [
+            "/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;",
+            "/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;",
+            "/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;",
+            "/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;",
+            "/*!40103 SET TIME_ZONE='+00:00' */;",
+            "/*!40014 SET @OLD_UNIQUE_CHECKS=@@UNIQUE_CHECKS, UNIQUE_CHECKS=0 */;",
+            "/*!40014 SET @OLD_FOREIGN_KEY_CHECKS=@@FOREIGN_KEY_CHECKS, FOREIGN_KEY_CHECKS=0 */;",
+            "/*!40101 SET @OLD_SQL_MODE=@@SQL_MODE, SQL_MODE='NO_AUTO_VALUE_ON_ZERO' */;",
+            "/*!40111 SET @OLD_SQL_NOTES=@@SQL_NOTES, SQL_NOTES=0 */;",
+            "/*!40101 SET @saved_cs_client     = @@character_set_client */;",
+            "/*!40101 SET character_set_client = utf8 */;"
+        ];
+        
+        return $headers;
+    }
+   
+    /**
+     * Maybe slow query for testing purposes
+     * @param string $query
+     * @return string
+     */
+    public function maybeSlowDownQueryForTestingPurposes($query = '')
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return $query;
+        }
+        if (!defined('PRIME_MOVER_TROUBLESHOOT_SQL_QUERY')) {
+            return $query;
+        }
+        $latency = (int)PRIME_MOVER_TROUBLESHOOT_SQL_QUERY;
+        if (!$latency) {
+            return $query;
+        }       
+        
+        $this->getSystemInitialization()->setProcessingDelay($latency, true);        
+        return $query;
+    }
+    
+    /**
+     * Maybe adjust constraint during CREATE TABLE call during site dB restore.
+     * @param string $query
+     * @return string
+     */
+    public function maybeAdjustConstraints($query = '')
+    {        
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || !$query) {
+            return $query;
+        }
+        
+        if (0 !== strpos($query, "CREATE TABLE")) {
+            return $query;
+        }
+        
+        if (false === strpos($query, "CONSTRAINT `")) {
+            return $query;
+        }
+      
+        $equivalence = $this->generateOriginalToUniqueConstraints($query);
+        foreach ($equivalence as $search => $replace) {
+            $query = str_replace($search, $replace, $query);
+        }
+             
+        return $query;
+    }
+
+    /**
+     * Generate original to new unique 
+     * @param string $query
+     * @return string[]
+     */
+    protected function generateOriginalToUniqueConstraints($query = '')
+    {
+        $array = explode(" ", $query);
+        $prefix = "_primovr_";
+        $keys = array_keys($array, "CONSTRAINT", true);
+        $cons_k = [];
+        $random = strtolower(wp_generate_password(5, false, false));
+        
+        foreach ($keys as $k) {
+            $cons_k[] = $k + 1;
+        }
+        
+        $constraints = [];
+        $count = 1;
+        foreach ($cons_k as $cons) {
+            
+            $constraint = trim($array[$cons], "`");
+            $srch = "CONSTRAINT `{$constraint}`";
+            if (false !== strpos($constraint, $prefix)) {
+                $constraint = substr($constraint, 0, strpos($constraint, $prefix));
+            }
+            
+            $prefix = "{$prefix}" . $count;
+            $identifier = $constraint . $prefix . $random;
+            $char_len = strlen($identifier);
+            if ($char_len >= 64) {
+                $identifier = substr($identifier, 0, 63);
+            }
+            
+            $rplc = "CONSTRAINT `{$identifier}`";
+            $constraints[$srch] = $rplc;
+            $count++;
+        }
+        
+        return $constraints;
+    }
+    
+    /**
+     * Get MySQLDump batch size
+     * @param array $ret
+     * @param string $mode
+     * @return array
+     */
+    public function getMySQLDumpBatchSize($ret = [], $mode = '')
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || !is_array($ret)) {
+            return $ret;
+        }
+        
+        $ret['prime_mover_db_dump_size'] = $this->getSystemInitialization()->getMySqlDumpPHPBatchSize();
+        return $ret;
+    }
+    
+    /**
+     * Check if dB server requires secure transport
+     * @param array $ret
+     * @param string $mode
+     * @return array
+     */
+    public function getRequireSecureTransport($ret = [], $mode = '')
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || !is_array($ret)) {
+            return $ret;
+        }
+        
+        $ret['prime_mover_req_secure_transport'] = $this->getSystemCheckUtilities()->getRequireSecureTransport();
+        return $ret;
+    }
+    
+    /**
+     * Check dB user privileges
+     * @param array $ret
+     * @param string $mode
+     * @return array
+     */
+    public function checkdBUserPrivilege($ret = [], $mode = '')
+    {
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || !is_array($ret)) {
+            return $ret;
+        }
+        if (isset($ret['prime_mover_is_super_db_user'])) {
+            return $ret;
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching 
+        $grants = $wpdb->get_results('SHOW GRANTS');
+        if (!is_array($grants)) {
+            $ret['prime_mover_is_super_db_user'] = false;
+            return $ret;
+        }
+        
+        $granted_all = false;        
+        foreach ($grants as $grant) {
+            if (!is_object($grant)) {
+                continue;
+            }
+            $grant_array = get_object_vars($grant);
+            if (!is_array($grant_array)) {
+                continue;
+            }
+            foreach ($grant_array as $privileges) {
+                if ($this->isUserPrivilegedToSetGlobal($privileges)) {
+                    $granted_all = true;
+                    break;
+                }
+            }
+            if ($granted_all) {
+                break;
+            }               
+        }
+        $ret['prime_mover_is_super_db_user'] = $granted_all;       
+        do_action('prime_mover_after_db_user_privilege_check', $granted_all, $mode, $ret);      
+        
+        return $ret;
+    }
+
+    /**
+     * Check if current dB user has super privileges to set global variables
+     * @param string $privileges
+     * @return boolean
+     */
+    protected function isUserPrivilegedToSetGlobal($privileges = '')
+    {
+        $granted_all = false;
+        $privileges = strtolower($privileges);
+        if (false !== strpos($privileges, 'grant all privileges')) {
+            $granted_all = true;
+        }
+        
+        if(!$granted_all && false !== strpos($privileges, 'grant ') && false !== strpos($privileges, 'select,') && false !== strpos($privileges, 'super,')) {
+            $granted_all = true;
+        }
+        return $granted_all;
+    }
     /**
      * Maybe fix corrupted user meta table before any import/export process
      * @param number $blog_id
@@ -133,16 +623,16 @@ class PrimeMoverDatabaseUtilities
      */
     protected function reEnableAutoIncrementUserMeta()
     {
-        global $wpdb;
+        $wpdb = $this->getSystemInitialization()->getWpdB();
         $usermeta_table = $this->getSystemFunctions()->getUserMetaTableName();
-        
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
         $umeta_id_max = $wpdb->get_var("SELECT max(umeta_id) FROM `{$usermeta_table}`");
         $umeta_id_max = (int)$umeta_id_max;       
         if (!$umeta_id_max) {
             return;
-        }
-        
-        $new_max = $umeta_id_max + 20;        
+        }        
+        $new_max = $umeta_id_max + 20; 
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
         $res = $wpdb->query(
             $wpdb->prepare(
                 "ALTER TABLE `{$usermeta_table}`
@@ -150,10 +640,12 @@ class PrimeMoverDatabaseUtilities
                  CHANGE COLUMN `umeta_id` `umeta_id` BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT",
                  $new_max                
                 )
-        );
-        
+        );   
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         if (false === $res) {
-            $this->terminatedBProcess(sprintf(
+            $this->terminatedBProcess(            
+            sprintf(
+            /* translators: %s: Usermeta table */
                 esc_html__("%s database table is corrupted. umeta_id field is not using AUTO_INCREMENT. Please check this with your WordPress administrator or hosting company.", 'prime-mover'), 
                 $usermeta_table));
         }
@@ -179,11 +671,16 @@ class PrimeMoverDatabaseUtilities
      */
     protected function isUserMetaTableCorrupted()
     {
-        global $wpdb;
+        $wpdb = $this->getSystemInitialization()->getWpdB();
         $usermeta_table = $this->getSystemFunctions()->getUserMetaTableName();
-        $columns = $wpdb->get_results("SHOW COLUMNS FROM `{$usermeta_table}` WHERE Extra = 'auto_increment'", ARRAY_A);
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $columns = $wpdb->get_results(
+            "SHOW COLUMNS FROM `{$usermeta_table}` WHERE Extra = 'auto_increment'",
+            ARRAY_A
+        );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         
-        return (is_array($columns) && empty($columns));        
+        return (is_array($columns) && empty($columns));
     }
     
     /**
@@ -195,16 +692,24 @@ class PrimeMoverDatabaseUtilities
      */
     public function initializePortForPDO($port = 0, $ret = [])
     {        
+        if (defined('PRIME_MOVER_FORCE_DB_PORT') && PRIME_MOVER_FORCE_DB_PORT) {
+            $port = PRIME_MOVER_FORCE_DB_PORT;
+            $port = (int)$port;
+        }
+        
         if ($port) {
             return $port;
         }
         
         if (!empty($ret['db_port'])) {
             return $ret['db_port'];
-        }
+        }        
+        $wpdb = $this->getSystemInitialization()->getWpdB();
         
-        global $wpdb;
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
         $result = $wpdb->get_results("SHOW VARIABLES WHERE Variable_name = 'port'", ARRAY_N);
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        
         if (!is_array($result) ) {
             return $port;
         }
@@ -274,10 +779,28 @@ class PrimeMoverDatabaseUtilities
             return $ret;
         }
         
-        if (isset($ret['tbl_primary_keys'])) {
+        if (isset($ret['tbl_primary_keys']) || isset($ret['autouser_id_adjust'])) {
             return $ret;
         }        
+        
         $primary_keys = [];
+        $autouser_id_adjust = [];
+        $table_collations = [];
+        
+        $source_blog_id = 0;
+        $columns_user_adj_setting = [];
+        
+        if (!empty($ret['original_blogid'])) {
+            $source_blog_id = $ret['original_blogid'];
+            $source_blog_id = (int)$source_blog_id;
+        }
+        
+        $core_tables = $this->getSystemInitialization()->getCoreWpTables($source_blog_id);
+        if ($source_blog_id) {
+            /** DEVS only: https://docs.google.com/document/d/1UyDut9OqAWQZbJWZ_kZrrcKOPPMz1hlPxSPFZOL39ag/edit?usp=drive_link */
+            $columns_user_adj_setting = apply_filters('prime_mover_custom_user_id_col', [], $source_blog_id, $ret, $clean_tables);            
+        }
+        
         foreach ($clean_tables as $table) {   
             $res = $this->queryPrimaryKeys($table);
             if (empty($res)) {
@@ -285,13 +808,212 @@ class PrimeMoverDatabaseUtilities
             } else {
                 $primary_keys = $this->processPrimaryKeys($res, $table, $primary_keys);
             }
+          
+            $user_id_col = $this->queryCustomUserIdColumn($table, $primary_keys, $columns_user_adj_setting, $source_blog_id, $core_tables, $ret);
+            if (is_array($user_id_col)) {
+                foreach ($user_id_col as $v) {                    
+                    $autouser_id_adjust[] = $v;
+                }                
+            }
+
+            $tbl_collation = $this->getTableCollation($table);
+            if ($tbl_collation && !in_array($tbl_collation, $table_collations)) {
+                $table_collations[] = $tbl_collation;
+            }
         }
+        
         if (!empty($primary_keys)) {
             $ret['tbl_primary_keys'] = $primary_keys;
-        }        
+        }    
+        
+        if (!empty($autouser_id_adjust)) {
+            $ret['autouser_id_adjust'] = $autouser_id_adjust;
+            $this->setUserAdjColumns($autouser_id_adjust);
+        }
+        
+        if (!empty($table_collations)) {
+            $ret['tbl_specific_collations'] = $table_collations;
+            $this->setTableSpecificCollations($table_collations);
+        }
+        
         return $ret;
     }
     
+    /**
+     * Get table collation
+     * @param string $table
+     * @return string | NULL
+     */
+    protected function getTableCollation($table = '')
+    {
+        if (!$table) {
+            return null;
+        }
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        $sql = $wpdb->prepare('SHOW TABLE STATUS WHERE Name = %s', $table);
+        
+        /* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared */
+        $res = $wpdb->get_results($sql, ARRAY_A);
+        /* phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared */
+        
+        if (!is_array($res)) {
+            return null;
+        }
+        
+        if (empty($res[0]['Collation'])) {
+            return null;
+        }
+        
+        $collation = $res[0]['Collation'];
+        return $collation;
+    }
+    
+    /**
+     * Query custom user ID columns
+     * @param string $table
+     * @param array $primary_keys
+     * @param array $columns_user_adj_setting
+     * @param number $source_blog_id
+     * @param array $core_tables
+     * @param array $ret
+     * @return array
+     */
+    protected function queryCustomUserIdColumn($table = '', $primary_keys = [], $columns_user_adj_setting = [], $source_blog_id = 0, $core_tables = [], $ret = [])
+    {
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        $primary_key = '';              
+        $table = (string) $table;
+        
+        if (!empty($primary_keys[$table]['primary_keys'][0])) {
+            $primary_key = trim($primary_keys[$table]['primary_keys'][0], "`");
+        }
+        
+        if (!is_array($core_tables) || !$primary_key || in_array($table, $core_tables) || !$source_blog_id) {
+            return [];
+        }       
+        
+        $primary_key = (string) $primary_key;        
+        $user_fields = ['user_id'];
+        
+        $custom = [];
+        if (isset($columns_user_adj_setting[$table])) {
+            $custom = $columns_user_adj_setting[$table];
+        }
+        
+        if (is_array($custom)) {
+            foreach ($custom as $user_col) {
+                if (!in_array($user_col, $user_fields)) {
+                    $user_fields[] = (string) $user_col;
+                }
+            }
+        }
+        
+        $user_columns = $user_fields;
+        $user_columns[] = $primary_key;        
+        $user_columns = esc_sql($user_columns);
+        $user_columns_in_string = "'" . implode("','", $user_columns) . "'";
+        
+        /* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter */
+        $sql = "SHOW COLUMNS FROM `{$table}` WHERE Field IN ($user_columns_in_string)";
+        $res = $wpdb->get_results($sql, ARRAY_A);
+        /* phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter */
+
+        if (!is_array($res) || empty($res)) {
+            return [];
+        }
+        
+        $counted = count($res);
+        if ($counted < 2) {
+            return [];
+        }
+       
+        return $this->processCustomUserIdColumns($res, $table, $source_blog_id, $ret, $user_fields);        
+    }   
+    
+    /**
+     * Process customer user ID columns
+     * @param array $res
+     * @param string $table
+     * @param number $source_blog_id
+     * @param array $ret
+     * @param array $user_fields
+     * @return array $return
+     */
+    protected function processCustomUserIdColumns($res = [], $table = '', $source_blog_id = 0, $ret = [], $user_fields = [])
+    {        
+        $prefixless_table = $this->getPrefixLessTable($table, $source_blog_id, $ret);        
+        $validated = [];
+        $return = [];
+      
+        foreach ($res as $columns) {  
+            $colType = '';
+            if (isset($columns['Type'])) {
+                $colType = $columns['Type'];
+            }
+            
+            $is_numeric = false;
+            if ($colType && $this->getSystemFunctions()->isNumericKey($columns, $this->getIntTypes())) {
+                $is_numeric = true;
+            }
+            
+            if (!$is_numeric || !isset($columns['Field']) || !isset($columns['Key'])) {
+                continue;
+            }            
+           
+            $field_name = $columns['Field'];                
+            if (!empty($columns['Key']) && 'PRI' === $columns['Key'] && !in_array($field_name, $user_fields)) {
+                $validated['primary_key'] = $columns['Field'];
+            } else {
+                
+                $unique = 'no';
+                if ('PRI' === $columns['Key']) {
+                    $unique = 'yes';
+                }
+                
+                $validated[$field_name] = $unique;
+            }                         
+        }
+        
+        if (empty($validated) || empty($validated['primary_key'])) {
+            return [];
+        }        
+        
+        $pk = $validated['primary_key'];
+        unset($validated['primary_key']);
+        
+        foreach ($validated as $k => $v) {            
+            $return[] = [$prefixless_table => [
+                'primary' =>$pk,
+                'column' => $k,
+                'unique' => $v
+            ]];            
+        }
+        
+        return $return;       
+    }
+    
+    /**
+     * Get prefixless table name
+     * @param string $table
+     * @param number $source_blog_id
+     * @param array $ret
+     * @return string
+     */
+    protected function getPrefixLessTable($table = '', $source_blog_id = 0, $ret = [])
+    {
+        $prefix = '';
+        $bp_tables = [];
+        if (isset($ret['buddypress_tables'])) {
+            $bp_tables = $ret['buddypress_tables'];
+        }        
+        if (is_array($bp_tables) && in_array($table, $bp_tables)) {
+            $prefix = $this->getSystemInitialization()->getBasePrefix();
+        } else {            
+            $prefix = $this->getSystemFunctions()->getDbPrefixOfSite($source_blog_id);
+        }       
+        return $this->getSystemFunctions()->removePrefix($prefix, $table);        
+    }
+        
     /**
      * Query primary keys given table
      * @param string $table
@@ -300,8 +1022,11 @@ class PrimeMoverDatabaseUtilities
      */
     protected function queryPrimaryKeys($table = '')
     {
-        global $wpdb;
-        return $wpdb->get_results("SHOW KEYS FROM `{$table}` WHERE Key_name = 'PRIMARY' OR (Non_unique = 0 AND `Null` = '')", ARRAY_A);  
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        
+        /* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter */
+        return $wpdb->get_results("SHOW KEYS FROM `{$table}` WHERE Key_name = 'PRIMARY' OR (Non_unique = 0 AND `Null` = '')", ARRAY_A);
+        /* phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter */
     }
     
     /**
@@ -311,13 +1036,17 @@ class PrimeMoverDatabaseUtilities
      */
     protected function processOrderByKeys($table = '', $primary_keys = [])
     {
-        global $wpdb;
-        $columns = $wpdb->get_results("SHOW COLUMNS FROM `{$table}`", ARRAY_A);  
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        
+        /* phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter */
+        $columns = $wpdb->get_results("SHOW COLUMNS FROM `{$table}`", ARRAY_A);
+        /* phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter */
+        
         $orderbycolumn = '';
         foreach ($columns as $column) {
-            if (!empty($column['Field']) && !empty($column['Null']) && 'NO' === $column['Null']) {                
+            if (!empty($column['Field']) && !empty($column['Null']) && 'NO' === $column['Null']) {
                 $orderbycolumn = $column['Field'];
-                $orderbycolumn = "`${orderbycolumn}`";
+                $orderbycolumn = "`{$orderbycolumn}`";
                 $primary_keys[$table] = ['orderby' => [$orderbycolumn]];
                 
                 break;
@@ -353,10 +1082,10 @@ class PrimeMoverDatabaseUtilities
                 $column = $val['Column_name'];
             }
             if ($column && $pri) {               
-                $keys[] = "`${column}`";
+                $keys[] = "`{$column}`";
                 
             } elseif ($column && $uniquecolumn) {
-                $uniquecol[] = "`${column}`";
+                $uniquecol[] = "`{$column}`";
             }
         }
        

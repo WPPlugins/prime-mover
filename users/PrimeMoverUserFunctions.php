@@ -121,11 +121,18 @@ class PrimeMoverUserFunctions
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return $ret;
         }
+        
+        $this->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;
         if (empty($ret['unzipped_directory'])) {
             return $ret;
         }
+        
         $unzipped_dir = $ret['unzipped_directory'];
+        if (isset($ret['blog_id'])) {
+            $unzipped_dir = $this->getSystemInitialization()->getDynamicPathsPreviewDomains($unzipped_dir, $ret['blog_id']);
+        }
+        
         $path = $this->getSpecialMetaKeysImportFile($unzipped_dir);
         if ( ! $path) {  
             do_action('prime_mover_log_processed_events', "Special meta keys path does not exist, skipping..", $blogid_to_import, 'import', __FUNCTION__, $this);
@@ -153,7 +160,7 @@ class PrimeMoverUserFunctions
      */
     public function restoreOriginalPass($original_pass = '', $ret = [])
     {
-        add_filter('wp_pre_insert_user_data', function($data = [], $update = false, $id) use ($original_pass, $ret) {
+        add_filter('wp_pre_insert_user_data', function($data = [], $update = false, $id = null) use ($original_pass, $ret) {
             if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
                 return $data;
             }
@@ -204,7 +211,7 @@ class PrimeMoverUserFunctions
      */
     protected function seekPostsToUpdateQuery($ret = [])
     {
-        global $wpdb;
+        $wpdb = $this->getSystemInitialization()->getWpdB();
         $where = '';
         
         $left_off = 0;
@@ -223,67 +230,69 @@ class PrimeMoverUserFunctions
     
     /**
      * Update post authors
-     * @param SplFixedArray $user_equivalence
+     * @param mixed $user_equivalence
      * @param number $total_post_count
      * @param number $blog_id
      * @param number $start_time
      * @param array $ret
      * @return void|number|boolean
      */
-    public function updatePostAuthors(SplFixedArray $user_equivalence, $total_post_count = 0, $blog_id = 0, $start_time = 0, $ret = [])
-    {        
+    public function updatePostAuthors($user_equivalence = null, $total_post_count = 0, $blog_id = 0, $start_time = 0, $ret = [])
+    {
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
         
         $this->getSystemFunctions()->switchToBlog($blog_id);
-        global $wpdb;        
+        $wpdb = $this->getSystemInitialization()->getWpdB();
         $wpdb->flush();
-             
+        
         $query = $this->seekPostsToUpdateQuery($ret);
         $posts_updated = 0;
         if (isset($ret['posts_updated'])) {
             $posts_updated = $ret['posts_updated'];
-        }
-        
+        }        
         $update_authors_progress = '';
-        if ($posts_updated) {            
+        if ($posts_updated) {
+            /* translators: %d: Numerical count of database posts successfully updated with new authors so far */
             $update_authors_progress = sprintf(esc_html__('%d completed', 'prime-mover'), $posts_updated);
         }
-        $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Updating authors.. %s', 'prime-mover'), $update_authors_progress), 'import' );        
-        while ( $results = $wpdb->get_results($query, ARRAY_A) ) {   
+        /* translators: %s: Dynamic localized runtime progress counter string indicating total completed posts */
+        $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Updating authors.. %s', 'prime-mover'), $update_authors_progress), 'import' );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+        while ( $results = $wpdb->get_results($query, ARRAY_A) ) {
             if (empty($results)) {
-                break;                
-            } else { 
-                $ret = $this->updatePostAuthor($results, $user_equivalence, $ret);             
-            }         
+                break;
+            } else {
+                $ret = $this->updatePostAuthor($results, $user_equivalence, $ret);
+            }
             
-            $query = $this->seekPostsToUpdateQuery($ret);                          
+            $query = $this->seekPostsToUpdateQuery($ret);
             $retry_timeout = apply_filters('prime_mover_retry_timeout_seconds', PRIME_MOVER_RETRY_TIMEOUT_SECONDS, __FUNCTION__);
             if ( (microtime(true) - $start_time) > $retry_timeout) {
-                $this->getSystemFunctions()->restoreCurrentBlog();                
+                $this->getSystemFunctions()->restoreCurrentBlog();
                 do_action('prime_mover_log_processed_events', "$retry_timeout seconds time out on updating user authors" , $blog_id, 'import', __FUNCTION__, $this);
-               
+                
                 return $ret;
             }
         }
         
         if (isset($ret['post_authors_leftoff'])) {
-            unset($ret['post_authors_leftoff']);    
+            unset($ret['post_authors_leftoff']);
         }
         
         $this->getSystemFunctions()->restoreCurrentBlog();
         return $ret;
-    }
+    }    
     
     /**
      * Update post author
      * @param array $results
-     * @param SplFixedArray $user_equivalence
+     * @param mixed $user_equivalence
      * @param array $ret
      * @return array
      */
-    protected function updatePostAuthor($results = [], SplFixedArray $user_equivalence, $ret = [])
+    protected function updatePostAuthor($results = [], $user_equivalence = null, $ret = [])
     {
         if (empty($results)) {
             return;
@@ -333,8 +342,7 @@ class PrimeMoverUserFunctions
             if ( ! is_wp_error($post_id) || ! $post_id ) {
                 $posts_updated++;                
             }
-        }
-        
+        }        
         if ($post_id) {
             $ret['post_authors_leftoff'] = $post_id;
         }        
@@ -352,14 +360,14 @@ class PrimeMoverUserFunctions
      */
     private function updateAuthorBySQL($post_id = 0, $new_author = 0)
     {
-        global $wpdb; 
+        $wpdb = $this->getSystemInitialization()->getWpdB();
         $prep = $wpdb->prepare("
             UPDATE $wpdb->posts
             SET post_author = %d
             WHERE ID = %d",
             $new_author, $post_id
             );
-        
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
         $res = $wpdb->query($prep);        
         if (false === $res) {
             return new WP_Error('update_author_error', esc_html__( 'Error updating author', 'prime-mover'));
@@ -389,14 +397,13 @@ class PrimeMoverUserFunctions
      * @param WP_Post $post
      * @return boolean
      */
-    protected function isPageTemplateOverwritten($original_template = '', WP_Post $post)
+    protected function isPageTemplateOverwritten($original_template = '', $post = null)
     {          
         $overwritten = false;
         $page_templates = wp_get_theme()->get_page_templates($post);            
         if ( 'default' !== $original_template && !isset($page_templates[$original_template])) {
             $overwritten = true;
-        }
-        
+        }        
         return $overwritten;        
     }
     
@@ -442,7 +449,8 @@ class PrimeMoverUserFunctions
      */
     public function countUserMaxId()
     {
-        global $wpdb;
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching 
         return $wpdb->get_var("SELECT MAX(post_author) FROM {$wpdb->prefix}posts");
     }
     
@@ -452,18 +460,19 @@ class PrimeMoverUserFunctions
      */
     public function countTotalPosts()
     {
-        global $wpdb;
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching 
         return $wpdb->get_var("SELECT count(ID) FROM {$wpdb->prefix}posts");
     }
     
     /**
-     * add New element to SPLFixedArray
-     * @param SplFixedArray $array
+     * Add new element to array
+     * @param mixed $array
      * @param number $index
      * @param number $data
-     * @return SplFixedArray
+     * @return SplFixedArray | array
      */
-    public function addNewElement(SplFixedArray $array, $index = 0, $data = 0)
+    public function addNewElement($array = null, $index = 0, $data = 0)
     {                
         return $this->getSystemFunctions()->addNewElement($array, $index, $data);
     }
@@ -497,6 +506,7 @@ class PrimeMoverUserFunctions
      */
     public function getUsersExportFilePath($unzipped_dir = '')
     {
+        $this->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;                
         if ( ! $unzipped_dir || ! $wp_filesystem->exists($unzipped_dir)) {
             return false;
@@ -523,6 +533,7 @@ class PrimeMoverUserFunctions
      */
     public function getSpecialMetaKeysImportFile($unzipped_dir = '')
     {
+        $this->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;
         if ( ! $unzipped_dir || ! $wp_filesystem->exists($unzipped_dir)) {
             return false;
@@ -550,9 +561,8 @@ class PrimeMoverUserFunctions
 
         if ( ! $given_db_prefix ) {
             $given_db_prefix = $this->getSystemFunctions()->getDbPrefixOfSite($blog_id);
-        }
-        
-        global $wpdb;      
+        }        
+        $wpdb = $this->getSystemInitialization()->getWpdB();
         $escaped_like = $wpdb->esc_like($given_db_prefix);
         $target_prefix = $escaped_like . '%';        
         $usermeta_table = $this->getSystemFunctions()->getUserMetaTableName();
@@ -560,11 +570,13 @@ class PrimeMoverUserFunctions
         if ($this->getSystemFunctions()->isMultisiteMainSite($blog_id, true)) {
             $regex = $escaped_like . '[0-9]+';
             $db_search = "SELECT DISTINCT meta_key FROM {$usermeta_table} where meta_key LIKE %s AND meta_key NOT REGEXP %s";
+            // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
             $prepared = $wpdb->prepare($db_search, $target_prefix, $regex);
-            $user_meta_keys = $wpdb->get_results($prepared, ARRAY_A);
-            
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
+            $user_meta_keys = $wpdb->get_results($prepared, ARRAY_A);            
         } else {           
             $db_search = "SELECT DISTINCT meta_key FROM {$usermeta_table} where meta_key LIKE %s";
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter
             $user_meta_keys = $wpdb->get_results($wpdb->prepare($db_search, $target_prefix), ARRAY_A);            
         }        
         
@@ -573,6 +585,33 @@ class PrimeMoverUserFunctions
         }
         
         return wp_list_pluck($user_meta_keys, 'meta_key');
+    }
+    
+    /**
+     * Maybe add user to blog and then delete old role/capability user metas
+     * @param number $user_id
+     * @param string $target_cap_prefix
+     * @param string $target_level_prefix
+     * @param number $blog_id
+     * @param string $current_cap_prefix
+     * @param string $current_level_prefix
+     */
+    public function maybeAddUserToBlog($user_id = 0, $target_cap_prefix = '', $target_level_prefix = '', $blog_id = 0, $current_cap_prefix = '', $current_level_prefix = '')
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        $add_user_to_blog = false;
+        if (is_multisite() && $user_id && $blog_id && !is_user_member_of_blog($user_id, $blog_id)) {
+            $add_user_to_blog = true;
+        }              
+        
+        if ($add_user_to_blog) {
+            do_action('prime_mover_log_processed_events', "Adding current Prime Mover user to this multisite blog.", $blog_id, 'import', __FUNCTION__, $this);
+            $this->updateUserRoleToTargetSite($user_id, $target_cap_prefix, $target_level_prefix, $current_cap_prefix, $current_level_prefix);  
+        } else {
+            $this->deleteCapUserMetas($user_id, $target_cap_prefix, $target_level_prefix);
+        }             
     }
     
     /**
@@ -587,7 +626,27 @@ class PrimeMoverUserFunctions
             return;
         }
         delete_user_meta($user_id, $target_cap_prefix);
-        delete_user_meta($user_id, $target_level_prefix);    
+        delete_user_meta($user_id, $target_level_prefix);
+    }
+    
+    /**
+     * Get user roles from cap prefix
+     * @param string $target_cap_prefix
+     * @param number $user_id
+     */
+    protected function getUserRolesFromCapPrefix($target_cap_prefix = '', $user_id = 0)
+    {
+        $roles = [];
+        $capability_from_source = get_user_meta($user_id, $target_cap_prefix, true);
+        if (!is_array($capability_from_source)) {
+            return [];
+        }
+        foreach ($capability_from_source as $role => $logic) {
+            if ($logic) {
+                $roles[] = $role;
+            }
+        }
+        return $roles;
     }
     
     /**
@@ -603,8 +662,26 @@ class PrimeMoverUserFunctions
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        update_user_meta($user_id, $current_cap_prefix, $new_cap);
-        update_user_meta($user_id, $current_level_prefix, $new_user_level);
+        
+        do_action('prime_mover_update_user_meta', $user_id, $current_cap_prefix, $new_cap);
+        do_action('prime_mover_update_user_meta', $user_id, $current_level_prefix, $new_user_level);
+    }
+    
+    /**
+     * Update user role to target site
+     * @param number $user_id
+     * @param string $target_cap_prefix
+     * @param string $target_level_prefix
+     * @param string $current_cap_prefix
+     * @param string $current_level_prefix
+     */
+    public function updateUserRoleToTargetSite($user_id = 0, $target_cap_prefix = '', $target_level_prefix = '', $current_cap_prefix = '', $current_level_prefix = '')
+    {
+        $new_cap = get_user_meta($user_id, $target_cap_prefix, true);
+        $new_user_level = get_user_meta($user_id, $target_level_prefix, true);
+        
+        $this->updateCapUserMetas($user_id, $current_cap_prefix, $new_cap, $current_level_prefix, $new_user_level);
+        $this->deleteCapUserMetas($user_id, $target_cap_prefix, $target_level_prefix);
     }
     
     /**
@@ -672,5 +749,172 @@ class PrimeMoverUserFunctions
             }
         }
         return $neg;
+    }
+    
+    /**
+     * Checks if site hash the same
+     * @param string $current_site_hash
+     * @param string $package_site_hash
+     * @return boolean
+     */
+    protected function isSiteHashSame($current_site_hash = '', $package_site_hash = '')
+    {        
+        return ($current_site_hash === $package_site_hash);
+    }
+    
+    /**
+     * Unsanitize/Decode an email address during Restore.
+     * @param string $sanitized_email
+     * @return string|false Real email string, original string, or false on validation/hash failure.
+     */
+    public function getEmailFromSanitized($sanitized_email = '') 
+    {
+        $sanitized_email = (string) $sanitized_email;
+        
+        /** @var array $matches */
+        if (preg_match('/\+s_([a-f0-9]{8})_u(\d+)@/i', $sanitized_email, $matches)) {
+            $package_site_hash = $matches[1];
+            $package_user_id = (int) $matches[2];
+
+            $current_site_hash = $this->getSystemInitialization()->getSiteURLHash();
+            $user_db = get_userdata($package_user_id);
+            $user_id_db = ($user_db && !empty($user_db->ID)) ? (int) $user_db->ID : 0;
+            $user_id_db = (int) $user_id_db;     
+            
+            if ($user_id_db && $package_user_id && $user_id_db > 0 && $user_id_db === $package_user_id && $this->isSiteHashSame($current_site_hash, $package_site_hash))  {
+                $email_db = ($user_db && !empty($user_db->user_email)) ? $user_db->user_email : '';
+
+                return $email_db;
+            }
+
+            return false;
+        }
+
+        if (!preg_match('/^clr_(.+)@err\.loc$/i', $sanitized_email, $matches)) {
+            return false;
+        }
+
+        $data = $matches[1];
+        if (16 === strlen($data) && ctype_xdigit($data)) {
+            return false;
+        }
+
+        $b64 = strtr($data, '-_', '+/');
+        $padded = str_pad($b64, ceil(strlen($b64) / 4) * 4, '=', STR_PAD_RIGHT);        
+        $real_email = base64_decode($padded, true);
+        
+        return (false !== $real_email) ? $real_email : false;
+    }
+ 
+    /**
+     * Check if user email is already sanitized
+     * @param string $email
+     * @return boolean
+     */
+    public function isAlreadySanitized($email = '')
+    {
+        $email = (string) $email;
+        if (0 === stripos($email, 'clr_') && false !== stripos($email, '@err.loc')) {
+            return true;
+        }
+        
+        if (preg_match('/\+s_[a-f0-9]{8}_u\d+@/i', $email)) {
+            return true;
+        }
+        
+        return false;
+    }
+    
+    /**
+     * Maybe resolve sanitized or plus-addressed emails during email_exists() checks.
+     * Hooked on 'email_exists' filter.
+     *
+     * @param int|false $user_id The user ID returned by WordPress core email_exists query (or false).
+     * @param string    $email   The email address being tested.
+     * @return int|false Returns existing user ID if found, otherwise false/original $user_id.
+     */
+    public function maybeSanitizedEmailExists($user_id = false, $email = '')
+    {
+        $email = (string) $email;
+        if ('' === $email) {
+            return $user_id;
+        }
+
+        if ($user_id && (int) $user_id > 0) {
+            return $user_id;
+        }
+
+        if (!$this->isAlreadySanitized($email)) {
+            return $user_id;
+        }
+        
+        $real_email = $this->getEmailFromSanitized($email);
+        if (!$real_email) {
+            $existing_sanitized = get_user_by('email', $email);
+            return $existing_sanitized ? (int) $existing_sanitized->ID : false;
+        }
+        
+        $existing_user = get_user_by('email', $real_email);
+        if ($existing_user) {
+            return (int) $existing_user->ID;
+        }
+        
+        return false;
+    }
+
+    /**
+     * Clean up email string before comparison
+     * @param string $email
+     * @return string
+     */
+    protected function cleanupEmailString($email = '')
+    {
+        if (!is_string($email)) {
+            return '';
+        }
+
+        $email = trim($email);        
+        return $email;        
+    }
+    
+    /**
+     * Get real email version of the sanitized package user email
+     * Hooked to 'prime_mover_get_real_email_from_package'
+     * @param string $package_user_email
+     * @return string
+     */
+    public function maybeGetRealEmailIfSanitized($package_user_email = '')
+    {                
+        $package_user_email = $this->cleanupEmailString($package_user_email);
+        if (!$package_user_email) {
+            return $package_user_email;
+        }
+        
+        if (!$this->isAlreadySanitized($package_user_email)) {
+            return $package_user_email;
+        }
+               
+        $real_package_email = $this->getEmailFromSanitized($package_user_email);
+        if (!$real_package_email) {
+            return $package_user_email;
+        }
+        
+        return $this->cleanupEmailString($real_package_email);
+    }
+    
+    /**
+     * Check if email exists during import.
+     * Works across both real emails, Base64url sanitized emails, and dev plus-addressed emails.
+     *
+     * @param string $user_email
+     * @return int|false User ID if email exists, false if not.
+     */
+    public function emailExists($user_email = '')
+    {
+        add_filter('email_exists', [$this, 'maybeSanitizedEmailExists'], 10, 2);
+        $ret = email_exists($user_email);
+        remove_filter('email_exists', [$this, 'maybeSanitizedEmailExists'], 10, 2);
+        
+        return $ret;
     }
 }

@@ -12,6 +12,14 @@ namespace Codexonics\PrimeMoverFramework\utilities;
  */
 
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemFunctions;
+use WP_Hook;
+use ReflectionMethod;
+use ReflectionFunction;
+use ReflectionException;
+use wpdb;
+use Closure;
+use mysqli;
+use mysqli_result;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -25,7 +33,12 @@ if (! defined('ABSPATH')) {
 class PrimeMoverSystemUtilities
 {
     private $system_functions;
+    private $scope_id_adjustments;
 
+    const HOOK_NAME = 'prime_mover_do_process_thirdparty_data';
+    const THIRDPARTY_HOOKS = 'prime_mover_thirdparty_data_hooks';
+    const THIRDPARTY_NETWORKWIDE = 'prime_mover_thirdparty_networkwide_signature';
+    
     /**
      *
      * @param PrimeMoverSystemFunctions $system_functions
@@ -33,6 +46,16 @@ class PrimeMoverSystemUtilities
     public function __construct(PrimeMoverSystemFunctions $system_functions)
     {
         $this->system_functions = $system_functions;
+        $this->scope_id_adjustments = ['blogs' => 'blog_id', 'users' => 'ID'];
+    }
+    
+    /**
+     * Get scope ID adjustments
+     * @return string|string[]
+     */
+    public function getScopeIDAdjustments()
+    {
+        return $this->scope_id_adjustments;
     }
     
     /**
@@ -83,16 +106,19 @@ class PrimeMoverSystemUtilities
         if ( ! $this->getSystemFunctions()->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
+        
+        $meta_key = $this->getSystemFunctions()->getSystemInitialization()->getCurrentGearBoxPackagesMetaKey();
         $option_name = $this->getSystemFunctions()->getSystemInitialization()->generateZipDownloadOptionName(sanitize_html_class(basename($filepath)), $blog_id);
-        $option_value = $this->getSystemFunctions()->getSiteOption($option_name, false, true, true);
+        $option_value = $this->getSystemFunctions()->getSiteOption($option_name, false, true, true, $meta_key, true, false);
         if ( ! $option_value || ! isset($option_value['hash'])) {
             return;
         }
         
         $hash = $option_value['hash'];
-        $this->getSystemFunctions()->deleteSiteOption($hash, true);
-        $this->getSystemFunctions()->deleteSiteOption($option_name, true);
-        $this->getSystemFunctions()->deleteSiteOption($hash . '_filename', true);
+        $this->getSystemFunctions()->deleteSiteOption($hash, true, '', true, true);
+        $this->getSystemFunctions()->deleteSiteOption($option_name, true, $meta_key, true, false);
+        
+        $this->getSystemFunctions()->deleteSiteOption($hash . '_filename', true, '', true, true);
     }
     
     /**
@@ -114,10 +140,93 @@ class PrimeMoverSystemUtilities
      */
     public function initHooks()
     {
-        add_filter('multsite_migration_targetplugin_status', [ $this, 'computeTargetPluginStatus'], 10, 3);
+        add_filter('prime_mover_targetplugin_status', [ $this, 'computeTargetPluginStatus'], 10, 3);
         add_filter('prime_mover_filter_theme_diff', [ $this, 'analyzeThemeDiff' ], 10, 1);
+        add_filter('prime_mover_excluded_media_folders', [$this, 'excludeCorePrimeMoverDirectoriesInMediaExportLists'], 10, 2); 
+        
         add_filter('prime_mover_filter_target_childtheme_msg', [ $this, 'ifNotUsingChildDoesItExist'], 10, 2);
         add_action('prime_mover_after_generating_download_url', [$this, 'deleteAllTmpFiles'], 100, 5);
+        add_filter('prime_mover_is_thirdparty_lastprocessor', [$this, 'maybeTheLastProcessor'], 10, 6);
+        
+        add_action('wp_loaded', [$this, 'getThirdPartyCallBacks']);
+        add_action('activated_plugin', [$this, 'getThirdPartyCallBacks'], 10, 1);
+        add_action('deactivated_plugin', [$this, 'getThirdPartyCallBacks'], 10, 1);
+    }
+    
+    /**
+     * Exclude core Prime Mover directories in export media file lists
+     * @param array $excluded_dir
+     * @param number $blogid_to_export
+     * @return array
+     */
+    public function excludeCorePrimeMoverDirectoriesInMediaExportLists($excluded_dir = [], $blogid_to_export = 0)
+    {       
+        if (!is_array($excluded_dir)) {
+            return $excluded_dir;
+        }
+        
+        if (!$blogid_to_export) {
+            return $excluded_dir;
+        }
+        
+        $core_directories = $this->getSystemFunctions()->getSystemInitialization()->getPrimeMoverCoreDirectories();
+        foreach ($core_directories as $core_directory) {
+            if (!in_array($core_directory, $excluded_dir)) {                                
+                $excluded_dir[] = untrailingslashit(wp_normalize_path($core_directory));
+            }
+        }
+        
+        do_action('prime_mover_log_processed_events', "prime_mover_excluded_media_folders filter OUTPUT:", $blogid_to_export, 'export', __FUNCTION__, $this);
+        do_action('prime_mover_log_processed_events', $excluded_dir, $blogid_to_export, 'export', __FUNCTION__, $this);
+        
+        return $excluded_dir;
+    }
+    
+    /**
+     * Checks if last processor
+     * @param boolean $last_processor
+     * @param mixed $class
+     * @param string $function
+     * @param array $ret
+     * @param number $blogid_to_import
+     * @param array $auto_user_adj
+     * @return string|string|boolean
+     */
+    public function maybeTheLastProcessor($last_processor = false, $class = null, $function = '', $ret = [], $blogid_to_import = 0, $auto_user_adj = [])
+    {
+        if (empty($ret['thirdparty_lastprocessor_signature'])) {
+            return $last_processor;
+        }
+        
+        $class_name = 'Non-object oriented';
+        $auto_user_adjustment = false;
+        if (is_array($auto_user_adj ) && !empty($auto_user_adj )) {
+            $auto_user_adjustment = true;
+        }
+        
+        if ($auto_user_adjustment) {
+            $func_data = $function;
+        } elseif (is_object($class)) {
+            $class_name = get_class($class);
+            $func_data = [];
+            $func_data[] = $class;
+            $func_data[] = $function;
+            
+        } else {            
+            $func_data = $function;
+        }
+        
+        if ($ret['thirdparty_lastprocessor_signature'] === $this->hashLastProcessorFunc($func_data)) {
+            $last_processor = true;
+            if ($auto_user_adjustment) {
+                do_action('prime_mover_log_processed_events', "Last third party processor: $function function, auto-user adjustment arguments:", $blogid_to_import, 'import', __FUNCTION__, $this);
+                do_action('prime_mover_log_processed_events', $auto_user_adj, $blogid_to_import, 'import', __FUNCTION__, $this);
+            } else {
+                do_action('prime_mover_log_processed_events', "Last third party processor: $function function, class name: " . $class_name   , $blogid_to_import, 'import', __FUNCTION__, $this);
+            }
+        }
+        
+        return $last_processor;
     }
     
     /**
@@ -144,7 +253,7 @@ class PrimeMoverSystemUtilities
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itReturnsErrorIfChildThemeDoesNotExist()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverSystemUtilities::itReturnsEmptylIfNotUsingChildTheme() 
      */
-    public function ifNotUsingChildDoesItExist($msg = '', array $diff)
+    public function ifNotUsingChildDoesItExist($msg = '', array $diff = [])
     {
         if (empty($diff['themes']['child']['source_child'])) {
             return $msg;
@@ -362,7 +471,7 @@ class PrimeMoverSystemUtilities
         $source_parent_version = '',
         $source_child_theme = '',
         $source_child_version = '',
-        array $theme_exist_check,
+        array $theme_exist_check = [],
         $source_isUsingChildTheme = ''
     ) 
     {
@@ -428,7 +537,7 @@ class PrimeMoverSystemUtilities
      * @return string
      * @compatible 5.6
      */
-    protected function updateThemeDiff($mode = '', array $theme_diff, array $input_data)
+    protected function updateThemeDiff($mode = '', array $theme_diff = [], array $input_data = [])
     {
         if ('theme_exist_check' === $mode) {
             if (isset($input_data['parent_exist']) && ! $input_data['parent_exist']) {
@@ -521,6 +630,7 @@ class PrimeMoverSystemUtilities
      */
     public function computeTargetPluginStatus($status = '', $source_plugin_name = '', $source_version = '')
     {
+        $this->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;
         if (! $source_plugin_name || ! $source_version) {
             return $status;
@@ -532,8 +642,9 @@ class PrimeMoverSystemUtilities
             //At this point, plugin is installed on target site but we are not sure of its version
             $version_check = $this->isVersionDifferent($source_plugin_name, $source_version);
             if ($version_check) {
-                //Case #5, different version, update diff status
-                $status = sprintf(esc_html__('%s', 'prime-mover'), $version_check);
+                //Case #5, different version, update diff status                
+                $status = sprintf('%s', esc_html($version_check));
+                
             }
         }
         
@@ -564,6 +675,30 @@ class PrimeMoverSystemUtilities
         }
         
         return $target_plugin_version;
+    }
+    
+    /**
+     * Check if target plugin is actually imported
+     * @param mixed $target_plugin
+     * @param array $ret
+     * @return array
+     */
+    public function isTargetPluginExistsInFootPrint($target_plugin = null, $ret = [])
+    {
+        $exists = [];
+        if (is_string($target_plugin) && isset($ret['imported_package_footprint']['plugins'][$target_plugin])) {
+            $exists[] = $ret['imported_package_footprint']['plugins'][$target_plugin];
+        }
+        
+        if (is_array($target_plugin)) {
+            foreach ($target_plugin as $target) {
+                if (isset($ret['imported_package_footprint']['plugins'][$target])) {
+                    $exists[] = $ret['imported_package_footprint']['plugins'][$target];
+                }
+            }
+        }
+        
+        return $exists;        
     }
     
     /**
@@ -604,4 +739,1128 @@ class PrimeMoverSystemUtilities
         }        
         return false;
     }
+    
+    /**
+     * Get caller plugin using the hooks
+     * Inspired by Query Monitor plugin: 
+     * https://wordpress.org/plugins/query-monitor/
+     * @param array $callback
+     * @param number $blogid_to_export
+     * @param array $activated_plugins_list
+     * @return string
+     */
+    protected function getCallerPlugin(array $callback, $blogid_to_export = 0, $activated_plugins_list = []) 
+    {        
+        $plugin_file = '';        
+        try {            
+            if (is_array($callback['function'])) {
+                if (is_object( $callback['function'][0])) {
+                    $class = get_class($callback['function'][0]);
+                } else {
+                    $class = $callback['function'][0];
+                }                
+                $ref = new ReflectionMethod($class, $callback['function'][1]);
+            } else {
+                $ref = new ReflectionFunction($callback['function']);
+            }           
+            $plugin_file = $ref->getFileName();  
+            
+        } catch (ReflectionException $e) {
+            
+            do_action('prime_mover_log_processed_events', "Reflection error detected, details:", $blogid_to_export, 'export', __FUNCTION__, $this);
+            do_action('prime_mover_log_processed_events', $e->getMessage(), $blogid_to_export, 'export', __FUNCTION__, $this);
+            
+            return '';            
+        }
+        
+        return $this->computePluginBaseNameFromReflectionFile($plugin_file, $activated_plugins_list);               
+    }
+    
+    /**
+     * Compute plugin basename from reflection file
+     * @param string $plugin_file
+     * @param array $activated_plugins_list
+     * @return string
+     */
+    protected function computePluginBaseNameFromReflectionFile($plugin_file = '', $activated_plugins_list = [])
+    {
+        if (!$plugin_file) {
+            return '';
+        }
+        
+        $plugin_file = wp_normalize_path($plugin_file);
+        $plugin_core = wp_normalize_path(trailingslashit(PRIME_MOVER_PLUGIN_CORE_PATH));
+        $relative_full = str_replace($plugin_core, '', $plugin_file);
+        
+        $basename = basename($relative_full);
+        $exploded = [];
+        if ($basename === $relative_full) {
+            $relative_dir = $relative_full;
+        } else {
+            $relative_dir = dirname($relative_full);
+            $exploded = explode("/", dirname($relative_full));
+        }
+        
+        if (!empty($exploded[0])) {
+            $relative_dir = untrailingslashit($exploded[0]);
+        }
+       
+        $relative_plugin = wp_normalize_path(trailingslashit(PRIME_MOVER_PLUGIN_CORE_PATH) . $relative_dir);        
+        if (isset($activated_plugins_list[$relative_plugin])) {
+            return $activated_plugins_list[$relative_plugin];
+        }
+        
+        return '';        
+    }
+    
+    /**
+     * Get activated plugins for callback processing
+     * @param number $blogid_to_export
+     * @param string $processed_plugin
+     * @param string $current_action
+     * @return @return array
+     */
+    protected function getActivatedPluginsForCallBackProcessing($blogid_to_export = 0, $processed_plugin = '', $current_action = '')
+    {
+        $plugin_processor = [];
+        $activated_plugins = $this->getSystemFunctions()->getActivatedPlugins($blogid_to_export, []);
+        $activated_plugins = $this->maybeHandleBulkDeactivate($activated_plugins);
+        
+        foreach ($activated_plugins as $plugin) {
+            if ($processed_plugin === $plugin && $current_action && 'deactivated_plugin' === $current_action) { 
+                continue;
+            }
+            $basename = basename($plugin);
+            if ($basename === $plugin) {
+                $plugindir = $plugin;
+            } else {
+                $plugindir = dirname($plugin);
+            }
+            $plugindir = wp_normalize_path(trailingslashit(PRIME_MOVER_PLUGIN_CORE_PATH) . $plugindir); 
+            $plugin_processor[$plugindir] = $plugin;
+        }
+        
+        return $plugin_processor;
+    }
+    
+    /**
+     * Handle bulk deactivate
+     * @param array $activated_plugins
+     * @return array
+     */
+    protected function maybeHandleBulkDeactivate($activated_plugins = [])
+    {        
+        $deactivate_check = $this->getSystemInitialization()->getUserInput('post', $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(), '', '', 0, true, true);
+        if (empty($deactivate_check['action']) || empty($deactivate_check['checked'])) {
+            return $activated_plugins;
+        }
+         
+        if (!is_array($deactivate_check['checked']) || !is_array($activated_plugins) || 'deactivate-selected' !== $deactivate_check['action']) {
+            return $activated_plugins;
+        }
+        
+        if (empty($activated_plugins)) {
+            return $activated_plugins;
+        }
+        
+        return array_diff($activated_plugins, $deactivate_check['checked']);
+    }
+    
+    /**
+     * Maybe skip if requisites not meet
+     * @return boolean
+     */
+    protected function maybeSkipRequisitesNotMeet()
+    {
+        if (wp_doing_ajax() || wp_doing_cron()) {
+            return true;
+        }
+        
+        if (is_multisite() && is_network_admin()) {
+            return true;
+        }
+        
+        if (!$this->getSystemInitialization()->isAdministrator(false)) {
+            return true;
+        }  
+        
+        return false;
+    }
+    
+    /**
+     * Get third party callbacks on export process
+     * @param array $ret
+     * @param number $blogid_to_export
+     * @return mixed|boolean|NULL|array
+     */
+    public function getThirdPartyCallBacksOnExport($ret = [], $blogid_to_export = 0)
+    {
+        $this->getSystemFunctions()->switchToBlog($blogid_to_export);
+        $thirdparty_plugins = $this->getSystemFunctions()->getBlogOption($blogid_to_export, self::THIRDPARTY_HOOKS, false, '', true, true);
+        if (!empty($thirdparty_plugins)) {
+            $ret['thirdparty_callback_plugins'] = $thirdparty_plugins;
+        }
+        
+        $this->getSystemFunctions()->restoreCurrentBlog();
+        return $ret;
+    }
+    
+    /**
+     * Get third party callback processors to be used on main exporter process
+     * @param array $ret
+     * @param number $blogid_to_export
+     * @return array
+     */
+    public function getThirdPartyCallBacks($plugin = '')
+    {
+        if ($this->maybeSkipRequisitesNotMeet()) {
+            return;
+        }
+        
+        $blogid_to_export = 0;
+        if (is_multisite()) {
+            $blogid_to_export = get_current_blog_id();
+        }        
+      
+        $this->getSystemFunctions()->switchToBlog($blogid_to_export);
+        $current_action = current_action(); 
+        
+        $thirdparty_hooks_opt_value = $this->getSystemFunctions()->getBlogOption($blogid_to_export, self::THIRDPARTY_HOOKS, false, '', true, true);
+        if ($this->maybeSkipThirdPartyHooks($thirdparty_hooks_opt_value, $current_action, $plugin, $blogid_to_export)) {
+            $this->getSystemFunctions()->restoreCurrentBlog();
+            return;
+        }
+        
+        $action = $this->getWpHookObjectCallBack(true); 
+        $activated_plugins_list = $this->getActivatedPluginsForCallBackProcessing($blogid_to_export, $plugin, $current_action);          
+        $thirdparty_plugins = [];        
+        if (false === $action) {
+            $this->getSystemFunctions()->restoreCurrentBlog();
+            return;
+        }
+        
+        foreach ($action as $callbacks) {            
+            foreach ( $callbacks as $callback ) {
+                $thirdparty = $this->getCallerPlugin($callback, $blogid_to_export, $activated_plugins_list);
+                if (!$thirdparty) {
+                    continue;
+                }
+                
+                if (in_array($thirdparty, [PRIME_MOVER_DEFAULT_FREE_BASENAME, PRIME_MOVER_DEFAULT_PRO_BASENAME])) {
+                    continue;
+                }
+               
+                if (!$this->pluginFileExists($thirdparty)) {
+                    continue;
+                }
+                
+                $thirdparty_plugins[] = $thirdparty;
+            }
+        }
+       
+        $this->saveThirdPartyPluginSignatures($thirdparty_plugins, $blogid_to_export);        
+        $this->getSystemFunctions()->restoreCurrentBlog();
+    }
+    
+    /**
+     * Save third party plugin signatures
+     * @param array $thirdparty_plugins
+     * @param number $blogid_to_export
+     */
+    protected function saveThirdPartyPluginSignatures($thirdparty_plugins = [], $blogid_to_export = 0)
+    {        
+        $this->getSystemFunctions()->updateBlogOption($blogid_to_export, self::THIRDPARTY_HOOKS, $thirdparty_plugins, false, '', true, true);        
+        if (is_multisite()) {
+            $this->getSystemFunctions()->updateBlogOption($blogid_to_export, self::THIRDPARTY_NETWORKWIDE, $this->hashNetworkPlugins(), false, '', true, true);
+        }
+    }
+    
+    /**
+     * Hash network activated plugins (multisite only)
+     * @return string
+     */
+    protected function hashNetworkPlugins()
+    {
+        $active_sitewide_plugins = $this->getSystemFunctions()->getSiteOption('active_sitewide_plugins', false, true, false, '', true, true);
+        return sha1(maybe_serialize($active_sitewide_plugins));
+    }
+    
+    /**
+     * Returns TRUE if skip third party hooks plugin analysis
+     * @param string $thirdparty_hooks_opt_value
+     * @param string $current_action
+     * @param string $plugin
+     * @param number $blogid_to_export
+     */
+    protected function maybeSkipThirdPartyHooks($thirdparty_hooks_opt_value = '', $current_action = '', $plugin = '', $blogid_to_export = 0)
+    {
+        $skip = false;       
+        if ('wp_loaded' !== $current_action && !$plugin) {
+            return true;
+        }
+        
+        if (false !== $thirdparty_hooks_opt_value && 'wp_loaded' === $current_action) {
+            $skip = true;
+        }
+        
+        if ($skip && is_multisite() && $this->hashNetworkPlugins() !== $this->getSystemFunctions()->getBlogOption($blogid_to_export, self::THIRDPARTY_NETWORKWIDE, false, '', true, true)) {
+            return false;
+        }
+        
+        $invalid = [];
+        if ($skip && is_array($thirdparty_hooks_opt_value) && !empty($thirdparty_hooks_opt_value)) {
+            foreach ($thirdparty_hooks_opt_value as $third_party_plugin) {                
+                if (false === $this->pluginFileExists($third_party_plugin)) {
+                    $invalid[] = $third_party_plugin;                    
+                }
+            }
+        }
+        
+        if (!empty($invalid)) {
+            $this->getSystemFunctions()->deactivatePlugins($invalid);
+            return false;
+        }
+        
+        return $skip;
+    }
+    
+    /**
+     * Checks if plugin file exists
+     * @param string $plugin
+     * @return boolean
+     */
+    protected function pluginFileExists($plugin = '')
+    {
+        if (validate_file($plugin) ) {
+            return false;
+        }
+        
+        if (!$this->getSystemFunctions()->nonCachedFileExists(WP_PLUGIN_DIR . '/' . $plugin)) {
+            return false;
+        }
+        
+        return true;
+    }
+    
+    /**
+     * Get WP_Hook object or it's callback
+     * @param boolean $return_wphook
+     * @return boolean|WP_Hook|array
+     */
+    protected function getWpHookObjectCallBack($return_wphook = false)
+    {
+        global $wp_filter;
+        if (!isset($wp_filter[self::HOOK_NAME])) {
+            return false;
+        }
+        
+        $wphook_object = $wp_filter[self::HOOK_NAME];
+        if (!is_object($wphook_object)) {
+            return false;
+        }
+        
+        if (!isset($wphook_object->callbacks)) {
+            return false;
+        }
+        
+        $callbacks = $wphook_object->callbacks;
+        if (!is_array($callbacks)) {
+            return false;
+        }
+        
+        if ($return_wphook) {
+            return $wphook_object;
+        }
+        
+        return $callbacks;
+    }
+    
+    /**
+     * Compute third party last processor callback priority
+     * @param array $ret
+     * @return array
+     */
+    public function maybeComputeThirdPartyLastProcessor($ret = [])
+    {
+        if (!$this->getSystemFunctions()->getSystemAuthorization()->isUserAuthorized() || !is_array($ret)) {
+            return $ret;
+        }
+        
+        if (isset($ret['thirdparty_lastprocessor_signature'])) {
+            return $ret;
+        }
+        
+        $callbacks = $this->getWpHookObjectCallBack();
+        if (false === $callbacks) {
+            return $ret;
+        }       
+        
+        $priorities = array_keys($callbacks);
+        $last_priority = end($priorities);
+        
+        $last_callback = end($callbacks[$last_priority]);    
+        if (empty($last_callback['function'])) {
+            return $ret;
+        }
+        
+        $func_signature = $this->hashLastProcessorFunc($last_callback['function']);
+        $ret['thirdparty_lastprocessor_signature'] = $func_signature;
+        
+        return $ret;
+    }
+    
+    /**
+     * Hash last processor func
+     * @param mixed $func
+     * @return string
+     */
+    protected function hashLastProcessorFunc($func = null)
+    {
+        $func_compat = [];
+        $static = [];
+        if (is_array($func) && isset($func[0]) && is_object($func[0]) && isset($func[1])) {
+            $func_compat[0] = get_class($func[0]);
+            $func_compat[1] = $func[1];
+        } elseif ($func instanceof Closure) {            
+            $r = new ReflectionFunction($func);
+            $static = $r->getStaticVariables();
+        }
+        
+        if (is_array($static) && !empty($static['func_signature'])) {
+            $func_compat = $static['func_signature'];
+        }
+        
+        if (!empty($func_compat)) {
+            $func = $func_compat;
+        }
+        
+        return sha1(maybe_serialize($func));
+    }
+    
+    /**
+     * Compute host domain
+     * @return mixed
+     */
+    public function computeHostDomain()
+    {
+        $network_url = network_site_url();
+        return wp_parse_url((string) $network_url, PHP_URL_HOST);        
+    }
+    
+    /**
+     * Max allowed package adjustment on runtime for privileged users
+     * @param wpdb $wpdb
+     * @param boolean $db_super_user
+     * @param number $string_byte
+     * @param number $max_allowed_packet
+     * @return number
+     */
+    public function maxAllowedPacketAdjustOnRunTime(wpdb $wpdb, $db_super_user = false, $string_byte = 0, $max_allowed_packet = 0)
+    {
+        if (!$this->getSystemFunctions()->getSystemAuthorization()->isUserAuthorized() || !$string_byte || !is_object($wpdb)) {
+            return $max_allowed_packet;
+        }
+        
+        $max_allowed_package_target = (0.10) * ($string_byte) + $string_byte;
+        $max_allowed_package_target = ceil($max_allowed_package_target);
+        if (!$db_super_user) {
+            return $max_allowed_package_target;
+        }
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching 
+        $wpdb->query(
+            $wpdb->prepare(
+                "SET GLOBAL max_allowed_packet= %d",
+                $max_allowed_package_target
+                )
+        );
+        
+        return $max_allowed_package_target;
+    }
+    
+    /**
+     * Checks if package is themeless
+     * @param array $ret
+     * @return boolean
+     */
+    public function isRestoringThemeLessPackage($ret = [])
+    {
+        $themeless = 'no';
+        if (!empty($ret['imported_package_footprint']['themeless'])) {
+            $themeless = $ret['imported_package_footprint']['themeless'];
+        }
+        
+        return ('yes' === $themeless);
+    }
+    
+    /**
+     * Generate URL to permalinks page
+     * @param number $blog_id
+     * @param boolean $query_version
+     * @return string
+     */
+    public function generateUrlToPermalinksPage($blog_id = 0, $query_version = true)
+    {
+        $this->getSystemFunctions()->switchToBlog($blog_id);
+        $permalinks_page = admin_url('options-permalink.php');
+        $this->getSystemFunctions()->restoreCurrentBlog($blog_id);        
+     
+        if ($query_version) {
+            return add_query_arg(
+                [
+                    'prime_mover_force_redirect_to_permalinks' => 'yes',
+                    'prime_mover_force_redirect_nonce' => $this->getSystemFunctions()->primeMoverCreateNonce('prime_mover_force_redirect_to_permalinks'),
+                    'prime_mover_target_blogid' => $blog_id
+                ], $permalinks_page
+                );
+        } else {
+            return $permalinks_page;
+        }         
+    }
+    
+    /**
+     * Check if source and target site charset is the same
+     * Returns TRUE for exact string charset match
+     * And if source is utf8/utf8mb3 AND target is utf8mb4 (since it's 100% backward compatible)
+     * 
+     * @param string $source_charset
+     * @param string $target_charset
+     * @return boolean
+     */
+    public function maybeSourceAndTargetCharsetsSame($source_charset = '', $target_charset = '')
+    {
+        if ($source_charset === $target_charset) {
+            return true;
+        }
+        
+        if (in_array($source_charset, $this->getSystemInitialization()->getUtfEncoding()) && in_array($target_charset, $this->getSystemInitialization()->getUtfEncoding())) {
+            return true;
+        }
+        
+        return false;        
+    }    
+
+    /**
+     * Check if Safari
+     * @return boolean
+     */
+    private function isSafari()
+    {
+        if ( ! isset( $_SERVER['HTTP_USER_AGENT'] ) ) {
+            return false;
+        }
+        
+        $user_agent = sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) );
+        
+        return ( false !== stripos( $user_agent, 'Safari' ) && false === stripos( $user_agent, 'Chrome' ) );
+    }
+ 
+    /**
+     * Maybe disable auto backup
+     * Returns boolean true to disable automatic backup
+     * Otherwise false
+     */
+    public function maybeDisableAutoBackup()
+    {
+        if (defined('PRIME_MOVER_DISABLE_AUTO_BACKUP') && PRIME_MOVER_DISABLE_AUTO_BACKUP) {
+            return true;
+        }
+        
+        if (false === apply_filters('prime_mover_maybe_autobackup_enabled', false)) {
+            return true;
+        }
+        
+        return false;
+    }
+    
+    /**
+     * Display multisite blog ID selectors
+     * @param array $blog_ids
+     * @param number $queried_id
+     * @param boolean $automatic_backup_mode
+     * @param string $label
+     */
+    public function displayMultisiteBlogIdSelectors($blog_ids = [], $queried_id = 0, $automatic_backup_mode = false, $label = '')
+    {
+        if (!is_multisite() ) {
+            return;
+        }
+        $query_string = 'prime-mover-select-blog-to-query';
+        if ($automatic_backup_mode) {
+            $query_string = 'prime_mover_site_blog_id';
+        }
+        ?>
+        <p class="prime-mover-backup-menu-site-selection">
+        <label>
+            <span>
+                <?php 
+                if ($label){ 
+                    echo esc_html($label);   
+                } elseif ($automatic_backup_mode) {
+                    esc_html_e("Enter blog ID & press enter", 'prime-mover');
+                } else {
+                    esc_html_e("Select or Enter a blog ID", 'prime-mover');
+                }                
+                ?>
+            </span>
+        </label>
+        <?php
+        $size = 12;
+        if ($automatic_backup_mode) {
+            $size = 8;
+        }
+        ?>
+        <?php if ( ! $this->isSafari()) { ?>
+        <span class="myarrow">
+        <?php } ?>
+        <input class="prime-mover-site-selector js-prime-mover-site-selector" list="prime-mover-backups-datalist" size="<?php echo esc_attr($size); ?>" value="<?php echo esc_attr($queried_id); ?>" name="<?php echo esc_attr($query_string); ?>" />
+        <?php if ( ! $this->isSafari()) { ?>
+        </span>
+        <?php } ?>
+        <datalist id ="prime-mover-backups-datalist" >
+            <?php 
+            foreach ($blog_ids as $blog_id) {
+            ?>
+                <option value="<?php echo esc_attr($blog_id);?>"><?php echo esc_html($blog_id); ?></option>  
+            <?php   
+            }
+            ?>
+        </datalist>
+        <button class="button js-prime-mover-clear-site prime-mover-clear-site" type="button">
+        <?php
+        if ($automatic_backup_mode) {
+            esc_html_e('Clear value', 'prime-mover'); 
+        } else {            
+            esc_html_e('Clear value to select new site', 'prime-mover'); 
+        }        
+        ?>
+        </button></p>
+    <?php       
+    }
+    
+    /**
+     * Checks if enc key is valid
+     * @return boolean
+     */
+    public function isEncKeyValid()
+    {
+        return (defined('PRIME_MOVER_DB_ENCRYPTION_KEY') && PRIME_MOVER_DB_ENCRYPTION_KEY);
+    }
+   
+    /**
+     * Output suggested enc key constant value
+     * @param string $key
+     * @return string
+     */
+    public function outputSuggestedEncConstant($key = '')
+    {
+        if (!$key) {
+            $key = wp_generate_password(64, false, false);
+        }        
+        
+        $out = '';
+        $out .= PHP_EOL;
+        $out .= "if (!defined('PRIME_MOVER_DB_ENCRYPTION_KEY')) {";
+        $out .= PHP_EOL;
+        $out .= "    define('PRIME_MOVER_DB_ENCRYPTION_KEY', '" . $key . "' );";
+        $out .= PHP_EOL;
+        $out .= "}";
+        $out .= PHP_EOL;
+        
+        return $out;
+    }  
+    
+    /**
+     * Checks if home URL valid
+     * @return boolean
+     */
+    public function isWpHomeUrlValid()
+    {
+        if (is_multisite()) {
+            return true;
+        }
+        
+        if (defined('WP_HOME') && WP_HOME) {
+            return true;
+        }
+        return false;
+    }
+    
+    
+    /**
+     * Checks if site URL valid
+     * @return boolean
+     */
+    public function isWpSiteUrlValid()
+    {
+        if (is_multisite()) {
+            return true;
+        }
+        
+        if (defined('WP_SITEURL') && WP_SITEURL) {
+            return true;
+        }
+        return false;
+    }    
+    
+    /**
+     * Output site URL parameter
+     * @return string
+     */
+    public function outputSiteUrlParameter()
+    {
+        $site_url = get_site_url();
+        
+        $out = '';
+        $out .= PHP_EOL;
+        $out .= "if (!defined('WP_SITEURL')) {";
+        $out .= PHP_EOL;
+        $out .= "    define( 'WP_SITEURL', '" . $site_url . "' );";
+        $out .= PHP_EOL;
+        $out .= "}";
+        $out .= PHP_EOL;
+        
+        return $out;
+    }
+    
+    /**
+     * Output home URL parameter
+     * @return string
+     */
+    public function outputHomeUrlParameter()
+    {
+        $home_url = get_home_url();
+        
+        $out = '';
+        $out .= PHP_EOL;
+        $out .= "if (!defined('WP_HOME')) {";
+        $out .= PHP_EOL;
+        $out .= "    define( 'WP_HOME', '" . $home_url . "' );";
+        $out .= PHP_EOL;
+        $out .= "}";
+        $out .= PHP_EOL;
+        
+        return $out;
+    }
+    
+    /**
+     * Get system authorization
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemAuthorization
+     */
+    public function getSystemAuthorization()
+    {
+        return $this->getSystemFunctions()->getSystemAuthorization();
+    }
+ 
+    /**
+     * Get blog details
+     * @param number $target_id
+     * @return number
+     */
+    protected function getBlogDetails($target_id = 0)
+    {
+        $blog_details = get_blog_details($target_id);
+        if (!$blog_details) {
+            return $target_id;
+        }
+        
+        return 0;
+    }
+    
+    /**
+     * @compatible 5.6
+     * Filter passed ID to target ID when conditions are meet
+     * @param string $query
+     * @param string $property
+     * @param string $column
+     * @param number $target_id
+     * @return string
+     */
+    public function filterIdToTargetInQuery($query = '', $property = 'blogs', $column = 'blog_id', $target_id = 0)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return $query;
+        }        
+        
+        $valid = false;
+        $scoped_adjustments = $this->getScopeIDAdjustments();
+        if ($query && $column && $property && isset($scoped_adjustments[$property]) && $scoped_adjustments[$property] === $column) {
+            $valid = true;
+        }
+        
+        if ($this->isInsertQueryForFiltering($query, $property) && $valid) {            
+            if ($target_id && 'blogs' === $property && 'blog_id' === $column) {
+                 $target_id = $this->getBlogDetails($target_id);
+            }
+            
+            $target_id = (int)$target_id;
+            if (!$target_id) {
+                return $query;    
+            }
+            
+            $dissected_query_array = $this->dissectQuery($query);            
+            if (!is_array($dissected_query_array) || empty($dissected_query_array)) {
+                return $query;
+            }
+            
+            $replaceables = [];
+            foreach ($dissected_query_array as $k => $v) {
+                if (strpos($v, "(") !== false) {
+                    $replaceables[] = $k;
+                }
+            }
+            
+            $count = count($replaceables);
+            if (2 !== $count) {
+                return $query;
+            }
+            
+            foreach ($replaceables as $key_count => $key_to_update) {
+                if (0 === $key_count && isset($dissected_query_array[$key_to_update])) {                    
+                    $value_to_update = $dissected_query_array[$key_to_update];
+                    $id_field_injected = str_replace("(", "(`{$column}`,", $value_to_update);
+                    $dissected_query_array[$key_to_update] = $id_field_injected;
+                } elseif (1 === $key_count && isset($dissected_query_array[ $key_to_update ])) {                    
+                    $value_to_update = $dissected_query_array[$key_to_update];
+                    $id_value_injected = str_replace("(", "($target_id,", $value_to_update);
+                    $dissected_query_array[$key_to_update] = $id_value_injected;
+                }
+            }
+            
+            $query = implode(" ", $dissected_query_array);
+        }
+        
+        return $query;
+    }
+ 
+    /**
+     * Validate change blog ID request
+     * @return number
+     * @compatible 5.6
+     */
+    public function validateChangeBlogIdRequest()
+    {
+        $valid = 0;
+        $post = $this->getPostedRequest();
+        if (!$post) {
+            return $valid;
+        }
+        
+        if (!isset($post['add-site'])) {
+            return $valid;
+        }
+        
+        if (!isset($post['prime_mover_changeblogid_nonce'])  || !isset($post['prime_mover_target_blog_id'])) {
+            return $valid;
+        }
+        
+        $nonce = $post['prime_mover_changeblogid_nonce'];
+        $blog_id = (int) $post['prime_mover_target_blog_id'];
+        
+        if (!$this->getSystemFunctions()->primeMoverVerifyNonce($nonce, 'prime_mover_changeblogid_nonce') || !$blog_id) {
+            return $valid;
+        }
+        
+        return $blog_id;
+    }
+    
+    /**
+     * Get posted request
+     * @compatible 5.6
+     * @return array|boolean|NULL
+     */
+    protected function getPostedRequest()
+    {
+        $string_filter = $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter();
+        
+        $args = [
+            'prime_mover_changeblogid_nonce' => $string_filter,
+            'prime_mover_target_blog_id' => FILTER_SANITIZE_NUMBER_INT,
+            'add-site' => $string_filter,
+        ];
+        
+        $input = filter_input_array(INPUT_POST, $args);        
+        return is_array($input) ? $input : [];
+    }
+    
+    /**
+     * Analyze if the query is an INSERT statement to be filtered
+     * @param string $query
+     * @param string $property
+     * @return boolean
+     * @compatible 5.6
+     */
+    protected function isInsertQueryForFiltering($query = '', $property = 'blogs')
+    {
+        $ret = false;
+        $dissected_query_array = $this->dissectQuery($query);
+        if (! isset($dissected_query_array[0])) {
+            return $ret;
+        }
+        $test = strtolower($dissected_query_array[0]);
+        if ('insert' !== $test) {
+            return $ret;
+        }
+        $into_key = (int) array_search(strtolower('INTO'), array_map('strtolower', $dissected_query_array));
+        if (! $into_key) {
+            return $ret;
+        }
+        
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        if (!isset($wpdb->{$property})) {
+            return $ret;
+        }
+        
+        $table = $wpdb->{$property};
+        $table_key = $into_key + 1;
+        if (!isset($dissected_query_array[$table_key])) {
+            return $ret;
+        }
+        $given = $dissected_query_array[ $table_key ];
+        $given = str_replace(['`', "'", '"'], ['','',''], $given);
+        if (strpos($table, $given) !== false) {
+            $ret = true;
+        }
+        
+        return $ret;
+    }
+    
+    /**
+     * Dissect query
+     * @param string $query
+     * @return array
+     * @compatible 5.6
+     */
+    protected function dissectQuery($query = '')
+    {
+        $dissected_query_array = [];
+        if (!empty($query)) {
+            $dissected_query_array = explode(" ", $query);
+        }
+        return $dissected_query_array;
+    }
+    
+    /**
+     * Execute SQL query on dB restore
+     * @param string $query
+     * @param array $ret
+     * @param number $q
+     * @param boolean $is_retry
+     * @return boolean|number
+     */
+    public function executeRestoreQuery($query = '', $ret = [], $q = 0, $is_retry = false)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return false;
+        }
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        if (!$query) {
+            $wpdb->insert_id = 0;
+            return false;
+        }
+        
+        $wpdb->flush();
+        $connection_instance = $this->getSystemInitialization()->getConnectionInstance();
+        $wpdb->last_query = $query;
+        
+        static $query_reflect = null;
+        static $errno_reflect = null;
+        static $error_reflect = null;
+        
+        if (null === $query_reflect) {
+            $query_reflect = new ReflectionFunction('mysqli_query');
+        }
+        
+        $filtered_sql = apply_filters('prime_mover_filter_sql_query', $query, $ret, $q, $wpdb, $is_retry);
+        if (!empty($connection_instance)) {
+            try {
+                $wpdb->result = $query_reflect->invoke($connection_instance, $filtered_sql);
+            } catch (\Exception $e) {
+                $wpdb->result = false;
+            } catch (\Throwable $t) {
+                $wpdb->result = false;
+            }
+        }
+        
+        $mysql_errno = 0;
+        if ($connection_instance instanceof mysqli) {
+            if (null === $errno_reflect) {
+                $errno_reflect = new ReflectionFunction('mysqli_errno');
+            }
+            $mysql_errno = $errno_reflect->invoke($connection_instance);
+        } else {
+            $mysql_errno = 2006;
+        }
+        
+        if (empty($connection_instance) || 2006 === $mysql_errno) {
+            if ($wpdb->check_connection()) {
+                try {
+                    $wpdb->result = $query_reflect->invoke($connection_instance, $filtered_sql);
+                } catch (\Exception $e) {
+                    $wpdb->result = false;
+                } catch (\Throwable $t) {
+                    $wpdb->result = false;
+                }
+            } else {
+                $wpdb->insert_id = 0;
+                return false;
+            }
+        }
+        
+        if ($connection_instance instanceof mysqli) {
+            if (null === $error_reflect) {
+                $error_reflect = new ReflectionFunction('mysqli_error');
+            }
+            $wpdb->last_error = $error_reflect->invoke($connection_instance);
+        } else {
+            $wpdb->last_error = __('Unable to retrieve the error message from MySQL', 'prime-mover');
+        }
+        
+        if (false === $wpdb->result && empty($wpdb->last_error)) {
+            $wpdb->last_error = __('Database query execution failed via driver exception.', 'prime-mover');
+        }
+        
+        if ($wpdb->last_error) {
+            if ($wpdb->insert_id && preg_match('/^\s*(insert|replace)\s/i', $query)) {
+                $wpdb->insert_id = 0;
+            }
+            $wpdb->print_error();
+            return false;
+        }
+        
+        return $this->returnRestoreSQLQueryResult($wpdb, $query, $connection_instance);
+    }
+    
+    
+    /**
+     * Return query result
+     * @param wpdb $wpdb
+     * @param string $query
+     * @param mixed $connection_instance
+     * @return number|mysqli_result|boolean|NULL
+     */
+    protected function returnRestoreSQLQueryResult($wpdb = null, $query = '', $connection_instance = null)
+    {
+        static $affected_reflect = null;
+        static $insert_id_reflect = null;
+        static $fetch_reflect = null;
+        
+        if (preg_match('/^\s*(create|alter|truncate|drop)\s/i', $query)) {
+            $return_val = $wpdb->result;
+        } elseif (preg_match('/^\s*(insert|delete|update|replace)\s/i', $query)) {
+            if (null === $affected_reflect) {
+                $affected_reflect = new ReflectionFunction('mysqli_affected_rows');
+            }
+            
+            $affected_rows = $affected_reflect->invoke($connection_instance);
+            $wpdb->rows_affected = ($affected_rows === -1) ? 0 : $affected_rows;
+            
+            if (preg_match('/^\s*(insert|replace)\s/i', $query)) {
+                if (null === $insert_id_reflect) {
+                    $insert_id_reflect = new ReflectionFunction('mysqli_insert_id');
+                }
+                
+                $insert_id = $insert_id_reflect->invoke($connection_instance);
+                $wpdb->insert_id = ($insert_id === false || $insert_id === -1) ? 0 : $insert_id;
+            }
+            
+            $return_val = $wpdb->rows_affected;
+        } else {
+            $num_rows = 0;
+            if (!empty($wpdb->result) && $wpdb->result instanceof mysqli_result) {
+                if (null === $fetch_reflect) {
+                    $fetch_reflect = new ReflectionFunction('mysqli_fetch_object');
+                }
+                
+                while (true) {
+                    try {
+                        $row = $fetch_reflect->invoke($wpdb->result);
+                    } catch (\Exception $e) {
+                        $row = null;
+                    } catch (\Throwable $t) {
+                        $row = null;
+                    }
+                    
+                    if (empty($row)) {
+                        break;
+                    }
+                    
+                    $wpdb->last_result[$num_rows] = $row;
+                    ++$num_rows;
+                }
+            }
+            
+            $wpdb->num_rows = $num_rows;
+            $return_val     = $num_rows;
+        }
+        
+        return $return_val;
+    }  
+
+    /**
+     * Get installed themes on the site and return all slugs
+     * Only returns network enabled themes on multisite
+     * @return array
+     */
+    public function getThemes() 
+    {
+        if (!defined('PRIME_MOVER_THEME_CORE_PATH')) {
+            return [];
+        }
+      
+        $theme_root = wp_normalize_path( untrailingslashit(PRIME_MOVER_THEME_CORE_PATH));
+        
+        if (!is_dir($theme_root)) {
+            return [];
+        }
+        
+        $valid_slugs = [];        
+        if (is_multisite()) {
+            $allowed_network_themes = $this->getSystemFunctions()->getSiteOption('allowedthemes', false, true, true);
+            $database_slugs = $allowed_network_themes ? array_keys($allowed_network_themes) : [];
+            
+            foreach ($database_slugs as $slug) {
+                if (is_dir( $theme_root . '/' . $slug) && file_exists($theme_root . '/' . $slug . '/style.css')) {
+                    $valid_slugs[] = $slug;
+                }
+            }
+            
+            return $valid_slugs;
+        }
+        
+        $files = scandir($theme_root);
+        if (false === $files) {
+            return [];
+        }
+        
+        foreach ($files as $file) {
+            if ('.' !== $file && '..' !== $file && is_dir($theme_root . '/' . $file)) {
+                if (file_exists($theme_root . '/' . $file . '/style.css')) {
+                    $valid_slugs[] = $file;
+                }
+            }
+        }
+        
+        return $valid_slugs;
+    }
+    
+    /**
+     * Clean slugs
+     * @param string $slug
+     * @return boolean|string
+     */
+    public function cleanSlugs($slug = '') {
+        if (empty($slug)) {
+            return false;
+        }
+      
+        $slug = rawurldecode($slug);        
+        $slug = wp_normalize_path($slug);
+        
+        if (validate_file($slug) !== 0) {
+            return false;
+        }
+        
+        return $slug;
+    }
+    
 }

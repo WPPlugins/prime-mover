@@ -28,6 +28,7 @@ if (! defined('ABSPATH')) {
 class PrimeMoverDownloadUtilities
 {
     private $resume_download_stream;
+    private $binary_archive_type;
 
     const CRON_BIWEEKLY_INTERVAL = 259200;
     const CRON_TESTING_INTERVAL = 600;
@@ -39,6 +40,16 @@ class PrimeMoverDownloadUtilities
     public function __construct(PrimeMoverResumableDownloadStream $resume_download_stream)
     {
         $this->resume_download_stream = $resume_download_stream;
+        $this->binary_archive_type = ['application/octet-stream', 'application/x-tar'];
+    }
+    
+    /**
+     * Get binary archive type
+     * @return number|string[]
+     */
+    public function getBinaryArchiveType()
+    {
+        return $this->binary_archive_type;
     }
     
     /**
@@ -111,7 +122,7 @@ class PrimeMoverDownloadUtilities
      */
     public function maybeEnableCronDebug($params = [])
     {        
-        if (PRIME_MOVER_CRON_TEST_MODE && ! empty($params['url']) ) {
+        if (PRIME_MOVER_XDEBUG_DEV_MODE && ! empty($params['url']) ) {
             $cron_url = $params['url'];
             $cron_url = add_query_arg('XDEBUG_SESSION_START', 'wordpress', $cron_url);
             $params['url'] = $cron_url;
@@ -267,7 +278,8 @@ class PrimeMoverDownloadUtilities
             $option_value['include_users'] = $ret['include_users'];
         }
         
-        $this->getSystemFunctions()->updateSiteOption($option_name, $option_value, true);
+        $meta_key = $this->getSystemInitialization()->getCurrentGearBoxPackagesMetaKey();
+        $this->getSystemFunctions()->updateSiteOption($option_name, $option_value, true, $meta_key, true, false);
     }
     
     /**
@@ -307,12 +319,7 @@ class PrimeMoverDownloadUtilities
         }
         
         $input_server = $this->getSystemInitialization()->getUserInput('server',
-            [
-                'HTTP_X_PRIME_MOVER_DOMAIN' => FILTER_VALIDATE_DOMAIN,
-                'HTTP_X_PRIME_MOVER_AUTHORIZATION' => FILTER_SANITIZE_STRING,
-                'HTTP_X_RESUME_BYTES_DOWNLOADING' => FILTER_SANITIZE_NUMBER_INT,
-                'REQUEST_METHOD' => FILTER_SANITIZE_STRING
-            ],
+            $this->returnSanitizingFilters(),
             'download_authorization_parameters', '', 0, true, true
             );
         
@@ -340,11 +347,12 @@ class PrimeMoverDownloadUtilities
             do_action('prime_mover_log_processed_events', 'Stream download request authenticated using authorization headers', $blog_id, 'export', 'streamDownload', $this);
         }
         
-        $download_path = $this->getSystemFunctions()->getSiteOption($hash, false, true, true);
-        $download_filename = $this->getSystemFunctions()->getSiteOption($hash . "_filename", '', true, true);
+        $download_path = $this->getSystemFunctions()->getSiteOption($hash, false, true, true, '', true, true);
+        $download_filename = $this->getSystemFunctions()->getSiteOption($hash . "_filename", '', true, true, '', true, true);
         
         if ( ! $download_path ) {
-            return;
+            status_header(404);
+            exit;
         }
         $download_path = $this->getSystemInitialization()->getMultisiteExportFolder() . $download_path;        
         if (file_exists($download_path)) {
@@ -354,6 +362,27 @@ class PrimeMoverDownloadUtilities
             status_header(404);
         }        
         exit;
+    }
+
+    /**
+     * Return sanitizing filters
+     * @return string[]
+     */
+    protected function returnSanitizingFilters()
+    {
+        $filters = [
+            'HTTP_X_PRIME_MOVER_AUTHORIZATION' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+            'HTTP_X_RESUME_BYTES_DOWNLOADING' => FILTER_SANITIZE_NUMBER_INT,
+            'REQUEST_METHOD' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter()
+        ];
+        
+        if (prime_mover_is_php_version_compatible(PRIME_MOVER_IDEAL_PHP_VERSION)) {
+            $filters['HTTP_X_PRIME_MOVER_DOMAIN'] = FILTER_VALIDATE_DOMAIN;
+        } else {
+            $filters['HTTP_X_PRIME_MOVER_DOMAIN'] = FILTER_DEFAULT;
+        }
+        
+        return $filters;
     }
     
     /**
@@ -487,14 +516,15 @@ class PrimeMoverDownloadUtilities
      * @return string|mixed
      */
     protected function maybeAdjustOriginalPath($original_path = '', $blog_id = 0)
-    {                
-        if (empty($_SERVER['SCRIPT_FILENAME'])) {
+    {
+        $script_filename_val = isset($_SERVER['SCRIPT_FILENAME']) ? sanitize_text_field( wp_unslash( $_SERVER['SCRIPT_FILENAME'] ) ) : '';
+        if (empty($script_filename_val)) {
             do_action('prime_mover_log_processed_events', 'Empty script filenae, skipping adjustment', $blog_id, 'common', __FUNCTION__, $this);
             return $original_path;
         }
         
-        $script_filename = $this->cleanScriptFilePath(wp_normalize_path($_SERVER['SCRIPT_FILENAME']));
-        $root_filename = trailingslashit($script_filename);     
+        $script_filename = $this->cleanScriptFilePath(wp_normalize_path($script_filename_val));
+        $root_filename = trailingslashit($script_filename);
         
         $abspath = wp_normalize_path(ABSPATH);
         $wp_abspath = trailingslashit($abspath);
@@ -502,7 +532,7 @@ class PrimeMoverDownloadUtilities
         if ($wp_abspath === $root_filename) {
             do_action('prime_mover_log_processed_events', 'Same script root filename, no further calculations needed..', $blog_id, 'common', __FUNCTION__, $this);
             return $original_path;
-        }       
+        }
         
         do_action('prime_mover_log_processed_events', 'Original path: ' . $original_path, $blog_id, 'common', __FUNCTION__, $this);
         $new_original_path = $this->getAdjustedPath($root_filename, $wp_abspath, $original_path, $blog_id);
@@ -510,7 +540,7 @@ class PrimeMoverDownloadUtilities
         
         if ($new_original_path === $original_path) {
             do_action('prime_mover_log_processed_events', 'Same script root filename, skipping adjustment.', $blog_id, 'common', __FUNCTION__, $this);
-            return $original_path;            
+            return $original_path;
         }
         
         if (!is_file($new_original_path) || !is_readable($new_original_path) || !$this->getSystemFunctions()->hasTarExtension($new_original_path)) {
@@ -519,7 +549,7 @@ class PrimeMoverDownloadUtilities
         }
         
         do_action('prime_mover_log_processed_events', 'Stream download request - original WPRIME path adjusted for symlinks.', $blog_id, 'common', __FUNCTION__, $this);
-        return $new_original_path;       
+        return $new_original_path;
     }
     
     /**
@@ -649,7 +679,7 @@ class PrimeMoverDownloadUtilities
      * @param string $generatedFilename
      * @param boolean $authenticated_by_capability
      */
-    private function streamDownloadHelper($blog_id = 0, $download_path = '', $remote_url_request = false, $params, $input_server, $generatedFilename = '', $authenticated_by_capability = false)
+    private function streamDownloadHelper($blog_id = 0, $download_path = '', $remote_url_request = false, $params = [], $input_server = [], $generatedFilename = '', $authenticated_by_capability = false)
     {        
         do_action('prime_mover_log_processed_events', 'Streaming download now', $blog_id, 'export', 'streamDownloadHelper', $this);
         
@@ -686,7 +716,7 @@ class PrimeMoverDownloadUtilities
         } 
         $this->renderDownloadHelper($header_location_method, $readfile_method, $linkurl, $download_path, $offset, $blog_id, $resumable_method);        
         if ( ! $remote_url_request ) {
-            $this->getSystemFunctions()->deleteSiteOption($params['prime_mover_export_hash'] . "_filename", true);
+            $this->getSystemFunctions()->deleteSiteOption($params['prime_mover_export_hash'] . "_filename", true,  '', true, true);
             do_action('prime_mover_log_processed_events', 'Deleted download path and option', $blog_id, 'export', 'streamDownloadHelper', $this);
         }
     }
@@ -717,9 +747,110 @@ class PrimeMoverDownloadUtilities
         }        
         if (false === $readfile_method && ! $linkurl) {            
             $resumable_method = true;
+        }        
+
+        list($resumable_method, $readfile_method, $header_location_method) = $this->maybeForceResumableMethod($resumable_method, $readfile_method, $header_location_method);        
+        return $this->forceReadFileRendering([$linkurl, $readfile_method, $header_location_method, $resumable_method]);
+    }
+    
+    /**
+     * Maybe force resumable method
+     * @param boolean $resumable_method
+     * @param boolean $readfile_method
+     * @param boolean $header_location_method
+     */
+    private function maybeForceResumableMethod($resumable_method, $readfile_method, $header_location_method)
+    {
+        /**
+         * Force resumable method
+         */
+        if (defined('PRIME_MOVER_FORCE_RESUMABLE_METHOD') && true === PRIME_MOVER_FORCE_RESUMABLE_METHOD) {
+            $resumable_method = true;
+            $readfile_method = false;
+            $header_location_method = false;
         }
         
+        return [$resumable_method, $readfile_method, $header_location_method];
+    }
+    
+    /**
+     * Force read file rendering on servers that does not identify tar or WPRIME archive format.
+     * @param array $rendering_methods
+     * @return array
+     */
+    protected function forceReadFileRendering($rendering_methods = [])
+    {
+        $force_readfile = false;
+        $content_type = null;
+        global $is_nginx;
+        if (!is_bool($is_nginx)) {
+            return $rendering_methods;
+        }
+        
+        if (!$is_nginx) {
+            return $rendering_methods;
+        }
+       
+        /** @var Bool $linkurl */
+        /** @var Bool $readfile_method */
+        /** @var Bool $header_location_method */
+        /** @var Bool $resumable_method */        
+        list($linkurl, $readfile_method, $header_location_method, $resumable_method) = $rendering_methods;        
+        if (!$header_location_method) {
+            return $rendering_methods;
+        }
+        
+        if (!is_string($linkurl) || !$linkurl) {
+            return $rendering_methods;
+        }
+
+        $args = $this->getSystemInitialization()->getDevArgs();
+        $headers = wp_remote_head($linkurl, $args);     
+        if (is_wp_error($headers)) {
+            $force_readfile = true;
+        }
+        
+        if (!$force_readfile) {
+            $content_type = wp_remote_retrieve_header($headers, 'content-type');
+        }
+        
+        if (!$force_readfile && !$this->isContentTypeBinary($content_type)) {
+            $force_readfile = true;
+        }
+        
+        if (!$force_readfile) {
+            return $rendering_methods;
+        }
+        
+        $readfile_method = true;
+        $header_location_method = false;
+        $resumable_method = false;
+        
+        list($resumable_method, $readfile_method, $header_location_method) = $this->maybeForceResumableMethod($resumable_method, $readfile_method, $header_location_method);         
         return [$linkurl, $readfile_method, $header_location_method, $resumable_method];
+    }
+    
+    /**
+     * Maybe content type binary
+     * Returns TRUE if given content type is binary WPRIME archive format
+     * @param mixed $given
+     * @return boolean
+     */
+    protected function isContentTypeBinary($given = null)
+    {
+        if (is_string($given) && $given) {
+            return in_array($given, $this->getBinaryArchiveType());
+        }
+        
+        if (is_array($given)) {
+            foreach ($given as $content_type) {
+                if (in_array($content_type, $this->getBinaryArchiveType())) {
+                    return true;
+                }
+            }            
+        }
+        
+        return false;
     }
     
     /**
@@ -731,14 +862,18 @@ class PrimeMoverDownloadUtilities
      * @param number $total_filesize
      * @param string $content_type
      */
-    protected function renderDefaultHeaders($header_location_method = false, $readfile_method = false, $input_server, $generatedFilename = '', $total_filesize = 0, $content_type = 'Content-Type: application/zip')
+    protected function renderDefaultHeaders($header_location_method = false, $readfile_method = false, $input_server = [], $generatedFilename = '', $total_filesize = 0, $content_type = 'Content-Type: application/zip')
     {
-        if ($header_location_method || $readfile_method) {            
+        if ($header_location_method || $readfile_method) {
+            
             header($content_type);
             header('Content-Disposition: attachment; filename="'. $generatedFilename .'"');
-            header('Content-Length: ' . $total_filesize);  
+            if ($readfile_method) {
+                header('Content-Length: ' . $total_filesize);
+            }
+            
             header('X-PrimeMover-Size: ' . $total_filesize);
-        }                  
+        }
     }
     
     /**
@@ -753,10 +888,11 @@ class PrimeMoverDownloadUtilities
      */
     protected function renderDownloadHelper($header_location_method = false, $readfile_method = false, $linkurl = '', $download_path = '', $offset = '', $blog_id = 0, $resumable_method = false)
     {
+        list($resumable_method, $readfile_method, $header_location_method) = $this->maybeForceResumableMethod($resumable_method, $readfile_method, $header_location_method); 
         if ($header_location_method) { 
             
             do_action('prime_mover_log_processed_events', 'Rendering download by header location method.', $blog_id, 'export', 'renderDownloadHelper', $this);
-            wp_safe_redirect($linkurl, 302, PRIME_MOVER_PLUGIN_CODENAME);            
+            wp_safe_redirect($linkurl, 302, PRIME_MOVER_PLUGIN_CODENAME);
         } elseif ($readfile_method) {    
             
             do_action('prime_mover_log_processed_events', 'Rendering download by readfile method.', $blog_id, 'export', 'renderDownloadHelper', $this);
@@ -781,12 +917,15 @@ class PrimeMoverDownloadUtilities
      * @param array $input_server
      * @param boolean $remote_url_request
      */
-    protected function maybeRenderDownloadByHeaderLocation($authenticated_by_capability = false, $input_server, $remote_url_request = false)
+    protected function maybeRenderDownloadByHeaderLocation($authenticated_by_capability = false, $input_server = [], $remote_url_request = false)
     {
         $referer = wp_get_raw_referer();
         if ($this->getSystemFunctions()->isRefererBackupMenu($referer)) {
             return true;
         } 
+        if (!$referer) {
+            $referer = 'unset';
+        }
         if (true === $remote_url_request && $referer) {
             return false;
         }
@@ -818,8 +957,8 @@ class PrimeMoverDownloadUtilities
     private function getParameters()
     {
         $args = [
-            'prime_mover_download_nonce' => FILTER_SANITIZE_STRING,
-            'prime_mover_export_hash' => FILTER_SANITIZE_STRING,
+            'prime_mover_download_nonce' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+            'prime_mover_export_hash' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
             'prime_mover_blogid' => FILTER_SANITIZE_NUMBER_INT,
         ];
         
@@ -834,10 +973,11 @@ class PrimeMoverDownloadUtilities
      * @param number $blogid_to_export
      * @param string $download_path
      * @param boolean $is_wprime
-     * @return void|string
+     * @param array $ret
+     * @return string
      */
-    public function createFriendlyName($blogid_to_export = 0, $download_path = '', $is_wprime = false)
+    public function createFriendlyName($blogid_to_export = 0, $download_path = '', $is_wprime = false, $ret = [])
     {
-        return $this->getSystemFunctions()->createFriendlyName($blogid_to_export, $download_path, $is_wprime);
+        return $this->getSystemFunctions()->createFriendlyName($blogid_to_export, $download_path, $is_wprime, $ret);
     }
 }

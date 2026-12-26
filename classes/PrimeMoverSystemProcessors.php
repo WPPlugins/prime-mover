@@ -150,11 +150,11 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         }
 
         $args = [
-            'prime_mover_decryption_check_nonce' => FILTER_SANITIZE_STRING,
-            'stringtocheck' => FILTER_SANITIZE_STRING,
-            'encrypted_media' => FILTER_SANITIZE_STRING,
+            'prime_mover_decryption_check_nonce' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+            'stringtocheck' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+            'encrypted_media' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
             'blog_id' => FILTER_SANITIZE_NUMBER_INT,
-            'package_ext' => FILTER_SANITIZE_STRING
+            'package_ext' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter()
         ];
 
         $verify_result = $this->getSystemInitialization()->getUserInput('post', $args, 'verify_encrypted_package', '', 0, true, true);
@@ -203,20 +203,20 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         if (! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
-        @set_time_limit(0);
+        $this->getSystemFunctions()->setTimeLimit();
         // Initialize response
         $response = [];
         $response['tempfile_deletion_status'] = false;
 
         // Initialize args
         $args = [
-            'prime_mover_deletetmpfile_nonce' => FILTER_SANITIZE_STRING,
-            'temp_file_to_delete' => FILTER_SANITIZE_STRING,
-            'action' => FILTER_SANITIZE_STRING,
-            'diff_reject' => FILTER_SANITIZE_STRING,
+            'prime_mover_deletetmpfile_nonce' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+            'temp_file_to_delete' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+            'action' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+            'diff_reject' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
             'blog_id' => FILTER_SANITIZE_NUMBER_INT,
-            'mode' => FILTER_SANITIZE_STRING,
-            'tmp_file_mode' => FILTER_SANITIZE_STRING
+            'mode' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+            'tmp_file_mode' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter()
         ];
 
         // Validate
@@ -224,10 +224,10 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             'blog_id' => FILTER_SANITIZE_NUMBER_INT
         ], 'delete_tmp_dir', '', 0, true);
         $posted_mode = $this->getSystemInitialization()->getUserInput('post', [
-            'mode' => FILTER_SANITIZE_STRING
+            'mode' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter()
         ], 'delete_tmp_dir', '', 0, true);
         $tmp_file_mode = $this->getSystemInitialization()->getUserInput('post', [
-            'tmp_file_mode' => FILTER_SANITIZE_STRING
+            'tmp_file_mode' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter()
         ], 'delete_tmp_dir', '', 0, true);
 
         $blog_id = 0;
@@ -250,8 +250,12 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
 
         if (isset($delete_tmpfile_post['prime_mover_deletetmpfile_nonce']) && isset($delete_tmpfile_post['temp_file_to_delete']) && $this->getSystemFunctions()->primeMoverVerifyNonce($delete_tmpfile_post['prime_mover_deletetmpfile_nonce'], 'prime_mover_deletetmpfile_nonce')) {
             // Get temp directory to delete
+            
+            $this->getSystemInitialization()->initializeFs(false);
             global $wp_filesystem;
             $temp_dir = $delete_tmpfile_post['temp_file_to_delete'];
+            
+            $temp_dir = $this->getSystemFunctions()->computeDynamicPathsPreviewDomains($temp_dir, $blog_id);
             if ($temp_dir && $wp_filesystem->exists($temp_dir)) {
                 $this->getSystemInitialization()->setProcessingDelay(3);
                 $delete_result = $this->getSystemFunctions()->primeMoverDoDelete($temp_dir);
@@ -392,6 +396,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             
             $ret = $this->getUploadUtilities()->moveUploadedChunkToUploads($uploadedfile, $upload_overrides, $fileName);
             
+            $this->getSystemInitialization()->initializeFs(false);
             global $wp_filesystem;
             if (! isset($ret['file']) || ! $wp_filesystem->exists($ret['file'])) {
                 return wp_send_json($response);
@@ -452,8 +457,22 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             $filePath = $resume_filepath;
         }
         if (true === $done && ! $this->getSystemFunctions()->isReallyValidFormat($filePath)) {
-            $response['status'] = false;
-            $response['error'] = esc_html__('File type error.', 'prime-mover');
+            $response['status'] = false;            
+            
+            $response['error'] = sprintf(
+                wp_kses(
+                /* translators: %s: Codexonics corrupt package documentation URL */
+                    __( 'Corrupt package error: <a class="prime-mover-external-link" target="_blank" href="%s">How to fix?</a>', 'prime-mover' ), 
+                    [
+                        'a' => [
+                            'class'  => true,
+                            'target' => true,
+                            'href'   => true,
+                        ],
+                    ]
+                ),
+                esc_url(CODEXONICS_CORRUPT_WPRIME_DOC)
+            );
             
             do_action('prime_mover_log_processed_events', "File type error DETECTED: $filePath", $uploads_ajax_input['multisite_blogid_to_import'], 'import', 'doUploadFinishingTasks', $this);
             $this->getSystemFunctions()->primeMoverDoDelete($filePath);
@@ -499,11 +518,11 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         $files_array = [];
         $errors = [];
         $args = [
-            'nonce_to_continue' => FILTER_SANITIZE_STRING,
-            'data_to_continue' => FILTER_SANITIZE_STRING,
+            'nonce_to_continue' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+            'data_to_continue' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
             'diff_blog_id' => FILTER_SANITIZE_NUMBER_INT,
-            'prime_mover_next_import_method' => FILTER_SANITIZE_STRING,
-            'prime_mover_current_import_method' => FILTER_SANITIZE_STRING
+            'prime_mover_next_import_method' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+            'prime_mover_current_import_method' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter()
         ];
         $continue_import_post = $this->getSystemInitialization()->getUserInput('post', $args, 'diff_import_processor_ajax', 'import');
         if (! empty($continue_import_post['nonce_to_continue']) && $this->getSystemFunctions()->primeMoverVerifyNonce($continue_import_post['nonce_to_continue'], 'prime_mover_continue_import') && ! empty($continue_import_post['data_to_continue'])) {
@@ -513,18 +532,21 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             $import_initiated = $initiating_variables['process_initiated'];
 
             $data_to_continue = $continue_import_post['data_to_continue'];
-            $data_to_continue = stripslashes(html_entity_decode($data_to_continue));
-            $data_to_continue = str_replace('\\', '/', $data_to_continue);
-            $data_to_continue = json_decode($data_to_continue, true);
+            $data_to_continue = $this->getSystemFunctions()->htmlEntityDecodeForJson($data_to_continue, true);           
+            
             if ((is_array($data_to_continue)) && (! empty($data_to_continue))) {
+                
+                $this->getSystemInitialization()->initializeFs(false);
                 global $wp_filesystem;
 
                 if (isset($data_to_continue['unzipped_directory']) && isset($data_to_continue['diff']) && isset($data_to_continue['blog_id'])) {
                     $unzipped_directory_to_check = $data_to_continue['unzipped_directory'];
+                    $blogid_to_import = (int) $data_to_continue['blog_id'];
+                    $unzipped_directory_to_check = $this->getSystemFunctions()->computeDynamicPathsPreviewDomains($unzipped_directory_to_check, $blogid_to_import);
                     if ($wp_filesystem->exists($unzipped_directory_to_check)) {
                         unset($data_to_continue['diff']);
                         $data_to_continue['diff_confirmation'] = true;
-                        $blogid_to_import = (int) $data_to_continue['blog_id'];
+                        
                         if ($blogid_to_import > 0) {
                             $ret = $data_to_continue;
                             do_action('prime_mover_log_processed_events', 'Diff all cleared and validated, continuing the import', $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
@@ -541,18 +563,18 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             }
         } else {
             $methods_input = $this->getSystemInitialization()->getUserInput('post', [
-                'prime_mover_next_import_method' => FILTER_SANITIZE_STRING,
-                'prime_mover_current_import_method' => FILTER_SANITIZE_STRING
+                'prime_mover_next_import_method' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+                'prime_mover_current_import_method' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter()
             ], 'import_processor_ajax', 'import');
             $initiating_variables = $this->isProcessAlreadyInitiated('import', $methods_input);
             $import_method = $initiating_variables['next_process_method'];
             $import_initiated = $initiating_variables['process_initiated'];
             $args = [
-                'prime_mover_import_nonce' => FILTER_SANITIZE_STRING,
+                'prime_mover_import_nonce' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
                 'multisite_blogid_to_import' => FILTER_SANITIZE_NUMBER_INT,
-                'multisite_import_package_uploaded_file' => FILTER_SANITIZE_STRING,
-                'prime_mover_next_import_method' => FILTER_SANITIZE_STRING,
-                'prime_mover_current_import_method' => FILTER_SANITIZE_STRING
+                'multisite_import_package_uploaded_file' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+                'prime_mover_next_import_method' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+                'prime_mover_current_import_method' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter()
             ];
             if ($import_initiated) {
                 unset($args['multisite_import_package_uploaded_file']);
@@ -571,6 +593,8 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
                 if (! $import_initiated && ! empty($import_ajax_input['multisite_import_package_uploaded_file'])) {
                     $import_package_path = $import_ajax_input['multisite_import_package_uploaded_file'];
                 }
+                
+                $import_package_path = $this->getSystemFunctions()->computeDynamicPathsPreviewDomains($import_package_path, $blogid_to_import);
                 if (! $import_initiated && $blogid_to_import > 0 && $requisites_meet && $this->getSystemFunctions()->fileExists($import_package_path)) {
                     do_action('prime_mover_log_processed_events', 'Original handler cleared and validated, starting the import.', $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
                     $all_clear = true;
@@ -615,16 +639,14 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             if (! empty($import_package_path)) {
                 $files_array['file'] = $import_package_path;
             }
-            @set_time_limit(0);
-            do_action('prime_mover_before_doing_import', $blogid_to_import, $import_initiated);
+            $this->getSystemFunctions()->setTimeLimit();
+            do_action('prime_mover_before_doing_import', $blogid_to_import, $import_initiated, $ret);
 
             do_action('prime_mover_log_processed_events', "Entering import process: $import_method", $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
 
             $results = apply_filters("prime_mover_do_import_{$import_method}", $ret, $blogid_to_import, $files_array, $start_time);
 
-            do_action('prime_mover_log_processed_events', "Exited import process: $import_method with the following results: ", $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
-            do_action('prime_mover_log_processed_events', $results, $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
-
+            $this->doExitProcessLog($import_method, $blogid_to_import, $results);
             $status = '';
             $stop_tracking = false;
 
@@ -690,12 +712,13 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
 
                 $this->saveImportResultForOutput($response, $status);
             }
-        } else {
-            if (! empty($errors)) {
-                $errors = print_r($errors, true);
+        } else {            
+            if (!empty($errors)) {
+                $errors = prime_mover_print_dbg($errors);
             } else {
                 $errors = esc_html__('An unknown error has occured', 'prime-mover');
             }
+            
             do_action('prime_mover_shutdown_actions', [
                 'type' => 1,
                 'message' => $errors
@@ -704,7 +727,21 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
 
         wp_die();
     }
-
+     
+    /**
+     * Do exit process log
+     * @param string $import_method
+     * @param number $blogid_to_import
+     * @param array $results
+     */
+    protected function doExitProcessLog($import_method = '', $blogid_to_import = 0, $results = [])
+    {
+        if (!isset($results['plugins_to_copy']) || empty($results['plugins_to_copy'])) {
+            do_action('prime_mover_log_processed_events', "Exited import process: $import_method with the following results: ", $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
+            do_action('prime_mover_log_processed_events', $results, $blogid_to_import, 'import', 'primeMoverImportProcessor', $this);
+        }        
+    }
+    
     /**
      * Is Process already initiated
      *
@@ -744,9 +781,9 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         }
         $import_id = $this->getSystemInitialization()->getImportId();
         $response['process_id'] = $import_id;
-
         $option = 'import_' . $import_id;
-        $this->getSystemFunctions()->updateSiteOption($option, $response);
+        
+        $this->getSystemFunctions()->updateSiteOption($option, $response, false, '', true, true);
         if ($status) {
             $this->getProgressHandlers()->updateTrackerProgress($status);
         }
@@ -767,19 +804,19 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
     public function primeMoverExportProcessor()
     {
         $start_time = $this->getSystemInitialization()->getStartTime();
-        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
         $all_clear = false;
         $errors = [];
         $args = apply_filters('prime_mover_export_processor_args', [
-            'prime_mover_export_nonce' => FILTER_SANITIZE_STRING,
+            'prime_mover_export_nonce' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
             'multisite_blogid_to_export' => FILTER_SANITIZE_NUMBER_INT,
-            'multisite_export_options' => FILTER_SANITIZE_STRING,
+            'multisite_export_options' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
             'prime_mover_export_targetid' => FILTER_SANITIZE_NUMBER_INT,
-            'prime_mover_export_type' => FILTER_SANITIZE_STRING,
-            'prime_mover_next_export_method' => FILTER_SANITIZE_STRING,
-            'prime_mover_current_export_method' => FILTER_SANITIZE_STRING
+            'prime_mover_export_type' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+            'prime_mover_next_export_method' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+            'prime_mover_current_export_method' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter()
         ]);
 
         $multisite_export_options = '';
@@ -807,6 +844,15 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             $errors[] = esc_html__('Export nonce and other POST parameters not set.', 'prime-mover');
         }
 
+        if (true === $all_clear) { 
+            $autobackup_wip_initialization = $this->getSystemInitialization()->getAutoBackupWipInitializationStatus();
+            $error_string = apply_filters('prime_mover_maybe_bailout_autobackup', false, $blogid_to_export, $autobackup_wip_initialization);
+            if ($error_string) {
+                $all_clear = false;
+                $errors[] = $error_string;
+            }            
+        }
+        
         if (true === $all_clear) {
             $export_options_array = [];
             $this->getSystemInitialization()->setExportBlogID($blogid_to_export);
@@ -824,7 +870,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             if (! empty($export_ajax_input['prime_mover_export_type'])) {
                 $export_options_array['prime_mover_export_type'] = $export_ajax_input['prime_mover_export_type'];
             }
-            @set_time_limit(0);
+            $this->getSystemFunctions()->setTimeLimit();
             $processor_array = apply_filters('prime_mover_export_processor_array', $export_options_array, $blogid_to_export, $export_ajax_input);
 
             $results = apply_filters("prime_mover_export_{$export_method}", $processor_array, $blogid_to_export, $start_time);
@@ -836,16 +882,28 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
                 $error_message = $results['error'];
                 $response['export_not_successful'] = esc_js($error_message);
                 do_action('prime_mover_log_processed_events', 'Export result error found:' . $error_message, $blogid_to_export, 'export', 'primeMoverExportProcessor', $this);
+                
                 return $this->returnFatalRunTimeErrors($results);
             } elseif (isset($results['ongoing_export']) && isset($results['next_method']) && isset($results['current_method'])) {
+                
+                $auto_backup_timeout = false;
+                if ($this->getSystemAuthorization()->isDoingAutoBackup() && isset($results['auto_backup_timeout'])) {
+                    $response['auto_backup_timeout'] = $results['auto_backup_timeout'];
+                    $auto_backup_timeout = true;
+                }                
+                
                 $response['ongoing_export'] = $results['ongoing_export'];
                 $response['next_method'] = $results['next_method'];
                 $response['current_method'] = $results['current_method'];
                 if (! empty($results['temp_folder_path'])) {
                     $response['temp_folder_path'] = $results['temp_folder_path'];
                 }
-                $response['process_id'] = $this->getSystemInitialization()->getExportId();
-                return wp_send_json($response);
+                
+                $response['process_id'] = $this->getSystemInitialization()->getExportId();       
+                $this->getSystemFunctions()->maybeSaveAutoBackupRetryStatus($response, $auto_backup_timeout, $blogid_to_export, $results);               
+                
+                return wp_send_json($response);               
+                
             } elseif (isset($results['multisite_export_location']) && 'export_directory' === $results['multisite_export_location']) {
                 $stop_tracking = true;
                 do_action('prime_mover_log_processed_events', 'Export location defined', $blogid_to_export, 'export', 'primeMoverExportProcessor', $this);
@@ -876,17 +934,29 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
             if ($stop_tracking) {
                 $this->logStopTracking($blogid_to_export, $results);
                 $this->saveCompletedExportResponse($blogid_to_export, $response);
+            }            
+            
+            if ($stop_tracking && $this->getSystemAuthorization()->isDoingAutoBackup()) {
+                $response['auto_backup_stoptracking'] = true; 
+                return wp_send_json($response);
             }
+            
         } else {
-            if (! empty($errors)) {
-                $errors = print_r($errors, true);
+            if (!empty($errors)) {
+                $errors = prime_mover_print_dbg($errors);
             } else {
                 $errors = esc_html__('An unknown error has occured', 'prime-mover');
             }
+            
             do_action('prime_mover_shutdown_actions', [
                 'type' => 1,
                 'message' => $errors
             ]);
+            
+            if ($this->getSystemAuthorization()->isDoingAutoBackup()) {
+                return wp_send_json($errors);
+            }
+            
         }
         wp_die();
     }
@@ -900,8 +970,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         if ( ! $blog_id ) {
             return '';
         }
-        $backup_menu_site = esc_url($this->getSystemFunctions()->getBackupMenuUrl($blog_id));
-        
+        $backup_menu_site = esc_url($this->getSystemFunctions()->getBackupMenuUrl($blog_id));        
         $out = '';
         $out .= esc_js(__('Export completed.', 'prime-mover'));
         $out .= ' <a href="' . $backup_menu_site . '" class="prime-mover-export-directory-path" title="' . esc_attr($this->getSystemInitialization()->getMultisiteExportFolder()) . '">' . esc_html__('Package Saved !', 'prime-mover') . '</a>';
@@ -918,10 +987,17 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         if (empty($ret['error'])) {
             return;
         }
-        global $wpdb;
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching 
         $wpdb->query("UNLOCK TABLES;");
-        $validation_error = print_r($ret['error'], true);
+        $validation_error = prime_mover_print_dbg($ret['error']);
         do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => $validation_error] );
+        
+        if ($this->getSystemAuthorization()->isDoingAutoBackup()) {
+            return wp_send_json($validation_error);
+        }
+        
         wp_die();
     }
     /**
@@ -966,7 +1042,7 @@ class PrimeMoverSystemProcessors implements PrimeMoverSystemProcessor
         $response['process_id'] = $export_id;
 
         $option = 'export_' . $export_id;
-        $this->getSystemFunctions()->updateSiteOption($option, $response);
+        $this->getSystemFunctions()->updateSiteOption($option, $response,  false, '', true, true);
         if ($status) {
             $this->getProgressHandlers()->updateTrackerProgress($status, 'export');
         }

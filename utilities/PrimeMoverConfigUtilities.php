@@ -50,6 +50,15 @@ class PrimeMoverConfigUtilities
     }
     
     /**
+     * Get system utilities
+     * @return \Codexonics\PrimeMoverFramework\utilities\PrimeMoverSystemUtilities
+     */
+    public function getSystemUtilities()
+    {
+        return $this->getImportUtilities()->getSystemCheckUtilities()->getSystemUtilities();
+    }
+    
+    /**
      * Get wp-content config constants
      * @return string[]
      */
@@ -65,6 +74,15 @@ class PrimeMoverConfigUtilities
     public function getSystemFunctions()
     {
         return $this->getImportUtilities()->getImporter()->getSystemFunctions();
+    }
+    
+    /**
+     * Get system initialization
+     * @return \Codexonics\PrimeMoverFramework\classes\PrimeMoverSystemInitialization
+     */
+    public function getSystemInitialization()
+    {
+        return $this->getSystemFunctions()->getSystemInitialization();
     }
     
     /**
@@ -126,7 +144,42 @@ class PrimeMoverConfigUtilities
         
         $site_url = get_site_url();
         $home_url = get_home_url();
+        
+        if ($this->maybeBailOutSiteAndHomeUrlOverride($site_url, $home_url)) {
+            return;
+        }
+        
         $this->updateSiteAndHomeUrLWpConfigHelper($site_url, $home_url);
+    }
+    
+    /**
+     * Maybe bail out site and home URL override
+     * @param string $site_url
+     * @param string $home_url
+     * @return boolean
+     */
+    protected function maybeBailOutSiteAndHomeUrlOverride($site_url = '', $home_url = '')
+    {
+        $site_url_cons = '';
+        $home_url_cons = '';
+        
+        if (defined('WP_SITEURL') && WP_SITEURL) {
+            $site_url_cons = WP_SITEURL;
+        }
+        
+        if (defined('WP_HOME') && WP_HOME) {
+            $home_url_cons = WP_HOME;
+        }
+                
+        if (!$site_url_cons || !$home_url_cons) {
+            return false;
+        }
+        
+        if ($site_url_cons !== $site_url || $home_url_cons !== $home_url) {
+            return false;
+        }
+        
+        return true;
     }
     
     /**
@@ -137,30 +190,30 @@ class PrimeMoverConfigUtilities
      */
     protected function updateSiteAndHomeUrLWpConfigHelper($site_url = '', $home_url = '')
     {
-        if ( ! $site_url || ! $home_url) {
+        if (!$site_url || !$home_url) {
             return;
         }
-        $config_transformer = $this->getConfigTransformer();
-        if ( ! $config_transformer ) {
+        $config_transformer = $this->getConfigTransformer(true);
+        if (!$config_transformer) {
             return;
         }
         $custom_values = $this->computeCustomConfigConstants();
-        if ( $config_transformer->exists( 'constant', 'WP_SITEURL' ) ) {
+        if ($config_transformer->exists('constant', 'WP_SITEURL')) {
             
-            $config_transformer->remove( 'constant', 'WP_SITEURL' );
-            $config_transformer->add( 'constant', 'WP_SITEURL', $site_url, ["anchor" => '$table_prefix']);
+            $config_transformer->remove('constant', 'WP_SITEURL' );
+            $config_transformer->add('constant', 'WP_SITEURL', $site_url, ["anchor" => '$table_prefix']);
             
         } else {
-            $config_transformer->add( 'constant', 'WP_SITEURL', $site_url, ["anchor" => '$table_prefix']);
+            $config_transformer->add('constant', 'WP_SITEURL', $site_url, ["anchor" => '$table_prefix']);
         }
         
-        if ( $config_transformer->exists( 'constant', 'WP_HOME' ) ) {
+        if ($config_transformer->exists('constant', 'WP_HOME')) {
             
-            $config_transformer->remove( 'constant', 'WP_HOME' );
-            $config_transformer->add( 'constant', 'WP_HOME', $home_url, ["anchor" => '$table_prefix']);
+            $config_transformer->remove('constant', 'WP_HOME');
+            $config_transformer->add('constant', 'WP_HOME', $home_url, ["anchor" => '$table_prefix']);
             
         } else {
-            $config_transformer->add( 'constant', 'WP_HOME', $home_url, ["anchor" => '$table_prefix']);
+            $config_transformer->add('constant', 'WP_HOME', $home_url, ["anchor" => '$table_prefix']);
         }
         
         $custom_values['site_url'] = $site_url;
@@ -218,22 +271,31 @@ class PrimeMoverConfigUtilities
         if (false === $this->getImportUtilities()->maybeImportPlugins($ret) || empty($ret['origin_site_url'])) {
             return $skipped;
         }
-        $this->getSystemFunctions()->switchToBlog($blogid_to_import);
-        
-        global $wpdb;
+        $this->getSystemFunctions()->switchToBlog($blogid_to_import);        
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching 
         $db_site_url = $wpdb->get_var("SELECT option_value FROM $wpdb->options WHERE option_name = 'siteurl'");        
         
         $this->getSystemFunctions()->restoreCurrentBlog();                
-        $db_site_domain = parse_url($db_site_url, PHP_URL_HOST);
+        $db_site_domain = wp_parse_url((string) $db_site_url, PHP_URL_HOST);        
         
         $origin_site_url = PRIME_MOVER_SECURE_PROTOCOL . $ret['origin_site_url'];
-        $origin_site_domain = parse_url($origin_site_url, PHP_URL_HOST);
+        $origin_site_domain = wp_parse_url((string) $origin_site_url, PHP_URL_HOST);        
         
-        if ($db_site_domain !== $origin_site_domain) {
-            $this->doing_devpackage_migration = true;
-            do_action('prime_mover_log_processed_events', "Restoring dev package.", $blogid_to_import , 'import', 'maybeRestoringCompletePackageWhichIsDev', $this);
-            
-            return true;
+        if ($db_site_domain !== $origin_site_domain) {            
+            if (defined('PRIME_MOVER_CAN_COMPLETE_PACKAGE_BE_DEV') && true === PRIME_MOVER_CAN_COMPLETE_PACKAGE_BE_DEV) {
+                
+                $this->doing_devpackage_migration = true;
+                do_action('prime_mover_log_processed_events', "Restoring dev package.", $blogid_to_import , 'import', 'maybeRestoringCompletePackageWhichIsDev', $this);
+                
+                return true;
+                
+            } else {
+                
+                do_action('prime_mover_log_processed_events', "Dev package dB on complete package - FORCING SITE URL UPDATE LATER.", $blogid_to_import , 'import', 'maybeRestoringCompletePackageWhichIsDev', $this);
+                $this->getSystemInitialization()->setForceAdjustSiteUrl(true);
+                return $skipped;
+            }            
         }        
         return $skipped;
     }
@@ -263,7 +325,8 @@ class PrimeMoverConfigUtilities
         if ( ! get_post_meta($attachment_id, self::PRIME_MOVER_OLD_ATTACHMENT, true)) {
             return false;
         }
-        $replaceable_attachments = $this->getSystemFunctions()->getBlogOption($blog_id, self::AUTOADJUSTMENT_ATTACHMENT_ENABLED);
+
+        $replaceable_attachments = $this->getSystemFunctions()->getBlogOption($blog_id, self::AUTOADJUSTMENT_ATTACHMENT_ENABLED, false, '', true, true);
         if ( ! $replaceable_attachments ) {
             return false;
         }
@@ -273,7 +336,6 @@ class PrimeMoverConfigUtilities
         
         $search = $replaceable_attachments['search'];
         $replace = $replaceable_attachments['replace'];
-        $replace = str_replace('https://', 'http://', $replace);
         
         return ['search' => $search, 'replace' => $replace ];
     }
@@ -351,8 +413,7 @@ class PrimeMoverConfigUtilities
         $dev_attachment = $this->maybeLoadDevAttachment($attachment_id);
         if ( ! $dev_attachment || ! $url ) {
             return $url;
-        }
-        
+        }        
         $search = $dev_attachment['search'];
         $replace = $dev_attachment['replace'];
 
@@ -368,7 +429,7 @@ class PrimeMoverConfigUtilities
      */
     private function replaceWithCanonicalAttachment($search = '', $replace = '', $url = '')
     {        
-        $uploads = wp_upload_dir();
+        $uploads = $this->getSystemInitialization()->getWpUploadsDir(false, true);
         $result = str_replace($search, $replace, $url);
         if ($result === $url && ! empty($uploads['baseurl'])) {            
             $baseurl = $uploads['baseurl'];
@@ -381,8 +442,9 @@ class PrimeMoverConfigUtilities
      * Mark old attachments helpers
      */
     private function markedOldAttachmentsHelper()
-    {
-        global $wpdb;
+    {        
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching 
         $wpdb->query(  
             
             "INSERT INTO {$wpdb->postmeta} (post_id, meta_key, meta_value)
@@ -417,6 +479,7 @@ class PrimeMoverConfigUtilities
         $this->getSystemFunctions()->switchToBlog($blogid_to_import);
         
         if (empty($replaceables['wpupload_url'])) {
+            $this->getSystemFunctions()->restoreCurrentBlog();
             return;
         }
         
@@ -437,8 +500,9 @@ class PrimeMoverConfigUtilities
         if ($devattachment_current_setting) {
             $dev_attachment_protocol['replace'] = $devattachment_current_setting['replace'];
         }
-        delete_option(self::AUTOADJUSTMENT_ATTACHMENT_ENABLED);         
-        $this->getSystemFunctions()->updateBlogOption($blogid_to_import, self::AUTOADJUSTMENT_ATTACHMENT_ENABLED, $dev_attachment_protocol);        
+        delete_option(self::AUTOADJUSTMENT_ATTACHMENT_ENABLED);        
+
+        $this->getSystemFunctions()->updateBlogOption($blogid_to_import, self::AUTOADJUSTMENT_ATTACHMENT_ENABLED, $dev_attachment_protocol, true, '', true, true);        
         $this->getSystemFunctions()->restoreCurrentBlog(); 
     }
     
@@ -451,7 +515,7 @@ class PrimeMoverConfigUtilities
      */
     public function setSiteAndHomeURL($ret = [], $blogid_to_import = 0)
     {
-        if ( ! $this->getSystemAuthorization()->isUserAuthorized() ) {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() ) {
             return;
         }
         
@@ -461,7 +525,7 @@ class PrimeMoverConfigUtilities
         if (isset($ret['dev_home_url'])) {
             unset($ret['dev_home_url']);
         }
-        if ( ! is_multisite($blogid_to_import ) ) {
+        if (!is_multisite() ) {
             $blogid_to_import = null;
         }
         
@@ -527,8 +591,8 @@ class PrimeMoverConfigUtilities
         delete_blog_option($blogid_to_import, 'siteurl');
         delete_blog_option($blogid_to_import, 'home');        
         
-        $this->getSystemFunctions()->updateBlogOption($blogid_to_import, 'siteurl', $site_url);
-        $this->getSystemFunctions()->updateBlogOption($blogid_to_import, 'home', $home_url);     
+        $this->getSystemFunctions()->updateBlogOption($blogid_to_import, 'siteurl', $site_url, true, '', true, true);
+        $this->getSystemFunctions()->updateBlogOption($blogid_to_import, 'home', $home_url, true, '', true, true);     
     }
     
     /**
@@ -586,12 +650,18 @@ class PrimeMoverConfigUtilities
     
     /**
      * Get config transformer instance
-     * @return NULL|\WPConfigTransformer
+     * @param boolean $custom_config_file_check
+     * @return NULL|\Codexonics\PrimeMoverFramework\build\WPConfigTransformer
+     * Note that this returns NULL if wp-config.php path is NOT writable.
      */
-    public function getConfigTransformer()
+    public function getConfigTransformer($custom_config_file_check = false)
     {
         $instance = null;
         if (!$this->getSystemFunctions()->isConfigFileWritable()) {
+            return $instance;
+        }
+        
+        if ($custom_config_file_check && false === apply_filters('prime_mover_is_config_usable', false)) {
             return $instance;
         }
         
@@ -599,11 +669,94 @@ class PrimeMoverConfigUtilities
             return $instance;    
         }
         
-        if ( ! primeMoverGetConfigurationPath() ) {
+        if ( ! prime_mover_get_configuration_path() ) {
             return $instance; 
         }
         
-        $configuration_path = primeMoverGetConfigurationPath();
+        $configuration_path = prime_mover_get_configuration_path();
         return new WPConfigTransformer($configuration_path);
-    }   
+    }
+    
+    /**
+     * Attempt to determine where the enc key is added
+     * @return string
+     */
+    public function whereEncKeyAdded()
+    {        
+        if (!$this->getSystemUtilities()->isEncKeyValid()) {  
+            return '';
+        }
+        
+        global $wp_filesystem;
+        if (!$this->getSystemFunctions()->isWpFileSystemUsable($wp_filesystem)) {
+            return '';
+        }
+        
+        $configuration_path = prime_mover_get_configuration_path();
+        if (!$configuration_path) {
+            return '';
+        }
+       
+        $config_transformer = $this->getConfigTransformer();
+        if ($config_transformer && $config_transformer->exists('constant', 'PRIME_MOVER_DB_ENCRYPTION_KEY')) {            
+            return $configuration_path;            
+        } 
+             
+        $mu_constant_script = $this->getSystemInitialization()->getCliMustUseConstantScriptPath();
+        $string = '';
+        if ($this->getSystemFunctions()->nonCachedFileExists($mu_constant_script) && false === apply_filters('prime_mover_is_config_usable', false)) {
+            $string = $this->getSystemFunctions()->fileGetContents($mu_constant_script);
+        }
+        
+        if (is_string($string) && $string && false !== strpos($string, PRIME_MOVER_DB_ENCRYPTION_KEY)) {
+            return $mu_constant_script;
+        }            
+
+       return '';       
+    }
+    
+    
+    /**
+     * Get turbo mode default config
+     * @return boolean
+     */
+    public function getTurboModeDefaultConfig()
+    {
+        $input_server = $this->getSystemInitialization()->getUserInput(
+            'server',
+            [
+                'SERVER_SOFTWARE' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+                'HTTP_CF_RAY' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter()
+            ],
+            '', 
+            '',
+            0,
+            true,
+            true
+            );
+        
+        if (!is_array($input_server)) {
+            return true;
+        }
+         
+        if (!empty($input_server['HTTP_CF_RAY'])) {
+            return false;
+        }
+        
+        $server = '';
+        if (!empty($input_server['SERVER_SOFTWARE'])) {
+            $server = $input_server['SERVER_SOFTWARE'];
+        }
+        
+        if (!$server) {
+            return true;
+        }
+        
+        $server = strtolower($server);
+        if (false !== strpos($server, 'flywheel')) {
+            return false;
+        }       
+        
+        return true;
+    }  
 }

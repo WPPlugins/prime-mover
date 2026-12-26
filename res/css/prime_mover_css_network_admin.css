@@ -14,6 +14,23 @@
 .prime_mover_diff_header {
 	font-size: 15px;
 }
+.prime-mover-migration-tools-p {
+	margin-top: 7px;
+	margin-bottom: 7px;
+}
+.prime-mover-dashicon-unlock-migration-tools, .prime-mover-dashicon-lock-migration-tools  {
+	color: skyblue;
+	margin-right: 0px;
+}
+.prime-mover-dashicon-lock-migration-tools {
+	font-size: 16px;
+}
+.prime-mover-readable-link {
+	text-underline-offset: 5px;
+}
+h3.prime-mover-free {
+	margin-bottom: 10px;
+}
 .prime_mover_is_mobile {
 	font-size: 11px;
 }
@@ -132,6 +149,16 @@ a.prime-mover-disabled-links {
 }
 .prime-move-go-to-package-manager {
 	margin-top:25px;
+}
+.prime-mover-free {
+	color: gray;
+}
+span.prime-mover-corrupt-package-error  {
+	display: block;
+    width: 90%;
+    padding-top: 10px;
+    padding-bottom: 10px;
+    float: none;
 }
 /**
 START: PURE CSS CIRCULAR PROGRESS BAR

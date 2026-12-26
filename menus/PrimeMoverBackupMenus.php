@@ -12,6 +12,7 @@ namespace Codexonics\PrimeMoverFramework\menus;
  */
 
 use Codexonics\PrimeMoverFramework\classes\PrimeMover;
+use Freemius;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -35,7 +36,7 @@ class PrimeMoverBackupMenus
     public function __construct(PrimeMover $prime_mover, $utilities = [])
     {
         $this->prime_mover = $prime_mover;
-        $this->utilities = $utilities;         
+        $this->utilities = $utilities;    
     }
   
     /**
@@ -110,6 +111,15 @@ class PrimeMoverBackupMenus
     }
     
     /**
+     * Get Freemius
+     * @return Freemius
+     */
+    public function getFreemius()
+    {
+        return $this->getSystemAuthorization()->getFreemius();    
+    }
+    
+    /**
     * Initialize hooks
     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itAddsInitHooks() 
     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itChecksIfHooksAreOutdated()
@@ -126,7 +136,209 @@ class PrimeMoverBackupMenus
         
         add_filter('prime_mover_delete_zip_after_unzip', [$this, 'dontDeleteIfRestoringFromBackup'], 10, 3 );
         add_filter('prime_mover_force_backup_refresh', [$this, 'maybeForceBackupRefreshOnChangeVersion'], 10, 4); 
-        add_action('prime_mover_dothings_export_dialog', [$this, 'primeMoverManageBackupsSection'], 20, 1 );         
+        add_action('prime_mover_dothings_export_dialog', [$this, 'primeMoverManageBackupsSection'], 20, 1 );  
+        
+        add_action('admin_enqueue_scripts', [$this, 'maybeDisableHeartBeat'], 99 );
+        add_action('wp_enqueue_scripts', [$this, 'maybeDisableHeartBeat'], 99 );
+        add_action('prime_mover_after_singlezipfile_delete', [$this, 'maybeDeleteNotesOnPackageDelete'], 50, 2);
+        
+        add_filter('prime_mover_after_creating_tar_archive', [$this, 'logInProgressPackage'], 10, 2);        
+        add_action('prime_mover_after_completing_export', [$this, 'maybeMarkPackageCompleted'], 10,  2);
+        add_action('prime_mover_after_reallydeleting_package', [$this, 'maybeRemoveWipStatusOnError'], 10, 2);
+        
+        add_filter('prime_mover_excluded_options_db', [$this, 'excludeSomePrimeMoverOptionsInDump'], 1);
+        add_action('prime_mover_before_displaying_packages', [$this, 'maybeCheckForInnerBackupDirPermissions'], 10, 1);
+        add_action('prime_mover_single_site_package_manager_notices', [$this, 'outputPermissionErroSingleSiterMarkup'], 10, 1);
+        
+        add_action('prime_mover_after_allzipfiles_delete', [$this, 'maybeDeleteAllNotesForThisBlog'], 50, 1);
+    }
+    
+    /**
+     * Maybe delete all notes belonging to blog when all packages deleted
+     * @param number $blog_id
+     */
+    public function maybeDeleteAllNotesForThisBlog($blog_id = 0)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        
+        if (!$blog_id) {
+            return;
+        }
+        
+        $this->getBackupUtilities()->deleteNoteOnPackageDelete($blog_id, '', true);
+    }
+    
+    /**
+     * Maybe delete notes on package delete
+     * @param number $blog_id
+     * @param string $package_name
+     */
+    public function maybeDeleteNotesOnPackageDelete($blog_id = 0, $package_name = '')
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return;
+        }
+        
+        if (!$blog_id || !$package_name) {
+            return;
+        }
+
+        $package_id = sanitize_html_class($package_name);        
+        $this->getBackupUtilities()->deleteNoteOnPackageDelete($blog_id, $package_id);
+    }
+    
+    /**
+     * Check for inner backup directory permissions.
+     * This prevents unwanted backup and restoration errors.
+     * Applies to both single-site and multisites package manager.
+     * @param number $blog_id
+     */
+    public function maybeCheckForInnerBackupDirPermissions($blog_id = 0)
+    {
+        if (!$blog_id) {
+            return;
+        }
+        
+        $backup_dir = $this->getSystemFunctions()->getExportDirectoryPermissionPathToFix($blog_id);        
+        if ($backup_dir) {            
+                add_action('prime_mover_package_manager_notices', function($blog_id = 0) use ($backup_dir) {
+                    $this->outputPermissionErrorMarkup($backup_dir);
+            }, 10, 1);
+
+        }        
+    }
+    
+    /**
+     * Output permission error for single sites markup
+     * @param string $backup_dir
+     */
+    public function outputPermissionErroSingleSiterMarkup($backup_dir = '')
+    {
+        if ($backup_dir) {
+            $this->outputPermissionErrorMarkup($backup_dir);               
+        } 
+    }
+    
+    /**
+     * Output permission error markup
+     * @param string $backup_dir
+     */
+    public function outputPermissionErrorMarkup($backup_dir = '')
+    {
+        ?>
+        <div class="notice notice-error"> 
+            <p><?php            
+            printf(
+                wp_kses(
+                    /* translators: %1$s: Formatted ERROR! title prefix context, %2$s: Absolute file system directory path string location */
+                    __( '<strong>%1$s</strong> No packages found and unable to export/import because <code>%2$s</code> is not writable.', 'prime-mover' ),
+                    [
+                        'strong' => [],
+                        'code'   => [],
+                    ]
+                ), 
+                esc_html__( 'ERROR!', 'prime-mover' ), 
+                esc_html( $backup_dir )
+            ); ?>	    
+		</div>               
+        <?php   
+    }
+    
+    /**
+     * Get excluded Prime Mover options from DB dump
+     * These options are site specific and not meant to be migrated or restored to another site/backup.
+     * @return string[]
+     */
+    public function getExcludedOptions()
+    {
+        return [
+            'prime_mover_in_progress_packages',
+            'prime_mover_backup_auth',
+            'prime_mover_autobackup_sites',
+            'prime_mover_validated_backups_option',
+            'prime_mover_backup_sites',
+            'prime_mover_backup_markup_version',
+            'prime_mover_backups_menu',
+            'prime_mover_gearbox_backups',
+            'prime_mover_gdrive_user_id',
+            'prime_mover_package_refresh_needed',
+            'prime_mover_settings_for_restore',
+            'prime_mover_singlesite_upgraded_2',
+            'prime_mover_package_notes'
+        ];
+    }
+ 
+    /**
+     * Exclude in-progress packages option in DB dump
+     * Blogs are already switched at this point if multisite
+     * @param array $ret
+     * @return array
+     */
+    public function excludeSomePrimeMoverOptionsInDump($ret = [])
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return $ret;
+        }
+        
+        $excluded_options = $this->getExcludedOptions();
+        foreach ($excluded_options as $excluded_option) {
+            $value = get_option($excluded_option);            
+            if (false !== $value) {
+                $value = $this->getSystemFunctions()->mapDeep($value, 'wp_normalize_path', '', ['package_filepath', 'filepath']);
+                $ret[$excluded_option] = $value;
+            }
+        }
+        
+        return $ret;
+    }
+    
+    /**
+     * Maybe remove WIP package status on runtime error
+     * @param string $path_to_delete
+     * @param number $blog_id
+     */
+    public function maybeRemoveWipStatusOnError($path_to_delete = '', $blog_id = 0)
+    {
+        $this->getBackupUtilities()->maybeRemoveWipStatusOnError($path_to_delete, $blog_id);
+    }
+    
+    /**
+     * Maybe marked package completed - remove in-progress status
+     * @param array $ret
+     * @param number $blogid_to_export
+     */
+    public function maybeMarkPackageCompleted($ret = [], $blogid_to_export = 0)
+    {
+        if (!isset($ret['generated_archive_path'])) {
+            return;
+        }
+        
+        $results = $ret['generated_archive_path'];
+        $this->getBackupUtilities()->maybeMarkPackageCompleted($results, '', $blogid_to_export);
+    }
+    
+    /**
+     * Log in-progress packages
+     * @param array $ret
+     * @param number $blogid_to_export
+     * @return array
+     */
+    public function logInProgressPackage($ret = [], $blogid_to_export = 0)
+    {
+        return $this->getBackupUtilities()->logInProgressPackage($ret, $blogid_to_export);
+    }    
+    
+    /**
+     * Maybe disable heartbeat
+     * If on backup menu page
+     */
+    public function maybeDisableHeartBeat()
+    {
+        if ($this->isReallyBackupMenuPage()) {            
+            $this->getSystemFunctions()->maybeDeregisterHeartBeat();
+        }
     }
     
     /**
@@ -158,7 +370,7 @@ class PrimeMoverBackupMenus
         
         $blog_id = (int)$blog_id;
         $latest_backup_markup = PRIME_MOVER_BACKUP_MARKUP_VERSION;
-        $option = $this->getSystemInitialization()->getPrimeMoverBackupMarkupVersion();        
+        $option = $this->getSystemInitialization()->getPrimeMoverBackupMarkupVersion();
         $backup_markup_db_version = $this->getSystemFunctions()->getBlogOption($blog_id, $option);   
         
         if ( ! $backup_markup_db_version ) {
@@ -199,20 +411,12 @@ class PrimeMoverBackupMenus
      * Add refresh backup button in backup menu table
      */
     public function addRefreshBackupButton()
-    {
-        $user_id = get_current_user_id();
-        $backup_menu_url = $this->getSystemFunctions()->getBackupMenuUrl();
-        $refresh_url = $this->getSystemFunctions()->primeMoverNonceUrl($backup_menu_url, 'refresh_backups_'.$user_id, 'prime_mover_refresh_backups');
+    {        
         $blog_id = $this->getBlogIdUnderQuery();
-        
-        if (is_multisite()) {
-            
-            $refresh_url = add_query_arg('prime-mover-select-blog-to-query', $blog_id, $refresh_url);
-        }
-        
-        if ( ! $this->getBackupUtilities()->blogIsUsable($blog_id)) {
+        if (!$this->getBackupUtilities()->blogIsUsable($blog_id)) {
             return;
         }
+        $refresh_url = $this->getSystemFunctions()->getRefreshPackageUrl($blog_id);        
     ?>
         <a title="<?php esc_attr_e('Use this refresh button to scan newly added packages in your current site package path.', 'prime-mover')?>" href="<?php echo esc_url($refresh_url); ?>" class="button prime-mover-refresh-backups"><?php esc_html_e('Refresh packages', 'prime-mover'); ?></a>
     <?php     
@@ -282,11 +486,7 @@ class PrimeMoverBackupMenus
      */
     public function isBackupsMenuPage($hook = '')
     {
-        $ret = false;
-        if ('prime-mover_page_migration-panel-backup-menu' === $hook || 'prime-mover_page_migration-panel-backup-menu-network' === $hook) {
-            $ret = true;
-        }
-        return $ret;
+        return $this->getSystemInitialization()->isBackupsMenuPage($hook);
     }
     
     /**
@@ -298,36 +498,51 @@ class PrimeMoverBackupMenus
      */
     public function isReallyBackupMenuPage()
     {
-        $current_screen = get_current_screen();
-        $hook = $current_screen->id;
+        if (!is_admin()) {
+            return false;    
+        }
         
+        if (!function_exists('get_current_screen')) {
+            return false;   
+        }
+        
+        $current_screen = get_current_screen();
+        if (!is_object($current_screen)) {
+            return false;
+        }
+        
+        $hook = $current_screen->id;        
         return $this->isBackupsMenuPage($hook);
     }
     
     /**
      * Enqueue backup menu assets
      * @param string $hook
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itEnqueuesScriptsOnBackupPage() 
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itDoesNotEnqueueNotOnBackupPage() 
+     * @param boolean $backup_menu_check
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itEnqueuesScriptsOnBackupPage()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itDoesNotEnqueueNotOnBackupPage()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverBackupMenus::itDoesNotEnqueueIfNotAuthorized() 
      */
-    public function enqueueScripts($hook = '')
+    public function enqueueScripts($hook = '', $backup_menu_check = true)
     {
-        if ( ! $this->isBackupsMenuPage($hook)) {
+        if (!$this->isBackupsMenuPage($hook) && $backup_menu_check) {
             return;
         }
+        
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
         $min = '.min';
-        if ( defined('SCRIPT_DEBUG') && SCRIPT_DEBUG ) {
+        if (defined('SCRIPT_DEBUG') && SCRIPT_DEBUG) {
             $min = '';
         }
-        $menu_js = "prime-mover-js-backup-menu$min.js";        
+        
+        $menu_js = "prime-mover-js-backup-menu$min.js";         
+        $css_file = "prime_mover_css_backup_admin$min.css";
         
         wp_enqueue_style(
             'prime_mover_css_network_admin',
-            esc_url_raw(plugins_url('res/css/prime_mover_css_backup_admin.css', dirname(__FILE__))),
+            esc_url_raw( plugins_url( "res/css/{$css_file}", dirname( __FILE__ ) ) ),
             ['wp-jquery-ui-dialog'],
             PRIME_MOVER_VERSION
             );
@@ -351,19 +566,52 @@ class PrimeMoverBackupMenus
             'prime_mover_backup_menu_js',
             'prime_mover_js_backups_renderer',
             apply_filters( 'prime_mover_js_backups_renderer', [
-                'deleteBackupFileWarning' => esc_js(__('Are you sure you want to delete these packages?', 'prime-mover')),
-                'cancelbutton' => esc_js(__( 'Cancel', 'prime-mover' )),
-                'deletebutton' => esc_js(__( 'Yes', 'prime-mover' )),
-                'freerestorebutton' => esc_js(__( 'Yes', 'prime-mover' )),
-                'download_text' => esc_js(__( 'Download', 'prime-mover' )),
-                'restore_package_text' => esc_js(__( 'Restore package', 'prime-mover' )),
-                'copy_restore_url' => esc_js(__('Copy restore URL', 'prime-mover')),
-                'upgradetoprotext' => '<i class="dashicons dashicons-cart prime-mover-cart-dashicon"></i>' . esc_js(__('Upgrade to PRO', 'prime-mover')),
-                'backup_menu_url' => esc_url($backup_menu_url)
+                'deleteBackupFileWarning' => __('Are you sure you want to delete these packages?', 'prime-mover'),
+                'cancelbutton' => __( 'Cancel', 'prime-mover' ),
+                'deletebutton' => __( 'Yes', 'prime-mover' ),
+                'freerestorebutton' => __( 'Yes', 'prime-mover' ),
+                'download_text' => __( 'Download', 'prime-mover' ),
+                'restore_package_text' => __( 'Restore package', 'prime-mover' ),
+                'copy_restore_url' => __('Copy restore URL', 'prime-mover'),
+                'upgradetoprotext' => apply_filters('prime_mover_filter_upgrade_pro_text', esc_js(__('Upgrade to PRO', 'prime-mover'), $blog_id)),
+                'backup_menu_url' => esc_url($backup_menu_url),
+                'freetrial_pricing_page' => esc_url($this->getFreemius()->get_upgrade_url('annual', true)),
+                'backupnotes_placeholder' => __('Add a note (max 80 chars)...', 'prime-mover'),
+                'prime_mover_logo' => esc_url($this->getPluginsLogo()),
+                
+                // --- Notes feature keys ---
+                'is_pro'                 => apply_filters('prime_mover_multisite_blog_is_licensed', false, $blog_id),
+                'save_text'              => __( 'Save', 'prime-mover' ),
+                'upgrade_to_save_text'   => apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__( 'Upgrade', 'prime-mover' ), $blog_id),
+                'chars_max_text'         => __( '80 chars max', 'prime-mover' ),
+                'left_text'              => __( 'left', 'prime-mover' ),
+                'notes_upgrade'          => apply_filters('prime_mover_filter_upgrade_pro_url', $this->getFreemius()->get_upgrade_url(), $blog_id),
+                'notes_upgrade_title'    => __( 'Activate or upgrade your license to save notes for this backup/migration package', 'prime-mover' ),
+                
+                // --- AJAX status texts & Security Nonce ---
+                'saving_text'            => __( 'Saving...', 'prime-mover' ),
+                'saved_text'             => __( 'Note saved successfully!', 'prime-mover' ),
+                'error_text'             => __( 'Failed to save note.', 'prime-mover' ),
+                'nonce'                  => $this->getSystemFunctions()->primeMoverCreateNonce('prime_mover_notes_nonce'),
             ])
         );
     }
 
+    /**
+     * Get plugins logo as defined in Freemius
+     * @return string
+     */
+    public function getPluginsLogo()
+    {
+        $plugins_url = $this->getSystemInitialization()->getPrimeMoverPluginUrl();
+        if (!$plugins_url) {
+            return '';    
+        }
+        
+        $logo = $plugins_url . '/vendor/freemius/assets/img/prime-mover.jpg';        
+        return $logo;
+    }
+    
     /**
      * Get create export URL
      * @param number $blog_id
@@ -376,38 +624,68 @@ class PrimeMoverBackupMenus
     }
     
     /**
-     * Add new backup markup
+     * Add new backup markup OR schedule backup settings button
      * @param number $blog_id
+     * @param string $mode
      * @return string
      */
-    protected function getAddNewBackupMarkup($blog_id = 0)
+    protected function getAddNewBackupMarkup($blog_id = 0, $mode = 'native')
     {
         $enabled = false;
-        $blog_id = (int) $blog_id;
-        if (is_multisite() && ! $blog_id ) {
+        $blog_id = (int) $blog_id;        
+        $modes = [
+            'native' =>
+                [
+                    'note' => esc_html__('Click to create new backup for this site.', 'prime-mover'),
+                    'url' => $this->getCreateExportUrl($blog_id),
+                    'class' => "page-title-action",
+                    'linktext' => esc_html__('Create new package', 'prime-mover')
+                ],
+            
+            'automaticbackup' =>
+                [
+                    'note' => esc_html__('Click to configure automatic backup settings for this site.', 'prime-mover'),
+                    'url' => esc_url($this->getSystemFunctions()->getScheduledBackupSettingsUrl($blog_id)),
+                    'class' => "page-title-action",
+                    'linktext' => esc_html__('Scheduled backup settings', 'prime-mover')
+                ],
+            
+            'eventviewer' =>
+            [
+                'note' => esc_html__('Click to check automatic backup events for this site.', 'prime-mover'),
+                'url' => esc_url($this->getSystemFunctions()->getEventViewerUrl($blog_id)),
+                'class' => "page-title-action",
+                'linktext' => esc_html__('Check Event viewer', 'prime-mover')
+            ]
+        ];        
+        
+        if (is_multisite() && !$blog_id) {
  
-            $url = '#';
-            $note = sprintf(esc_html__('You are not on a valid blog ID, you cannot create backups. Please enter blog ID.', 'prime-mover'), $blog_id);
+            $url = '#';            
+            $note = esc_html__('You are not on a valid blog ID, you cannot create backups. Please enter blog ID.', 'prime-mover');
             $class = "page-title-action button disabled prime-mover-autoexport-disabled";
             
-        } elseif (is_multisite() && ! get_blogaddress_by_id($blog_id)) {
+        } elseif (is_multisite() && !get_blogaddress_by_id($blog_id)) {
             
             $url = '#';
+            /* translators: %d: Subsite numerical blog ID value */
             $note = sprintf(esc_html__('Subsite with blog ID: %d does not exist, please create the subsite first.', 'prime-mover'), $blog_id);
             $class = "page-title-action button disabled prime-mover-autoexport-disabled";
             
         } else {
             $enabled = true;
-            $note = esc_html__('Click to create new backup for this site.', 'prime-mover');
-            $url = $this->getCreateExportUrl($blog_id);
-            $class = "page-title-action";
-            
+            $note = $modes[$mode]['note'];
+            $url = $modes[$mode]['url'];
+            $class = $modes[$mode]['class'];
         }
         
-        $link_text = esc_html__('Create new package', 'prime-mover');
+        $link_text = $modes[$mode]['linktext'];        
         $addnewbackup_button = [$note, $url, $class, $link_text];        
         $original_button_markup = $addnewbackup_button;
-        list($note, $url, $class, $link_text) = apply_filters('prime_mover_addnew_backupmenu', $addnewbackup_button, $blog_id, $enabled, $original_button_markup);
+        
+        if ('native' === $mode) {
+            list($note, $url, $class, $link_text) = apply_filters('prime_mover_addnew_backupmenu', $addnewbackup_button, $blog_id, $enabled, $original_button_markup);
+        }        
         
         return '<a title="' . $note . '" href="' . $url . '" class="' . $class . '">' . $link_text . '</a>';
     }
@@ -424,7 +702,7 @@ class PrimeMoverBackupMenus
         
         $testListTable = $this->getBackupsMenuListTableInstance();
         $testListTable->initHooks();
-        $testListTable->prepare_items();       
+        $testListTable->prepare_items();
         
         $blog_id = $this->getBlogIdUnderQuery();
         $blogexport_path = $this->getSystemFunctions()->getExportPathOfThisSubsite($blog_id);
@@ -433,47 +711,78 @@ class PrimeMoverBackupMenus
         if ($blog_id && $this->getBackupUtilities()->blogIsUsable($blog_id) && $blogexport_path && wp_mkdir_p($blogexport_path)) {
             $export_path_exist = true;
         }
+        if ($export_path_exist) {
+            $this->getSystemInitialization()->camouflageFolders($blogexport_path);
+        }
         ?>
       <div class="wrap prime-mover-backup-menu-wrap">
-         <h1 class="wp-heading-inline"><?php echo apply_filters('prime_mover_filter_backuppage_heading', esc_html__('Prime Mover Packages', 'prime-mover'), $blog_id);?></h1>
-         <?php echo $this->getAddNewBackupMarkup($blog_id); ?>
+         <h1 class="wp-heading-inline"><?php echo esc_html(apply_filters('prime_mover_filter_backuppage_heading', esc_html__('Prime Mover Package Manager', 'prime-mover'), $blog_id));?></h1>
+         
+         <p class="edit-site-actions prime-mover-edit-site-actions">
+             <?php
+             if (!$this->getSystemInitialization()->getRootBackupDirUnwritable($blog_id)) {
+                 echo wp_kses_post($this->getAddNewBackupMarkup($blog_id, 'native')); 
+             }                 
+             ?>  
+             <?php echo wp_kses_post($this->getAddNewBackupMarkup($blog_id, 'automaticbackup')); ?>
+             <?php echo wp_kses_post($this->getAddNewBackupMarkup($blog_id, 'eventviewer')); ?>      
+         </p>
+         
          <?php 
          if ($this->getBackupUtilities()->blogIsUsable($blog_id)) {
          ?>
-             <p class="edit-site-actions prime-mover-edit-site-actions"><a href="<?php echo esc_url(get_site_url($blog_id)); ?>"><?php esc_html_e('Visit Site', 'prime-mover');?></a> | 
-             <a href="<?php echo $this->getCreateExportUrl($blog_id, true); ?>"><?php esc_html_e('Migration Tools', 'prime-mover'); ?></a> |
-             <a class="prime-mover-external-link" target="_blank" href="https://codexonics.com/prime_mover/prime-mover/how-to-restore-large-packages-with-prime-mover-free-version/">
+             <p class="edit-site-actions prime-mover-edit-site-actions"><a href="<?php echo esc_url($this->getSystemFunctions()->getPublicSiteUrl($blog_id)); ?>"><?php esc_html_e('Visit Site', 'prime-mover');?></a> | 
+             <a href="<?php echo esc_url($this->getCreateExportUrl($blog_id, true)); ?>"><?php esc_html_e('Migration Tools', 'prime-mover'); ?></a> |
+             <a class="prime-mover-external-link" target="_blank" href="<?php echo esc_url(CODEXONICS_PACKAGE_MANAGER_RESTORE_GUIDE); ?>">
              <?php esc_html_e('Restore Guide', 'prime-mover'); ?></a>
              </p>
          <?php 
          }
          ?>         
-        <div id="icon-users" class="icon32"><br/></div>        
-        <div class="prime-mover-backupmenu-notes-div">
+        <div id="icon-users" class="icon32"><br/></div>     
+        <?php do_action('prime_mover_package_manager_notices', $blog_id); ?>   
+        <div class="prime-mover-backupmenu-notes-div">        
             <p>
-                <?php printf(esc_html__('This page shows all the packages controlled by %s', 'prime-mover'), '<strong>' . PRIME_MOVER_PLUGIN_CODENAME . '</strong>');?>.
+                <?php                
+                printf(
+                    wp_kses(
+                        /* translators: %s: Formatted plugin title codename string */
+                        __( 'This page shows all the packages controlled by %s.', 'prime-mover' ),
+                        [ 'strong' => [] ]
+                    ), 
+                    '<strong>' . esc_html(PRIME_MOVER_PLUGIN_CODENAME) . '</strong>'
+                ); ?>
                 <?php if ($export_path_exist) { ?> 
                 <?php esc_html_e('This is the current site package path:', 'prime-mover'); ?> 
                 <tt>
-                <code title="<?php esc_attr_e('You can manually add or upload Prime Mover package zip in this path via SFTP.', 'prime-mover');?>"><?php echo $blogexport_path; ?></code></tt>
+                <code title="<?php esc_attr_e('You can manually add or upload Prime Mover package zip in this path via SFTP.', 'prime-mover');?>"><?php echo esc_html($blogexport_path); ?></code></tt>
                 <?php } ?>
             </p> 
         </div>
         
-        <!-- Forms are NOT created automatically, so you need to wrap the table in one to use features like bulk actions -->
+       <!-- Forms are NOT created automatically, so you need to wrap the table in one to use features like bulk actions -->
+        <?php
+        /* phpcs:disable WordPress.Security.NonceVerification.Recommended */
+        ?>
+        <?php 
+        $page_slug = isset( $_REQUEST['page'] ) ? sanitize_text_field( wp_unslash( $_REQUEST['page'] ) ) : '';
+        ?>
         <form id="prime_mover_backups-filter" method="get">
             <?php $this->getUserConfirmationDialog(); ?>
             <?php $this->getUserConfirmationFreeRestoreDialog(); ?>
             <?php do_action('prime_mover_dosomething_freerestore_form'); ?>
             <!-- For plugins, we also need to ensure that the form posts back to our current page -->
-            <input type="hidden" name="page" value="<?php esc_attr_e($_REQUEST['page']) ?>" />
-            <input type="hidden" name="prime-mover-blog-id-menu" value="<?php esc_attr_e($this->getBlogIdUnderQuery())?>" />
+            <input type="hidden" name="page" value="<?php echo esc_attr( $page_slug ); ?>" />            
+            <input type="hidden" name="prime-mover-blog-id-menu" value="<?php echo esc_attr($this->getBlogIdUnderQuery()); ?>" />
             <!-- Now we can render the completed list table -->
             <?php $testListTable->display() ?>
-        </form>         
+        </form>
+        <?php 
+        /* phpcs:enable WordPress.Security.NonceVerification.Recommended */
+        ?>                   
       </div>       
     <?php
-    }
+    }    
     
     /**
      * Get user confirmation dialog when deleting backups
@@ -499,7 +808,7 @@ class PrimeMoverBackupMenus
         ?>
        <div style="display:none;" id="js-prime-mover-confirm-backups-free-restore" title="<?php esc_attr_e('Warning!', 'prime-mover')?>"> 
 			<h3><?php esc_html_e('Are you sure you want restore this package?', 'prime-mover');?></h3>  
-			<p><span><?php echo $text; ?></span></p>	  	
+			<p><span><?php echo wp_kses_post($text); ?></span></p>	  	
         </div>
     <?php      
     }
@@ -508,12 +817,13 @@ class PrimeMoverBackupMenus
      * Get blog ID under query in the backups menu list table
      * This will always return "1" in single-site
      * In multisite, may differ depending on what blog is queried.
-     * @return number
+     * @param boolean $sites_check
+     * @return NULL|mixed|number
      */
-    protected function getBlogIdUnderQuery()
+    public function getBlogIdUnderQuery($sites_check = true)
     {
         if (is_multisite()) {
-            return $this->getCanonicalSiteInMultisite();
+            return $this->getCanonicalSiteInMultisite($sites_check);
             
         } else {
             return 1;
@@ -531,9 +841,10 @@ class PrimeMoverBackupMenus
     
     /**
      * Get canonical site in multisite
+     * @param boolean $sites_check
      * @return NULL|mixed
      */
-    private function getCanonicalSiteInMultisite()
+    private function getCanonicalSiteInMultisite($sites_check = true)
     {
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
             return null;
@@ -546,6 +857,10 @@ class PrimeMoverBackupMenus
         
         if ( ! empty($queried['prime-mover-select-blog-to-query'] ) ) {
             return $queried['prime-mover-select-blog-to-query'];    
+        }
+        
+        if (!$sites_check) {
+            return null;    
         }
         
         $sites_with_backups = $this->getSitesWithBackups();

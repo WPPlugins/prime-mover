@@ -25,6 +25,7 @@ if (! defined('ABSPATH')) {
 class PrimeMoverUsers
 {    
     
+    private $plugin_user_metas;
     private $user_utilities;
     private $is_exporting_user;
     private $left_off;
@@ -129,8 +130,189 @@ class PrimeMoverUsers
         add_action('prime_mover_after_user_export', [$this, 'writeSpecialUserMetasToJson'], 10, 1);  
         
         add_action('prime_mover_before_db_processing', [$this, 'backupOriginalUserRole'], 99);
+        add_filter('prime_mover_validate_thirdpartyuser_processing', [$this, 'maybeRequisitesNotMeetForAdjustment'], 10, 3);
+        add_filter('prime_mover_process_userid_adjustment_db', [$this, 'dBCustomerUserIdsHelper'], 10, 13); 
+        
+        add_filter('prime_mover_filter_config_after_diff_check', [ $this, 'handleUserDifferences'], 99, 2);
+        add_filter('prime_mover_get_real_email_from_package', [$this, 'maybeGetRealEmailIfSanitized'], 10, 1);
     }   
+    
+    /**
+     * Get real email version of the sanitized package user email
+     * @param string $package_user_email
+     * @return string
+     */
+    public function maybeGetRealEmailIfSanitized($package_user_email = '')
+    {
+        return $this->getUserUtilities()->getUserFunctions()->maybeGetRealEmailIfSanitized($package_user_email);
+    }
+    
+    /**
+     * Handle user differences
+     * @param array $import_data
+     * @param number $blog_id
+     * @return array
+     */
+    public function handleUserDifferences(array $import_data = [], $blog_id = 0)
+    {
+        $bailout = apply_filters('prime_mover_maybe_bailout_user_diff_check', false, $import_data, $blog_id);
+        if ($bailout) {
+            return $import_data;
+        }
+        
+        if (!function_exists('wp_is_large_user_count')) {
+            return $import_data;
+        }
+        
+        $do_user_diff_check = !wp_is_large_user_count();
+        if (!$do_user_diff_check) {
+            return $import_data;
+        }
+        
+        if (is_multisite() && false === $this->getSystemFunctions()->isFreshMultisiteMainSite($blog_id)) {
+            return $import_data;
+        }
+        
+        $package_first_user = $this->getUserUtilities()->getPackageFirstUser($import_data);
+        if (!is_array($package_first_user)) {
+            return $import_data;
+        }
+        
+        $diff_array = [];
+        list($package_user_id, $package_user_email) = $package_first_user;
+        $package_user_id = (int)$package_user_id;
+        if (!$package_user_id || !is_string($package_user_email)) {
+            return $import_data;
+        }
+        
+        $package_user_email = trim($package_user_email);
+        if (!$package_user_email) {
+            return $import_data;
+        }
+        
+        $current_user = wp_get_current_user();
+        if (!isset($current_user->ID) || !isset($current_user->user_email)) {
+            return $import_data;
+        }
+        
+        $current_user_email = $current_user->user_email;
+        $current_user_id = $current_user->ID;
+        $current_user_id = (int)$current_user_id;
+        if (!$current_user_id) {
+            return $import_data;
+        }
+        
+        $same_email = false;
+        $same_user_id = false;
+        
+        if ($current_user_email === $package_user_email) {
+            $same_email = true;
+        }
+              
+        if (false === $same_email) {
+            $package_user_email = apply_filters('prime_mover_get_real_email_from_package', $package_user_email);
+        }
+        
+        if (false === $same_email && $current_user_email === $package_user_email) {
+            $same_email = true;
+        }
 
+        if ($current_user_id === $package_user_id) {
+            $same_user_id = true;
+        }
+        
+        $users_of_blog = count_users();   
+        if (!isset($users_of_blog['total_users'])) {
+            return $import_data;
+        }
+        
+        $total = $users_of_blog['total_users'];
+        $total = (int)$total;
+        
+        if ($same_email && $same_user_id && 1 === $total) {
+            return $import_data;
+        }
+        
+        if (!$same_email && 1 === $current_user_id && $package_user_id > 1 && 1 === $total) {
+            return $import_data;
+        } 
+        
+        if ($same_email) {
+            if ($same_user_id && $total > 1) {
+                $diff_array = $this->returnUserDiff($package_user_email, false);
+            } elseif (1 === $package_user_id) {
+                $diff_array = $this->returnUserDiff($package_user_email, true);
+            } else {
+                $diff_array = $this->returnUserDiff('', true);
+            }           
+        }
+        
+        if (!$same_email) {
+            if (1 === $package_user_id) {
+                $diff_array = $this->returnUserDiff($package_user_email, true);
+            } else {
+                $diff_array = $this->returnUserDiff($current_user_email, true);
+            }
+        }
+        
+        if (!empty($diff_array)) {   
+            $import_data['diff']['users'] = $diff_array;
+        }        
+        
+        return $import_data;
+    }
+    
+    /**
+     * Return user diff
+     * @param string $email
+     * @param boolean $blank_site
+     * @return array
+     */
+    protected function returnUserDiff($email = '', $blank_site = true)
+    {
+        $diff_array = [];
+        $diff_array['recommended_email'] = $email;
+        $diff_array['blank_site'] = $blank_site;
+        
+        return $diff_array;
+    }
+    
+    /**
+     * Check requisites for user third party adjustment
+     * @param array $ret
+     * @param number $blogid_to_import
+     * @param string $target_plugin
+     * @return string|boolean
+     */
+    public function maybeRequisitesNotMeetForAdjustment($ret = [], $blogid_to_import = 0, $target_plugin = '')
+    {
+        return $this->getUserUtilities()->getUserFunctions()->getUserQueries()->maybeRequisitesNotMeetForAdjustment($ret, $blogid_to_import, $target_plugin);
+    }
+
+    /**
+     * User ID adjustment filter callback
+     * @param array $ret
+     * @param string $table
+     * @param number $blogid_to_import
+     * @param string $leftoff_identifier
+     * @param string $primary_index
+     * @param string $column_strings
+     * @param string $update_variable
+     * @param string $progress_identifier
+     * @param number $start_time
+     * @param boolean $last_processor
+     * @param string $handle_unique_constraint
+     * @param array $non_user_adjustment
+     * @param array $filter_clause
+     * @return array|boolean
+     */
+    public function dBCustomerUserIdsHelper($ret = [], $table = '', $blogid_to_import = 0, $leftoff_identifier = '', $primary_index = '', $column_strings = '',
+        $update_variable = '', $progress_identifier = '', $start_time = 0, $last_processor = false, $handle_unique_constraint = '', $non_user_adjustment = [], $filter_clause = [])
+    {        
+        return $this->getUserUtilities()->getUserFunctions()->getUserQueries()->dBCustomerUserIdsHelper($ret, $table, $blogid_to_import, $leftoff_identifier, $primary_index, $column_strings,
+            $update_variable, $progress_identifier, $start_time, $last_processor, $handle_unique_constraint, $non_user_adjustment, $filter_clause);
+    }
+    
     /**
      * Backup original user role for emergencry restoration purposes.
      */
@@ -143,12 +325,12 @@ class PrimeMoverUsers
             return;
         }        
         
-        $current_user_id = get_current_user_id();
+        $current_user_id = $this->getSystemInitialization()->getCurrentUserId();
         $db_prefix = $this->getSystemFunctions()->getDbPrefixOfSite(1);
         $current_role_option = $db_prefix . 'user_roles';
-        $option_value = $this->getSystemFunctions()->getOption($current_role_option);
         
-        update_user_meta($current_user_id, $this->getSystemInitialization()->getDefaultUserRole(), $option_value);
+        $option_value = $this->getSystemFunctions()->getOption($current_role_option, false, '', true, true);      
+        do_action('prime_mover_update_user_meta', $current_user_id, $this->getSystemInitialization()->getDefaultUserRole(), $option_value); 
     }
     
     /**
@@ -175,7 +357,8 @@ class PrimeMoverUsers
             return $user_meta;
         }
         
-        list($target_cap_prefix, $target_level_prefix) = $target;   
+        list($target_cap_prefix, $target_level_prefix) = $target;  
+        $fallback_keys = $this->getSystemInitialization()->getExcludedMetaKeyOnExportImport();
         foreach(array_keys($user_meta) as $key) {
             if (!isset($user_meta[$key][0])) {
                 continue;
@@ -198,9 +381,13 @@ class PrimeMoverUsers
                 }
             }
             
-            if (primeMoverIsShaString($key) && is_serialized($user_meta[$key][0])) {
+            if (prime_mover_is_sha_string($key) && is_serialized($user_meta[$key][0])) {
                 unset($user_meta[$key]);
             }  
+            
+            if (in_array($key, $fallback_keys)) {
+                unset($user_meta[$key]);
+            }
         } 
         
         return $user_meta;
@@ -219,7 +406,7 @@ class PrimeMoverUsers
             return $excluded;
         }
         
-        global $wpdb;
+        $wpdb = $this->getSystemInitialization()->getWpdB();
         if ($processed_meta_key === $wpdb->base_prefix . 'capabilities' || $processed_meta_key === $wpdb->base_prefix . 'user_level') {
             $excluded[] = $processed_meta_key;
         }       
@@ -239,7 +426,7 @@ class PrimeMoverUsers
             return $all_tables;
         }
         
-        global $wpdb;
+        $wpdb = $this->getSystemInitialization()->getWpdB();
         $users_table = $wpdb->users;
         
         $key = array_search($users_table, $all_tables);
@@ -379,7 +566,11 @@ class PrimeMoverUsers
                 do_action('prime_mover_log_processed_events', "$retry_timeout seconds time out on prefix fix." , $blog_id, 'import', __FUNCTION__, $this);
                 return $this->doOtherMetaPrefixRetry($ret, $retry_params, $affected, $user_meta_prefix_processed);
             }
-            
+            if (is_array($meta_key) || is_object($meta_key)) {
+                unset($affected[$k]);
+                $user_meta_prefix_processed++;
+                continue;
+            }
             $existing = get_user_meta($user_id, $meta_key, true);
             if ( ! $existing) {
                 unset($affected[$k]);
@@ -393,8 +584,8 @@ class PrimeMoverUsers
                 continue;
             }
             
-            $new_meta_key = $current_prefix . $prefix_free;
-            update_user_meta($user_id, $new_meta_key, $existing);
+            $new_meta_key = $current_prefix . $prefix_free;            
+            do_action('prime_mover_update_user_meta', $user_id, $new_meta_key, $existing);
             
             delete_user_meta($user_id, $meta_key);
             unset($affected[$k]);
@@ -567,16 +758,11 @@ class PrimeMoverUsers
       
         list($target_cap_prefix, $target_level_prefix) = $target;         
         if ($this->getSystemAuthorization()->isPrimeMoverUser($user_id)) {
-            $this->getUserUtilities()->getUserFunctions()->deleteCapUserMetas($user_id, $target_cap_prefix, $target_level_prefix);
+            $this->getUserUtilities()->getUserFunctions()->maybeAddUserToBlog($user_id, $target_cap_prefix, $target_level_prefix, $blog_id, $current_cap_prefix, $current_level_prefix);
             return $ret;
         }
         
-        $new_cap = get_user_meta($user_id, $target_cap_prefix, true);
-        $new_user_level = get_user_meta($user_id, $target_level_prefix, true);        
-      
-        $this->getUserUtilities()->getUserFunctions()->updateCapUserMetas($user_id, $current_cap_prefix, $new_cap, $current_level_prefix, $new_user_level);
-        $this->getUserUtilities()->getUserFunctions()->deleteCapUserMetas($user_id, $target_cap_prefix, $target_level_prefix);
-        
+        $this->getUserUtilities()->getUserFunctions()->updateUserRoleToTargetSite($user_id, $target_cap_prefix, $target_level_prefix, $current_cap_prefix, $current_level_prefix); 
         return $ret;
     }
     
@@ -735,9 +921,11 @@ class PrimeMoverUsers
         
         $users_export_progress = '';
         if ($users_exported) {
+            /* translators: %d: Users exported */
             $users_export_progress = sprintf(esc_html__('%d completed', 'prime-mover'), $users_exported);            
         }
         
+        /* translators: %s: Users export progress */
         $this->getProgressHandlers()->updateTrackerProgress(sprintf(esc_html__('Exporting users.. %s', 'prime-mover'), $users_export_progress), 'export' );
         $left_off = 0;
         if (isset($ret['users_export_leftoff'])) {
@@ -764,6 +952,7 @@ class PrimeMoverUsers
                 $ret['users_export_query_offset'] = $offset;       
                 $ret['users_export_leftoff'] = $left_off;
                 
+                $ret = $this->getSystemInitialization()->maybeAutomaticBackupTimeout($ret);
                 return $ret;                
             }            
         }
@@ -882,7 +1071,7 @@ class PrimeMoverUsers
         $user_export_filepath = $this->getUserUtilities()->returnPathToUserExportFile($tmp_folderpath);
         $count = 0;
         foreach ($site_users as $user) {            
-            $result = $this->getUserUtilities()->writeUserToJson($user->data, $user_export_filepath, $ret, $blog_id);
+            $result = $this->getUserUtilities()->writeUserToJson(apply_filters('prime_mover_filter_user_exported_object', $user->data, $blog_id), $user_export_filepath, $ret, $blog_id);
             if ($result !== false) {
                 $count++;
             }

@@ -106,13 +106,16 @@ class PrimeMoverElementorCompat
         $this->getSystemFunctions()->switchToBlog($blogid_to_import); 
         $elementor_instance = $this->getElementorInstance();
         if (!is_object($elementor_instance)) {
+            $this->getSystemFunctions()->restoreCurrentBlog(); 
            return; 
         }
         $elementor_files_manager = $this->getElementorFilesManager($elementor_instance);
         if (!is_object($elementor_instance)) {
+            $this->getSystemFunctions()->restoreCurrentBlog(); 
             return;
         }
         if (!method_exists($elementor_files_manager, 'clear_cache')) {
+            $this->getSystemFunctions()->restoreCurrentBlog(); 
             return;
         }
                    
@@ -123,7 +126,7 @@ class PrimeMoverElementorCompat
     
     /**
      * Get Elementor instance if activated
-     * @return \Elementor\Plugin|NULL
+     * @return object
      */
     protected function getElementorInstance()
     {
@@ -134,11 +137,16 @@ class PrimeMoverElementorCompat
         if (!$this->getSystemFunctions()->isPluginActive($this->getElementorPlugin())) {            
             return null;
         }         
-       
-        if (!class_exists('\Elementor\Plugin')) {
-            require_once(PRIME_MOVER_PLUGIN_CORE_PATH . $this->getElementorPlugin());           
+        $elementor = PRIME_MOVER_PLUGIN_CORE_PATH . $this->getElementorPlugin();
+        if (!$this->getSystemFunctions()->nonCachedFileExists($elementor, true)) {
+            return null;
         }
-        
+        if (!class_exists('\Elementor\Plugin')) {
+            require_once($elementor);           
+        }
+        if (!class_exists('\Elementor\Plugin')) {
+            return null;
+        }
         $instance = \Elementor\Plugin::instance();
         if (is_object($instance)) {
             $instance->init();

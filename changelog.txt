@@ -2,6 +2,473 @@
 
 **This is a list detailing changes for all Prime Mover releases.**
 
+= 2.2.1 =
+
+* Feature: Added support for exporting inactive installed plugins.
+* Feature: Added support for exporting inactive installed themes.
+* Compatibility: Exclude plugins that include super-large backup storage files.
+* Compatibility: Exclude super-large backup folders from migrations created by third-party sources.
+* Compatibility: Exclude known super-large file extensions of popular backup plugins.
+* Security: Hardened code execution safety against a potential Zip Slip vulnerability. (Credit: Sarvar Eshboyev)
+* Security: Resolved an unauthorized directory deletion issue involving the WPRIME folder. (Credit: Sarvar Eshboyev)
+* Security: Resolved XSS issues on the package manager page. (Credit: Sarvar Eshboyev)
+* Fixed: Added containment rules on directory and file deletions.
+
+= 2.2.0 =
+
+* Performance: Improve overall export and restore log performance by reducing file sizes.
+* Deprecated: Remove PRIME_MOVER_PLUGIN_MANAGER_LOG constant and primeMoverMaybeEnablePluginManagerLog() for better security/performance.
+* Compatibility: Fixed high-severity issues reported by Plugin Check.
+* Fixed: translation mechanism errors in some files.
+* Fixed: Outdated clipboard JS library.
+* Fixed: Issues with fonts and resources rendering in CORS.
+* Fixed: Refactored restore query handling for better performance and security.
+* Fixed: Updated Freemius SDK library to the latest version.
+* Compatibility: Moved the Freemius library to the vendors directory for better compliance with guidelines.
+* Usability: Reduce the plugin's total zip file size to make it easier to use in limited shared environments.
+* Security: Fixed remaining unescaped outputs in direct plugin HTML.
+* Compatibility: Bump the minimum supported WordPress version to 5.2.
+* Compatibility: Tested for compatibility with WordPress 7.1 release. 
+
+= 2.1.6 =
+
+* Compatibility: Better compatibility with multisite parallel import and restore. 
+* Fixed: Uncaught TypeError mysqli_num_rows(): Argument #1 ($result) must be of type mysqli_result during search replace. 
+* Fixed: Missing or corrupted Freemius data after simultaneous restore.
+
+= 2.1.5 =
+
+* Fixed: Interrupted copying of backups to the custom directory on resource-limited servers.  
+* Fixed: Runtime error during differential restore when data contains double quotes. 
+
+= 2.1.4 =
+
+* Fixed: Refactored Freemius integration code for stability.
+* Fixed: Updated to the latest Freemius SDK.
+* Fixed: Site restored with debugging package; switches images to the http:// protocol in the SSL environment.
+* Fixed: Potential performance issues upon plugin activation affecting customized multisites.
+* Fixed: Outdated Freemius pricing app library.
+
+= 2.1.3 =
+
+* Fixed: Edge case fatal error when activating or deactivating a license on the Freemius account page with specialized themes.
+* Fixed: Update MySQLdump library for compatibility with PHP 8.5.
+* Fixed: General compatibility fixes with PHP 8.5.
+* Fixed: Removed outdated, deprecated code.
+* Fixed: Removed the use of PHP shell functions.
+* Fixed: Updated Dropbox library for PHP 8.5 compatibility.
+* Fixed: Tested for compatibility with WordPress 7.0.
+
+= 2.1.2 =
+
+* Fixed: Stray core multisite tables inside the subsite database could corrupt restoration.
+* Fixed: Runtime errors associated with WP_FileSystem not being initialized.
+* Fixed: Insufficient memory error during the user import process when processing non-existing post authors.
+* Fixed: Handle remaining incorrect permissions that can cause export and import errors.
+* Fixed: Handle PHP notices when the open_basedir directive is enabled.
+* Fixed: Handle PHP notices caused by legacy code with new dependency checks added in WP 6.9.1.
+
+= 2.1.1 =
+
+* Fixed: Incompatibility issues with third-party salt implementation.  
+* Fixed: Runtime error when activating plugins during import.
+* Fixed: Insufficient memory errors during the search and replace process.
+* Fixed: Improved restore performance by reducing the search-and-replace batch size.
+* Fixed: Database export timeouts on servers with minimal resources.
+* Fixed: Updated the Freemius SDK to version 2.13.0.
+* Fixed: Updated the Freemius pricing page library to the latest version 1.3.0.
+* Compatibility: Tested with WordPress 6.9 release.
+
+= 2.1.0 =
+
+* Fixed: Deprecated notices in the PHP 8.4 latest version.
+* Fixed: Outdated libraries to work in PHP 8.4.
+* Fixed: Updated all third-party libraries to work from PHP 5.6 to PHP 8.4.
+* Fixed: Updated the Freemius SDK to version 2.12.2.
+
+= 2.0.9 =
+
+* Fixed: Added support for page builders using base64 encoded data.
+* Fixed: Compatibility issues with the preview domains setup.
+
+= 2.0.8 =
+
+* Usability: Block activation on WordPress sites using SQLite databases.
+* Fixed: Excluding Windows thumbs.db from export/import to prevent file permission issues.
+* Fixed: Multisite core global tables exported in single-site export.
+* Fixed: Exclude other site database tables in shared database export situation for single sites.
+* Fixed: Overwriting of database tables in WordPress sites sharing the same database.
+* Fixed: Updated the Freemius SDK to the latest version 2.12.1.
+* Fixed: Unidentified packages due to spaces in file names.
+* Fixed: Auto-exclude Advanced WordPress reset plugin to multisite import.
+
+= 2.0.7 =
+
+* Fixed: Malformed domain name due to edge case double search replace.
+* Feature: Added user difference check when migrating site to multisite main site.
+* Fixed: Removed cron jobs when the plugin is uninstalled.
+
+= 2.0.6 =
+
+* Feature: Support was added to exclude database tables from export.
+* Usability: Added missing features tutorials.
+* Fixed: The white-labelled license upgrade page goes to a non-existent page.
+* Fixed: The user was presented with an upgrade instead of activating the license buttons.
+* Usability: Improved labeling of subsite action buttons based on plan subscription status.
+* Usability: Improved handling of upgrade buttons.
+* Updated Freemius SDK to the latest version.
+
+= 2.0.5 =
+
+* Fixed: Controls were added for the outdated Prime Mover plugin manager script in the mu-plugins directory.
+* Fixed: Unable to download package in Docker-based WordPress installations.
+* Fixed: Search and replace issues with similar subdirectory path installations.
+* Fixed: Freemius safe mode after import.
+* Fixed: After import, search and replace issues with broken external WordPress site URL.
+* Compatibility: Tested for WordPress 6.8 release.
+* Usability: Added tutorial to download packages in different ways.
+
+= 2.0.4 =
+
+* Fixed: Data was missing on import due to a large extended insert in the database restore.
+* Updated Freemius SDK to the latest version.
+
+= 2.0.3 =
+
+* Fixed: Preserve user IDs from the source site to the target site if possible.
+* Fixed: Runtime error on database / dB + media restore only, with a difference due to double-quoting table names.
+* Usability: Warn installation of mismatched user administrators and sites with existing content. 
+* Tested: Compatibility with the latest PHP 8.4.
+* Fixed: Updated Freemius SDK to version 2.10.1.
+
+= 2.0.2 =
+
+* Fixed: Slow export and restore on capable servers.
+* Usability: Turn on turbo mode by default.
+* Feature: Allow users to adjust non 'user_id' columns containing user IDs during export and restore.
+
+= 2.0.1 =
+
+* Fixed: Unable to restore tables due to duplicate foreign key index.
+* Fixed: Show upgrade prices in annual for clarity.
+* Fixed: Broken logo icon in upgrade page.
+* Fixed: Support for auto-adjusting user ID columns primary keys on restore.
+
+= 2.0.0 =
+
+* Feature: Support for automated and scheduled backups.
+* Compatibility: Tested for WordPress 6.7 compatibility.
+* Fixed: Updated Freemius SDK library to latest version 2.9.0.
+* Fixed: Google Drive API session is not global when already connected.
+* Fixed: Issues with parallel exports.
+* Fixed: Runtime error when restoring database to unsupported collation type.
+* Fixed: Helpful errors when Prime Mover has issues writing to an archive.
+* Fixed: Runtime errors associated with database tables names containing allowed special characters.
+* Fixed: Runtime error on export if site uses database names with allowed special characters on it.
+* Fixed: Normalize paths for packages for Windows server.
+* Fixed: Missing administrator capabilities when migrating from multisite to single-site.
+* Fixed: Broken migration if site uses relative wp-content URLs.
+* Fixed: Runtime error during migration if site enables WP_DEBUG_DISPLAY + WP_DEBUG mode to true.
+
+= 1.9.9 =
+
+* Fixed: Incompatibility issues with database servers using ANSI_QUOTE SQL mode.
+* Fixed: Unable to rename tables, please check that your database is not empty or these tables exists.
+* Fixed: Removed support for sites that have empty database prefix set.
+* Fixed: Updated Freemius SDK to version 2.7.2.
+* Fixed: Uncaught Exception: Unable to locate placement anchor.
+* Fixed: Added PHP 8.3 as the latest supported PHP version.
+
+= 1.9.8 =
+
+* Fixed: Bug on missing entries on user equivalence data during import.
+* Fixed: Memory limit error on import when max post author ID is an extremely large number.
+* Fixed: Limit readme tags as per guidelines.
+* Fixed: Compatibility issues with newer version of BuddyBoss plugin.
+* Fixed: Edge case issue of missing BuddyPress avatar / member images in uploads directory.
+
+= 1.9.7 =
+
+* Fixed: Fatal error in user import retry process using PHP 8.2.15.
+* Fixed: Auto-adjust user_id columns in database to correct values during import.
+* Fixed: Added settings filter 'prime_mover_custom_user_id_col' to adjust non-default user id columns.
+* Fixed: Infinite loop in third party processor during import process retry.
+* Compatibility: Tested for WordPress 6.5 release.
+
+= 1.9.6 =
+
+* Fixed: Connections using insecure transport are prohibited while require_secure_transport=ON.
+* Fixed: Compatibility issues with Easy Digital Downloads plugin.
+* Fixed: www converted to WP Paths in URLs - search replace issue. 
+* Fixed: Exclude redundant bb-platform-previews by default.
+
+= 1.9.5 =
+
+* Fixed: Updated Freemius SDK to version 2.6.2.
+* Fixed: Compatibility issues with servers that imposed strict rate limiting controls.
+* Fixed: Compatibility issues with Cloudflare WAF controls.
+* Fixed: CPU and high memory usage is limited servers due to high server requests.
+* Feature: Added turbo mode setting to speed up export and restore process.
+
+= 1.9.4 =
+
+* Fixed: Support for themeless page builders.
+* Fixed: Updated Freemius SDK to version 2.6.1.
+* Fixed: Updated all outdated third party libraries.
+* Fixed: Change Gdrive API minimum PHP version to PHP 7.4.
+
+= 1.9.3 =
+
+* Fixed: BuddyPres avatar directory deleted during media import retry. 
+* Fixed: Directory listing in Prime Mover directories (Credits: Dmitrii Ignatyev / Cleantalk Inc.)
+
+= 1.9.2 =
+
+* Fixed: Fatal error caused by removed property use_mysqli in WP 6.4. 
+* Fixed: Compatibility issues with BuddyPress and BuddyBoss plugin.
+* Fixed: Incorrect user IDs of logs after import for these plugins (Relevanssi, WP Fusion, GamiPress and LearnDash).
+* Fixed: Compatibility with WordPress 6.4.
+* Fixed: Runtime error with database restore created using MariaDB Page compression and checksum option.
+* Fixed: Updated Freemius SDK to latest version 2.6.0.
+
+= 1.9.1 =
+
+* Fixed: Updated Freemius SDK to 2.5.12.
+* Fixed: Call to undefined function set_time_limit().
+* Fixed: Missing MO translation files after import.
+
+= 1.9.0 =
+
+* Fixed: Uncaught runtime errors in search and replace process.
+* Fixed: Issues with database export with custom post connections.
+* Fixed: Connection to mysql failed with message: SQLSTATE[HY000] [1042].
+* Fixed: Connection to mysql failed with message: SQLSTATE[HY000] [2002] Connection refused.
+
+= 1.8.9 =
+
+* Fixed: Compatibility issues with new WooCommerce High Performance Orders (HPOS) storage.
+* Compatibility: Tested for compatibility with WordPress 6.3.
+* Usability: Append blog ID to custom generated package file names for blog identification.
+* Fixed: Fatal error on PHP 8+ due to invalid meta key on user import.
+
+= 1.8.8 =
+
+* Fixed: No packages found in package manager when site does not have title.
+* Fixed: Freemius SDK update to 2.5.10.
+
+= 1.8.7 =
+
+* Fixed: Updated Freemius SDK to version 2.5.8.
+* Fixed: Usability issues on remote URL migrate button in package manager.
+* Fixed: Runtime error on exporting database due to customized DB_HOST.
+* Fixed: Compatibility issues with SSL-enabled database servers.
+
+= 1.8.6 =
+
+* Fixed: Conflict loading of jQuery UI style on menus.
+* Fixed: WIP (Work in progress) package appears corrupted in package manager.
+* Fixed: Conflict loading of theme patterns directory during export / restore process.
+
+= 1.8.5 =
+
+* Fixed: Missing anchor on restore guide tutorial.
+* Fixed: Cleanup links on account page.
+* Fixed: Creation of dynamic property SplFixedArray notice in PHP 8.2.
+* Fixed: Added backward compatibility for missing mysqli_stmt_get_result() function in some hosts.
+* Fixed: Updated Freemius SDK to version 2.5.7.
+
+= 1.8.4 =
+
+* Fixed: Missing calls to restore_current_blog() on multisite.
+* Fixed: Yoast SEO fields not saved when Prime Mover is activated.
+* Fixed: Runtime error on user import.
+
+= 1.8.3 =
+
+* Fixed: Basic PHP 8.2 deprecation notices.
+* Fixed: Call to undefined method Freemius_Api_WordPress::RemoteRequest().
+* Fixed: Use MySQLi prepared statements on legacy queries.
+* Fixed: Bug in the Freemius library used to communicate with the API throwing fatal error.
+
+= 1.8.2 =
+
+* Fixed: Fatal error when WP_CONTENT_DIR is not writable.
+* Fixed: Unauthorized error when using remote URL in same domain - single site WordPress subdirectory installations.
+* Fixed: Styling issue on error message.
+* Fixed: Updated Freemius SDK to latest version 2.5.4.
+* Compatibility: Tested and fixed compatibility issues associated with WordPress 6.2.
+
+= 1.8.1 =
+
+* Fixed: Runtime error when phpinfo() function is disabled by host.
+
+= 1.8.0 =
+
+* Feature: Full support of non-writable wp-config.php.
+* Fixed: PHP Warning:  Zend OPcache API is restricted by "restrict_api" configuration directive.
+* Fixed: Unable to create plugin manager script if MU plugins directory is not writable.
+* Fixed: Runtime error on export due to third party plugin conficts.
+* Fixed: Issues with exporting user taxonomies.
+* Fixed: Missing constants on uninstall for non-writable wp-config.php.
+* Fixed: Usability issue on upload misconfiguration error message.
+
+= 1.7.2 =
+
+* Fixed: Compatibility issues with ModSecurity module.
+* Fixed: Unable to activate Prime Mover due to hardcoded home/site URL constants in restricted config file.
+* Fixed: Updated to latest Freemius 2.5.3 SDK.
+* Fixed: Fatal error in Google Drive API when using PHP 5.6/7.0.
+* Fixed: Bumped up PHP version requirement for Google Drive API to PHP 7.1+.
+
+= 1.7.1 =
+
+* Fixed: Deprecation notices and errors in PHP 8.1.
+* Fixed: CORS issue with font assets.
+* Fixed: Remote URL authorization issues with CORS.
+* Fixed: cURL errors in processing HEAD request with PHP 8.0+.
+* Fixed: Argument #1 ($handle) must be passed by reference, value given in PHP 8.0+.
+* Fixed: Updated Freemius SDK to latest version 2.5.2 and compatibility fixes.
+* Fixed: Issues on PRO upgrade workflow from free version.
+* Fixed: Performance issues in remote URL migration feature.
+
+= 1.7.0 =
+
+* Fixed: Migration issues with sites using different database charsets.
+* Fixed: Missing language folders during migration.
+* Fixed: PHP 8.0 errors on MySQLDump class.
+* Fixed: Corrupted migration with non-UTF8 WordPress sites.
+* Fixed: Incorrect database charset used when exporting UTF8 sites.
+* Fixed: Runtime error on theme restore due to file permission issues.
+* Fixed: Runtime error on uploads restore due to permission issues.
+* Fixed: Runtime error on plugins restore due to file permission issues.
+* Fixed: Plugin deactivated when switching to non-permissive theme.
+* Fixed: Stalled import due to incorrect admin capabilities of source site.
+* Fixed: Unhandled WP_Error during plugins restore.
+* Feature: Added force UTF8 database dump feature on non-UTF database sites.
+* Feature: Supported migration from non-UTF8 sites to UTF8 charset.
+* Compatibility: Tested for WordPress 6.1 release.
+
+= 1.6.6 =
+
+* Fixed: Double search replacement caused by relative content URL scheme.
+* Fixed: Compatibility issues with WPCS.IO environment.
+* Fixed: PHP 8.0 runtime error on sprintf search-replace call.
+* Fixed: MySQL errors when dropping tables during restore.
+* Fixed: Non-existing sites error when loading sites in multisite package manager.
+
+= 1.6.5 =
+
+* Fixed: Compatibility issues with Bitnami WordPress virtual machine.
+* Fixed: Canonical upload directory path issues during restore.
+* Fixed: Incomplete migration logs.
+* Fixed: Incorrect plugin paths for adding plugin headers to cache.
+* Fixed: Prime Mover creating wrong export directories during restore.
+* Fixed: Disable heartbeat API only on locked Prime Mover processes.
+* Fixed: Foreign constraint key exceeding 64 character limit.
+
+= 1.6.4 =
+
+* Fixed: Gearbox packages not refreshed when refreshing package manager.
+* Fixed: Packages are not auto-refreshed when changing keys.
+* Fixed: Fatal runtime error when restoring the site when using incompatible WordPress config.
+* Fixed: Compatibility issues with customized wp-config configuration.
+* Fixed: Compatibility issues with Bedrock WordPress stack.
+* Fixed: String offset cast occurred error.
+* Fixed: Updated Freemius SDK to latest version 2.4.5.
+* Fixed: Overwritten import progress tracker due to search replace process.
+* Fixed: Performance issues with redundant logging.
+
+= 1.6.3 =
+
+* Fixed: Search replace issues on domain-mapped sites.
+* Fixed: Incorrect home URL after import.
+* Fixed: Incorrect "Visit site" link in page manager due to differing home and site URL.
+* Fixed: Handling corrupted packages during restore for all modes.
+* Fixed: Edge cases on search and replace.
+* Fixed: Prime Mover directories included in WPRIME archiving.
+* Fixed: Performance issues on search replace due to redundant replaceables.
+* Fixed: Complete package processed as development package on restore.
+
+= 1.6.2 =
+
+* Fixed: PHP errors during migration processes due to cron tasks running.
+* Fixed: Unable to do remote URL request on a single site plan.
+* Fixed: When package is deleted in package manager - remote URL request should return 404.
+* Fixed: Search and replace issue with base64 encoded URLs.
+* Fixed: MySQL errors in third party processing restore code when retrying.
+
+= 1.6.1 =
+
+* Fixed: Glitch in user adjustment during restore.
+* Fixed: Missing database tables during restore due to duplicated constraints.
+* Fixed: Auto-memory limit adjustments on runtime.
+* Fixed: Missing database tables due to incomplete dB restore headers.
+* Fixed: PHP notices during dB restore due to missing SQL variables.
+* Fixed: Missing user in blog during multisite restore.
+* Fixed: dB restore hang due to unhandled max_allowed_packet error. 
+* Fixed: Unable to delete all packages due to third party code conflict.
+* Fixed: PHP notices when deleting backups due to non-existing subsite.
+
+= 1.6.0 =
+
+* Feature: Added settings page in free version.
+* Feature: Added MySQLdump and search-replace batch size setting.
+* Compatibility: Tested for WordPress 6.0 release.
+* Usability: Freemium content update.
+* Usability: Added site health debug info to export site info.
+* Usability: Auto-setup remote auth keys.
+* Fixed: max_allowed_packet db error on import for privileged users.
+* Fixed: Freemius licensing 100-sites limit issue.
+* Fixed: Browser upload issues when package nears 4G in size.
+* Fixed: Incorrect redirects to save permalinks after restore.
+* Fixed: PHP 8.0 errors on search-replace class.
+
+= 1.5.3 =
+
+* Fixed: Runtime error during export caused by unreadable files.
+* Fixed: Runtime error due to outdated WordPress versions.
+
+= 1.5.2 =
+
+* Compatibility: Support for third party plugins user adjustment API.
+* Refactoring: Prime Mover plugin manager script to support API use.
+* Fixed: Deprecation warnings when using PHP 8.0+.
+* Fixed: Runtime error when restoring incomplete objects in PHP 8.0+.
+* Fixed: User taxonomy is not corrected imported.
+
+= 1.5.1 =
+
+* Fixed: Unable to download package when using subdomain for media uploads.
+* Fixed: Incompatibility issues when migrating multilingual sites.
+* Compatibility: Updated support for legacy PHP 5.6.
+
+= 1.5.0 =
+
+* Fixed: Updated Freemius library to latest version 2.4.3.
+* Fixed: Disabled_function - Aborted execution on call of the function shell_exec()
+* Fixed: Search replace issue on source domains that uses custom port number in hostnames.
+
+= 1.4.9 =
+
+* Fixed: Unable to use binary data type as primary index during MySQLDump.
+* Fixed: Disconnected user ids during WooCommerce site migration.
+
+= 1.4.8 =
+
+* Fixed: GuzzleHttp Library conflicts.
+* Fixed: Google API Client Library conflicts.
+* Fixed: Undefined response variable on Google Drive downloader.
+* Fixed: Call to undefied method when Gdrive token expires.
+* Fixed: Expired Gdrive access token disrupts API processes.
+* Fixed: Gdrive API token gets corrupted when changing encryption keys.
+* Fixed: Disconnected WooCommerce orders due to updated users ID.
+* Fixed: Uncaught errors during extraction when filename is too long to copy.
+
+= 1.4.7 =
+
+* Fixed: Unrecognized WPRIME file extension affecting the package download.
+* Compatibility: Tested for WordPress 5.9 release.
+
 = 1.4.6 =
 
 * Fixed: Compatibility issue on servers that don't return content length header response.

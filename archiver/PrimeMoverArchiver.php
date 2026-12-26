@@ -15,6 +15,7 @@ use Codexonics\PrimeMoverFramework\cli\PrimeMoverCLIArchive;
 use Codexonics\PrimeMoverFramework\build\splitbrain\PHPArchive\Tar;
 use Codexonics\PrimeMoverFramework\classes\PrimeMoverUsers;
 use Codexonics\PrimeMoverFramework\utilities\PrimeMoverOpenSSLUtilities;
+use Codexonics\PrimeMoverBridgeIO;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -109,7 +110,7 @@ class PrimeMoverArchiver
         add_filter('prime_mover_is_archive_clean', [$this, 'isArchiveClean'], 10, 2);
         
         add_filter('prime_mover_after_creating_tar_archive', [$this, 'addTarPackageConfiguration'], 10, 2);
-        add_filter('prime_mover_get_tar_package_config_from_file', [$this, 'getTarPackageConfigFromFile'], 10, 3);
+        add_filter('prime_mover_get_tar_package_config_from_file', [$this, 'getTarPackageConfigFromFile'], 10, 4);
         add_filter('prime_mover_close_wprime_archive', [$this, 'closeArchive'], 10, 4);
         
         add_filter('prime_mover_tar_extractor', [$this, 'extractTar'], 10, 10);
@@ -269,7 +270,7 @@ class PrimeMoverArchiver
      * @param number $index
      * @param string $key
      * @param string $iv
-     * @return \splitbrain\PHPArchive\FileInfo|array
+     * @return \Codexonics\PrimeMoverFramework\build\splitbrain\PHPArchive\FileInfo|array
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverArchiver::itReturnsErrorWhenExtractingIncompleteTarData()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverArchiver::itReturnsErrorWhenUnableToOpenTar()
      */
@@ -303,7 +304,7 @@ class PrimeMoverArchiver
      * @param string $tar_path
      * @param number $base_read_offset
      * @param boolean $source_is_url
-     * @return \splitbrain\PHPArchive\Tar
+     * @return \Codexonics\PrimeMoverFramework\build\splitbrain\PHPArchive\Tar
      */
     protected function openTar($tar_path = '', $base_read_offset = 0, $source_is_url = false)
     {
@@ -342,9 +343,10 @@ class PrimeMoverArchiver
      * @param array $config
      * @param string $tar_file
      * @param boolean $source_is_url
+     * @param boolean $encoding_safe
      * @return array
      */
-    public function getTarPackageConfigFromFile($config = [], $tar_file = '', $source_is_url = false)
+    public function getTarPackageConfigFromFile($config = [], $tar_file = '', $source_is_url = false, $encoding_safe = false)
     {
         if (!$tar_file) {
             return $config;
@@ -385,10 +387,15 @@ class PrimeMoverArchiver
             $config['tar_root_folder'], $config['prime_mover_encrypted_signature'])) {
             $valid = true;
         }
-        if ($valid) {
-            return $config;
+        if (!$valid) {
+            return []; 
         }
-        return [];       
+                
+        if ($encoding_safe) {
+            unset($config['site_title']);            
+        } 
+        
+        return $config;              
     }
     
     /**
@@ -437,15 +444,19 @@ class PrimeMoverArchiver
         }
         if (!empty($ret['prime_mover_export_type'])) {
             $config['prime_mover_export_type'] = $this->getSystemChecks()->getSystemFunctions()->generalizeExportTypeBasedOnGiven($ret['prime_mover_export_type']);
-        }
+        }        
+        
         $config['prime_mover_encrypted_signature'] = '';
         if (true === $ret['enable_db_encryption']) {
             $config['prime_mover_encrypted_signature'] = $this->getOpenSSLUtilities()->generateEncryptedSignatureString($ret, $blogid_to_export);
         }
+        $config = apply_filters('prime_mover_define_other_package_configuration', $config, $ret, $blogid_to_export);
         if (count($config) < 7) {
             $ret['error'] = esc_html__('Corrupted package configuration. Aborting.', 'prime-mover');
             return $ret;
         }
+        
+        $this->getSystemChecks()->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;
         $config_written = $wp_filesystem->put_contents($tar_config, json_encode($config));  
         if (!$config_written) {
@@ -454,7 +465,7 @@ class PrimeMoverArchiver
         }
         
         $closed_identifier = wp_normalize_path(trailingslashit($temp_folder_path) . PRIME_MOVER_WPRIME_CLOSED_IDENTIFIER);
-        $wp_filesystem->put_contents($closed_identifier, esc_html__('This is a WPRIME archive created by WordPress Prime Mover Plugin (developer: Codexonics Ltd). This is not designed to be read or extracted by any third party software. Attempting to manually read and write this archive will result in data corruption errors.'));
+        $wp_filesystem->put_contents($closed_identifier, esc_html__('This is a WPRIME archive created by WordPress Prime Mover Plugin (developer: Codexonics Ltd). This is not designed to be read or extracted by any third party software. Attempting to manually read and write this archive will result in data corruption errors.', 'prime-mover'));
         $ret['wprime_readme_path'] = $closed_identifier;
         
         $local_name = trailingslashit(basename($temp_folder_path)) . PRIME_MOVER_WPRIME_CONFIG;
@@ -465,7 +476,7 @@ class PrimeMoverArchiver
      * Create tarball instance
      * @param string $tar_path
      * @param string $mode
-     * @return NULL|\splitbrain\PHPArchive\Tar
+     * @return NULL|\Codexonics\PrimeMoverFramework\build\splitbrain\PHPArchive\Tar
      */
     protected function createTarInstance($tar_path = '', $mode = 'wb')
     {
@@ -527,9 +538,10 @@ class PrimeMoverArchiver
             $ret['error'] = $addresult;
             return $ret;
         }
-        
+
         if (is_array($addresult) && isset($addresult['tar_add_offset'])) {
-            $ret['tar_add_file_offset'] = (int)$addresult['tar_add_offset'];            
+            $ret['tar_add_file_offset'] = (int)$addresult['tar_add_offset'];   
+            $ret = $this->getSystemChecks()->getSystemInitialization()->maybeAutomaticBackupTimeout($ret); 
         }
         
         if (is_array($addresult) && isset($addresult['iv'])) {
@@ -645,11 +657,11 @@ class PrimeMoverArchiver
             $ret['error'] = esc_html__("ERROR: Missing root path - unable to add directory to archive.", 'prime-mover');
             return $ret;
         }
-        $handle = fopen($filelist, 'rb');        
+        $handle = PrimeMoverBridgeIO::call('fopen', $filelist, 'rb');        
         list($list_position, $file_position, $bytes_written, $files_archived, $initialization_vector) = $this->getResumePositions($resume_positions);
         
         if ($list_position) {
-            fseek($handle, $list_position);            
+            PrimeMoverBridgeIO::call('fseek', $handle, $list_position);            
             do_action('prime_mover_log_processed_events', "Starting archiving in resume mode at file list position $list_position", $blog_id, 'export', __FUNCTION__, $this);
         }
         if ($list_position) {
@@ -678,7 +690,8 @@ class PrimeMoverArchiver
             if ($this->maybeExcludeMedia($exporting_mode, $line, $exclusion_rules, $rootpath, $blog_id)) {
                 continue;
             }            
-            $archfilepath = str_replace(untrailingslashit($rootpath), $archive_alias, $line);            
+            $archfilepath = str_replace(untrailingslashit($rootpath), $archive_alias, $line);      
+            $archfilepath = $this->maybeHandleLocalizedLanguageFolders($archfilepath, $archive_alias, $ret, $rootpath, $blog_id);
             $res = $tar->addFile($line, $archfilepath, $start, $file_position, $blog_id, true, $encryption_key, $initialization_vector, $bytes_written);
             
             if ($initialization_vector) {
@@ -689,13 +702,15 @@ class PrimeMoverArchiver
                 $file_position = 0;
             }
             
-            if (is_array($res) && isset($res['tar_add_offset']) && isset($res['iv']) && isset($res['bytes_written'])) { 
+            if (is_array($res) && isset($res['tar_add_offset']) && isset($res['iv']) && isset($res['bytes_written'])) {
                 $file_offset = (int)$res['tar_add_offset'];
                 $bytes_written = (int)$res['bytes_written'];
                 do_action('prime_mover_log_processed_events', "Stopping archiving on $line due to timeout.", $blog_id, 'export', __FUNCTION__, $this);
                 do_action('prime_mover_log_processed_events',"Need to resume on file list position $pos and $line position $file_offset, already processed $bytes_written bytes.", $blog_id, 'export', __FUNCTION__, $this);               
                 
                 $ret['tar_add_dir_offsets'] = ['list_position' => $pos, 'file_position' => $file_offset, 'files_archived' => $files_archived, 'bytes_written' => $bytes_written, 'initialization_vector' => $res['iv']];
+                $ret = $this->getSystemChecks()->getSystemInitialization()->maybeAutomaticBackupTimeout($ret);    
+                
                 return $ret;
             }
             
@@ -713,6 +728,71 @@ class PrimeMoverArchiver
         
         do_action('prime_mover_log_processed_events', "End of file is reach for file list. Closing.", $blog_id, 'export', __FUNCTION__, $this);
         return $ret;
+    }
+
+    /**
+     * Maybe handle localized language folders
+     * @param string $archfilepath
+     * @param string $archive_alias
+     * @param array $ret
+     * @param string $root_path
+     * @param number $source_blogid
+     * @return string|mixed
+     */
+    protected function maybeHandleLocalizedLanguageFolders($archfilepath = '', $archive_alias = '', $ret = [], $root_path = '', $source_blogid = 0)
+    {
+        if (empty($ret['prime_mover_export_targetid']) || !$source_blogid || !$archive_alias || !$root_path || !$archfilepath) {
+            return $archfilepath;
+        }
+        
+        if (!$this->isArchivingLanguageFolders($ret, $root_path)) {
+            return $archfilepath;
+        }
+        
+        $target_export_blogid = $ret['prime_mover_export_targetid'];
+        $target_export_blogid = (int)$target_export_blogid;        
+        $source_blogid = (int)$source_blogid;
+        
+        if (!$target_export_blogid || !$source_blogid) {
+            return $archfilepath;
+        }
+        
+        $source_localized_folder = $this->computeLocalizedFolder($archive_alias, $source_blogid);
+        $target_localized_folder = $this->computeLocalizedFolder($archive_alias, $target_export_blogid);
+        
+        return str_replace($source_localized_folder, $target_localized_folder, $archfilepath);
+    }
+    
+    /**
+     * Checks if archiving language folders
+     * @param array $ret
+     * @param string $root_path
+     * @return boolean
+     */
+    protected function isArchivingLanguageFolders($ret = [], $root_path = '')
+    {
+        $result = false;
+        if (isset($ret['languages_folder_path']) && $root_path && $root_path === $ret['languages_folder_path']) {
+            $result = true;
+        }
+        return $result;
+    }
+    
+    /**
+     * Compute localized folder for custom language files
+     * If a blog ID is passed (so its multisite subsite) - the language files are inside a blog ID folder.
+     * @param string $archive_alias
+     * @param number $blog_id
+     * @return string
+     */
+    protected function computeLocalizedFolder($archive_alias = '', $blog_id = 0)
+    {
+        $localized_folder = untrailingslashit(wp_normalize_path($archive_alias)) . '/wpml';
+        if ($blog_id > 1) {
+            $localized_folder = untrailingslashit(wp_normalize_path($archive_alias)) . '/wpml/' . $blog_id;
+        }
+        
+        return $localized_folder;
     }
     
     /**

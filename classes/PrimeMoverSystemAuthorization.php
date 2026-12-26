@@ -11,6 +11,9 @@ namespace Codexonics\PrimeMoverFramework\classes;
  * source code.
  */
 
+use Freemius;
+use WP_User;
+
 if (! defined('ABSPATH')) {
     exit;
 }
@@ -28,15 +31,28 @@ class PrimeMoverSystemAuthorization
     
     /** @var integer Prime Mover user ID */
     private $prime_mover_user_id;
+
+    /** @var Freemius object $freemius */    
+    private $freemius;
     
     /**
-     *
-     * @param \WP_User $user
-     * @compatibility 5.6
+     * Constructor
+     * @param WP_User $user
+     * @param Freemius $freemius
      */
-    public function __construct(\WP_User $user)
+    public function __construct(WP_User $user, Freemius $freemius)
     {
         $this->is_authorized = $this->checksIfUserIsAuthorized($user);
+        $this->freemius = $freemius;
+    }
+    
+    /**
+     * Get Freemius instance
+     * @return Freemius
+     */
+    public function getFreemius()
+    {
+        return $this->freemius;
     }
     
     /**
@@ -65,15 +81,77 @@ class PrimeMoverSystemAuthorization
         if ($authorized) {
             $this->prime_mover_user_id = $user->ID;
         }
-        return $authorized;
+        
+        if (!$authorized && true === $this->isDoingAutoBackup()) {
+            $authorized = true;
+        }
+        
+        return $this->isReallyAuthorized($authorized);
     }
+ 
+    /**
+     * Complete authorization checks including doing an automatic backup process
+     * @param boolean $authorized
+     * @return string|boolean
+     */
+    final protected function isReallyAuthorized($authorized = false)
+    {
+        if (!$this->isDoingAutoBackup()) {
+            return $authorized;
+        }
+        
+        if (!$authorized) {
+            return $authorized;
+        }
+        
+        global $prime_mover_plugin_manager;
+        if (!$prime_mover_plugin_manager->getAutoBackupIdentity()) {
+            return false;
+        }
+        
+        $auto_backup_identity = $prime_mover_plugin_manager->getAutoBackupIdentity();
+        $request_api_key = prime_mover_get_api_request_key();
+        if (!$request_api_key || !$auto_backup_identity) {
+            return false;
+        }
+                
+        $decrypted = prime_mover_openssl_decrypt($auto_backup_identity, $request_api_key, true);
+        if (!$decrypted) {
+            return false;
+        }
+        
+        if (false === filter_var($decrypted, FILTER_VALIDATE_INT, ["options" => ["min_range"=> 1]])) {
+            return false;
+        }
+        
+        $decrypted = (int)$decrypted;
+        if ($decrypted < time() - PRIME_MOVER_CRON_AUTOBACKUP_EXPIRATION) {
+            return false;
+        }
+        
+        return true;
+    }
+    
+    /**
+     * Checks if doing auto backup
+     * @return boolean
+     */
+    final public function isDoingAutoBackup()
+    {
+        global $prime_mover_plugin_manager;
+        if (is_object($prime_mover_plugin_manager) && is_a($prime_mover_plugin_manager, PRIME_MOVER_MUST_PLUGIN_MANAGER_CLASS) && 
+            method_exists($prime_mover_plugin_manager, 'doingAutoBackup')) {
+            return $prime_mover_plugin_manager->doingAutoBackup();
+        }
+        return false;
+    }    
     
     /**
      * Check if currently logged-in can manage network
      * @param number $user_id
      * @return boolean
      */
-    final protected function canManageSite($user_id = 0, $multisite = true) 
+    final public function canManageSite($user_id = 0, $multisite = true) 
     {
         if ( ! $user_id ) {
             return false;

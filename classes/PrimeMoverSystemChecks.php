@@ -17,6 +17,7 @@ use Generator;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
 use ZipArchive;
+use Codexonics\PrimeMoverBridgeIO;
 
 if (! defined('ABSPATH')) {
     exit;
@@ -164,6 +165,12 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         if ( ! empty($ret['canonical_uploads_information']['basedir'])) {
             $ret['canonical_uploads_information']['basedir'] = wp_normalize_path($ret['canonical_uploads_information']['basedir']);
         }        
+        if ( ! empty($ret['root_uploads_information']['path'])) {
+            $ret['root_uploads_information']['path'] = wp_normalize_path($ret['root_uploads_information']['path']);
+        }
+        if ( ! empty($ret['root_uploads_information']['basedir'])) {
+            $ret['root_uploads_information']['basedir'] = wp_normalize_path($ret['root_uploads_information']['basedir']);
+        }        
         if ( ! empty($ret['user_import_tmp_log'])) {
             $ret['user_import_tmp_log'] = wp_normalize_path($ret['user_import_tmp_log']);
         }        
@@ -282,7 +289,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         }
         return $enabled;
     }
-    
+        
     /**
      * @compatible 5.6
      * Generate system footprint for checking system compatibility when doing export/import
@@ -297,8 +304,13 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         
         $activated_plugins_list = [];
         $footprint = [];
-        
         $activated_plugins_list = $this->getSystemFunctions()->getActivatedPlugins($blogid_to_export, $activated_plugins_list);        
+        
+        if (!empty($ret['export_all_plugins']) && 'true' === $ret['export_all_plugins']) {
+            $footprint['all_plugins'] = array_keys(get_plugins());            
+        }
+        
+        $this->getSystemInitialization()->initializeFs(false);
         global $wp_filesystem;
         
         foreach ($activated_plugins_list as $plugin_to_check) {
@@ -316,8 +328,8 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
             }
         }
        
-        $stylesheet = $this->getSystemFunctions()->getBlogOption($blogid_to_export, 'stylesheet');
-        $theme_template = $this->getSystemFunctions()->getBlogOption($blogid_to_export, 'template');
+        $stylesheet = $this->getSystemFunctions()->getBlogOption($blogid_to_export, 'stylesheet', false, '', true, true);
+        $theme_template = $this->getSystemFunctions()->getBlogOption($blogid_to_export, 'template', false, '', true, true);
         $stylesheet_info = wp_get_theme($stylesheet, PRIME_MOVER_THEME_CORE_PATH);
         $theme_template_info = wp_get_theme($theme_template, PRIME_MOVER_THEME_CORE_PATH);        
         $using_child_theme = $this->getSystemFunctions()->isUsingChildTheme($blogid_to_export);         
@@ -333,8 +345,28 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         $footprint['stylesheet'][ $stylesheet ] = $stylesheet_version;
         $footprint['template'][ $theme_template ] =	$theme_template_version;
         $footprint['using_child_theme'] = $using_child_theme;
+        $footprint['footprint_blog_id'] = $blogid_to_export;
         
-        $site_url =	$this->getSystemFunctions()->getBlogOption($blogid_to_export, 'siteurl');        
+        $all_themes = false;
+        if (!empty($ret['export_all_themes']) && 'true' === $ret['export_all_themes']) {
+            $footprint['all_themes'] = $this->getSystemCheckUtilities()->getSystemUtilities()->getThemes();
+            $all_themes = true;
+        }
+               
+        $all_themes_array = [];
+        if ($all_themes) {
+            $all_themes_array = array_flip($footprint['all_themes']);
+        }
+        
+        if ($all_themes && !isset($all_themes_array[$stylesheet])) {
+            $footprint['all_themes'][] = $stylesheet;
+        }
+
+        if ($all_themes && !isset($all_themes_array[$theme_template])) {
+            $footprint['all_themes'][] = $theme_template;
+        }        
+        
+        $site_url =	$this->getSystemFunctions()->getBlogOption($blogid_to_export, 'siteurl', false, '', true, true);        
         $site_url_parsed = $this->getSystemFunctions()->removeSchemeFromUrl($site_url);
         if (!empty($site_url)) {
             $footprint['site_url'] = $site_url_parsed;
@@ -398,7 +430,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         if ( ! $source || ! $destination ) {
             return false;
         }
-        if ((false === $this->primeMoverEssentialRequisites()) || !$this->getSystemFunctions()->nonCachedFileExists($source) || !is_writeable(dirname($destination))) {
+        if ((false === $this->primeMoverEssentialRequisites()) || !$this->getSystemFunctions()->nonCachedFileExists($source) || !PrimeMoverBridgeIO::call('is_writeable', dirname($destination))) {
             return false;
         }
         return true;
@@ -420,7 +452,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      * @param array $ret
      * @return array
      */
-    protected function closeArchiveAndReturn($file = '', $blog_id = 0, $processed = [], ZipArchive $zip, $start_time = 0, $total_sizes = 0, $count = 0, $large_file = false, $filesize = 0, $batch_bytes = 0, $position = 0, $ret = [])
+    protected function closeArchiveAndReturn($file = '', $blog_id = 0, $processed = [], $zip = null, $start_time = 0, $total_sizes = 0, $count = 0, $large_file = false, $filesize = 0, $batch_bytes = 0, $position = 0, $ret = [])
     {
         if ( ! $file || ! $blog_id) {
             return;
@@ -447,6 +479,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         if ($batch_bytes < 5242880) {
             $batch_bytes = 5242880;
         }
+       
         $ret['batch_bytes'] = $batch_bytes;
         $ret['file_reading_position'] = $position;
         $ret['processed_file_count'] = $count;
@@ -501,7 +534,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      * @param boolean $shell_mode
      * @return array
      */
-    protected function addEmptyDirectoryToArchive($source = '', $ret = [], $exporting_mode = '', $file = '', $returned_array = [], $count = 0, $key = '', $encrypt = false, ZipArchive $zip, $blog_id = 0, $shell_mode = false)
+    protected function addEmptyDirectoryToArchive($source = '', $ret = [], $exporting_mode = '', $file = '', $returned_array = [], $count = 0, $key = '', $encrypt = false, $zip = null, $blog_id = 0, $shell_mode = false)
     {
         $add_result = false;
         $directory = apply_filters('prime_mover_filter_basezip_folder', basename($source), $ret, $exporting_mode, $source, $shell_mode) . '/' . str_replace($source . '/', '', $file . '/');        
@@ -540,7 +573,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      * @param string $entity
      * @param number $blog_id
      */
-    protected function maybeOptimizePerformanceForLargeFileInArchive($filesize = 0, ZipArchive $zip, $entity = '', $blog_id = 0)
+    protected function maybeOptimizePerformanceForLargeFileInArchive($filesize = 0, $zip = null, $entity = '', $blog_id = 0)
     {
         if ( ! $entity ) {
             return;
@@ -558,7 +591,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      * @param ZipArchive $zip
      * @return boolean
      */
-    protected function addFileOnWindows($filename = '', $localname = '', $filesize = 0, ZipArchive $zip)
+    protected function addFileOnWindows($filename = '', $localname = '', $filesize = 0, $zip = null)
     {
         if (!$this->isWindows()) {
             return false;  
@@ -593,6 +626,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
     {
         $add_result = false;
         do_action('prime_mover_log_processed_events', "Adding $file to archive", $blog_id, 'export', 'addFileToArchive', $this, true);
+        
         if ($this->addFileOnWindows($file, $files, $filesize, $zip)) {
             do_action('prime_mover_log_processed_events', "Successfully added special file exemption on Windows $file to archive", $blog_id, 'export', 'addFileToArchive', $this, true);
             $total_sizes += $filesize;
@@ -685,8 +719,9 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
             $res = $zip->open($destination, ZipArchive::CREATE);
         }
         
-        if (true !== $res) {            
-            $ret['error'] = sprintf(esc_html__("ERROR: Unable to open zip archive: %d", 'prime-mover'), $destination);
+        if (true !== $res) {
+            /* translators: %s: Destination */
+            $ret['error'] = sprintf(esc_html__("ERROR: Unable to open zip archive: %s", 'prime-mover'), $destination);
             return ['close' => false, 'ret' => $ret];
         }
         
@@ -719,6 +754,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
                     do_action('prime_mover_log_processed_events', "File $file is excluded from the archive.", $blog_id, 'export', __FUNCTION__, $this, true);
                     continue;
                 }
+                
                 if (true === is_dir($file)) {
                     list($files, $count, $add_result) = $this->addEmptyDirectoryToArchive($source, $ret, $exporting_mode, $file, $files, $count, $key, $encrypt, $zip, $blog_id, $shell_mode);
                 } elseif (true === is_file($file)) {
@@ -784,7 +820,10 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
     protected function clearMediaList($ret = [])
     {
         if (isset($ret['copymedia_shell_tmp_list'])) {
-            global $wp_filesystem;
+            
+            $this->getSystemInitialization()->initializeFs(false);
+            global $wp_filesystem;            
+            
             $wp_filesystem->put_contents($ret['copymedia_shell_tmp_list'], '');
             $this->getSystemFunctions()->primeMoverDoDelete($ret['copymedia_shell_tmp_list']);
             unset($ret['copymedia_shell_tmp_list']);
@@ -819,7 +858,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
     protected function getFileGenerator($ret = [], $exporting_mode = '', $files = [], $source = '', $shell_mode = false)
     {               
         if ( ! empty($ret['copymedia_shell_tmp_list']) && file_exists($ret['copymedia_shell_tmp_list'])) {            
-            $handle = fopen($ret['copymedia_shell_tmp_list'], "rb");
+            $handle = PrimeMoverBridgeIO::call('fopen', $ret['copymedia_shell_tmp_list'], "rb");
             $file_position = 0;
             if (isset($ret['file_reading_position'])) {
                 $file_position = (int)$ret['file_reading_position'];
@@ -835,11 +874,11 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
                 }
                 $pos = ftell($handle);
                 yield $pos => $line;
-            }
-            fclose($handle);
+            }            
+            PrimeMoverBridgeIO::call('fclose', $handle);
             
         } elseif (!empty($ret['master_tmp_shell_files']) && !empty($ret['master_tmp_shell_dirs'])) {            
-            $handler = fopen($ret['master_tmp_shell_dirs'], "rb");
+            $handler = PrimeMoverBridgeIO::call('fopen', $ret['master_tmp_shell_dirs'], "rb");
             while(!feof($handler)) {
                 $line = trim(fgets($handler));
                 if (!$line) {
@@ -847,7 +886,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
                 }
                 yield $line;
             }
-            fclose($handler);            
+            PrimeMoverBridgeIO::call('fclose', $handler);
                      
         } elseif (empty($files)) {  
             $this->getSystemFunctions()->temporarilyIncreaseMemoryLimits();
@@ -931,53 +970,6 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         }
         return $actions;
     }
-    
-    /**
-     * Analyze the most correct MySQL dump path based on the system this plugin is running.
-     * Inspired by https://wordpress.org/plugins/duplicator/
-     * @return boolean|string|
-     * @compatible 5.6
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemChecks::itGetsMySQLDumpPath() 
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemChecks::itReturnsFalseIfNoSystemForMySQLDump() 
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemChecks::itReturnsNullIfNotAuthorizedToDump()
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemChecks::itReturnsFalseWhenNoMySQLDumpHandler() 
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemChecks::itGetsMySQLDumpPathInWindows()
-     * @tested PrimeMoverFramework\Tests\TestMigrationSystemChecks::itReturnsFalseWhenNoMySQLDumpHandlerInWindows()
-     */
-    public function getMySqlDumpPath()
-    {
-        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
-        }
-        //Is system() possible
-        if (! $this->hasSystem()) {
-            return false;
-        }
-        $is_windows = false;
-        
-        if ($this->isWindows()) {
-            $is_windows = true;            
-            
-        } 
-        $paths = [];
-        
-        /**
-         * Using MySQL environment variable(this wont go wrong)
-         */
-        $binary_executable = $this->getSystemCheckUtilities()->getMySQLBaseDirExecutablePath('mysqldump', $is_windows);
-        if ($binary_executable && ! in_array($binary_executable, $paths)) {
-            $paths[] = $binary_executable;
-        }
-        
-        // Find the one which works
-        foreach ($paths as $path) {
-            if ($this->isExecutable($path)) {
-                return $path;
-            }
-        }
-        
-        return false;
-    }    
         
     /**
      * Checks if executable
@@ -987,37 +979,6 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
     {
         return @is_executable($path);
     }    
-        
-    /**
-     * Can system() be called on this server
-     * Modified from Snap Creek | https://wordpress.org/plugins/duplicator/
-     * @return bool Returns true if system() can be called on server
-     * @compatible 5.6
-     *
-     */
-    public function hasSystem()
-    {        
-        if (! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
-        }
-        $cmds = $this->getSystemInitialization()->getCoreSystemFunctions();
-        if (array_intersect($cmds, array_map('trim', explode(',', @ini_get('disable_functions'))))) {
-            return false;
-        }
-        
-        if (extension_loaded('suhosin')) {
-            $suhosin_ini = @ini_get("suhosin.executor.func.blacklist");
-            if (array_intersect($cmds, array_map('trim', explode(',', $suhosin_ini)))) {
-                return false;
-            }
-        }
-        
-        if (! @shell_exec('echo multisite migration')) {
-            return false;
-        }
-        
-        return true;
-    }
   
     /**
      * Checks if WAMP server
@@ -1028,7 +989,9 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      */
     public function isWampServer()
     {
-        return ($this->isWindows() && ! empty($_SERVER['DOCUMENT_ROOT']) && strpos(strtolower($_SERVER['DOCUMENT_ROOT']), 'wamp') !== false);
+        $document_root = isset( $_SERVER['DOCUMENT_ROOT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['DOCUMENT_ROOT'] ) ) : '';
+        
+        return ( $this->isWindows() && ! empty( $document_root ) && strpos( strtolower( $document_root ), 'wamp' ) !== false );
     }
     
     /**
@@ -1046,18 +1009,11 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
     }
     
     /**
-     * Is the server running Windows operating system
-     * CREDITS: Snap Creek | https://wordpress.org/plugins/duplicator/
-     * @return bool Returns true if operating system is Windows
-     * @compatible 5.6
-     *
+     * Checks if running Windows
      */
     public function isWindows()
     {
-        if (strtoupper(substr(PHP_OS, 0, 3)) === 'WIN') {
-            return true;
-        }
-        return false;
+        return $this->getSystemFunctions()->isWindows();
     }
     
     /**
@@ -1089,7 +1045,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      */
     public function canDecryptMedia($ret = true, $verify_result = [], $phpinfoarray = [])
     {        
-        if (empty($verify_result) || empty($phpinfoarray)) {
+        if (empty($verify_result)) {
             return $ret;
         }
         if (empty($verify_result['encrypted_media'])) {
@@ -1109,9 +1065,6 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
      */
     public function isLibZipVersionCompatible($phpinfoarray = [])
     {
-        if (empty($phpinfoarray)) {
-            return false;
-        }
         $libzip_installed_version = $this->getSystemFunctions()->getLibZipversion($phpinfoarray);
         if (version_compare($libzip_installed_version, '1.2.0') >= 0) {
             return true;
@@ -1177,7 +1130,7 @@ class PrimeMoverSystemChecks implements PrimeMoverSystemCheck
         
         $this->getSystemFunctions()->restoreCurrentBlog();
     }
-    
+        
     /**
      * Get theme on specific site
      * @param number $blog_id

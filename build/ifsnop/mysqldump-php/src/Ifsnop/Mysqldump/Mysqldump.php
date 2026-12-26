@@ -19,6 +19,7 @@ namespace Codexonics\PrimeMoverFramework\build\Ifsnop\Mysqldump;
 use Exception;
 use PDO;
 use PDOException;
+use Codexonics\PrimeMoverBridgeIO;
 /**
  * Class Mysqldump.
  *
@@ -76,6 +77,7 @@ class Mysqldump
     private $version;
     private $tableColumnTypes = array();
     private $transformColumnValueCallable;
+    private $ansi_quotes_enabled;
     /**
      * Database name, parsed from dsn.
      * @var string
@@ -150,9 +152,22 @@ class Mysqldump
         $this->user = $user;
         $this->pass = $pass;
         $this->parseDsn($dsn);
-        // This drops MYSQL dependency, only use the constant if it's defined.
+        $is_dbtype_mysql = \false;
         if ("mysql" === $this->dbType) {
-            $pdoSettingsDefault[PDO::MYSQL_ATTR_USE_BUFFERED_QUERY] = \false;
+            $is_dbtype_mysql = \true;
+        }
+        $buffered_query = '';
+        // PHP 8.5 COMPATIBILITY - USE NEW CONSTANT IF SET
+        if ($is_dbtype_mysql && \defined('Pdo\\Mysql::ATTR_USE_BUFFERED_QUERY')) {
+            $buffered_query = Pdo\Mysql::ATTR_USE_BUFFERED_QUERY;
+        }
+        //BACKWARD COMPATBILITY TO PREVIOUS PHP VERSIONS - FALLBACK TO ORIGINAL IF NOT YET SET
+        if ($is_dbtype_mysql && empty($buffered_query)) {
+            $buffered_query = PDO::MYSQL_ATTR_USE_BUFFERED_QUERY;
+        }
+        // This drops MYSQL dependency, only use the constant if it's defined.
+        if ($is_dbtype_mysql && $buffered_query) {
+            $pdoSettingsDefault[$buffered_query] = \false;
         }
         $this->pdoSettings = self::array_replace_recursive($pdoSettingsDefault, $pdoSettings);
         $this->dumpSettings = self::array_replace_recursive($dumpSettingsDefault, $dumpSettings);
@@ -162,7 +177,7 @@ class Mysqldump
         }
         $diff = \array_diff(\array_keys($this->dumpSettings), \array_keys($dumpSettingsDefault));
         if (\count($diff) > 0) {
-            throw new Exception("Unexpected value in dumpSettings: (" . \implode(",", $diff) . ")");
+            throw new Exception(esc_html("Unexpected value in dumpSettings: (" . \implode(",", $diff) . ")"));
         }
         if (!\is_array($this->dumpSettings['include-tables']) || !\is_array($this->dumpSettings['exclude-tables'])) {
             throw new Exception("Include-tables and exclude-tables should be arrays");
@@ -171,6 +186,29 @@ class Mysqldump
         $this->dumpSettings['include-views'] = $this->dumpSettings['include-tables'];
         // Create a new compressManager to manage compressed output
         $this->compressManager = CompressManagerFactory::create($this->dumpSettings['compress']);
+        //Check if server has ANSI_QUOTES enabled
+        $this->ansi_quotes_enabled = $this->maybeAnsiQuotesEnabled($dumpSettings);
+    }
+    /**
+     * Verify if command to disable ANSI_QUOTES is set
+     * @param array $dumpSettings
+     * @return boolean
+     */
+    protected function maybeAnsiQuotesEnabled($dumpSettings = [])
+    {
+        if (empty($dumpSettings['init_commands'])) {
+            return \false;
+        }
+        $init_commands = $dumpSettings['init_commands'];
+        return \in_array("SET SESSION sql_mode=(SELECT REPLACE(@@sql_mode,'ANSI_QUOTES',''))", $init_commands);
+    }
+    /**
+     * Checks if ANSI_QUOTES enabled on this server
+     * @return boolean
+     */
+    public function isAnsiQuotesEnabled()
+    {
+        return $this->ansi_quotes_enabled;
     }
     /**
      * Destructor of Mysqldump. Unsets dbHandlers and database objects.
@@ -328,10 +366,10 @@ class Mysqldump
                     throw new Exception("Unsupported database type (" . $this->dbType . ")");
             }
         } catch (PDOException $e) {
-            throw new Exception("Connection to " . $this->dbType . " failed with message: " . $e->getMessage());
+            throw new Exception(esc_html("Connection to " . $this->dbType . " failed with message: " . $e->getMessage()));
         }
         if (\is_null($this->dbHandler)) {
-            throw new Exception("Connection to " . $this->dbType . "failed");
+            throw new Exception(esc_html("Connection to " . $this->dbType . " failed"));
         }
         $this->dbHandler->setAttribute(PDO::ATTR_ORACLE_NULLS, PDO::NULL_NATURAL);
         $this->typeAdapter = TypeAdapterFactory::create($this->dbType, $this->dbHandler, $this->dumpSettings);
@@ -383,7 +421,7 @@ class Mysqldump
         // This check will be removed once include-tables supports regexps.
         if (0 < \count($this->dumpSettings['include-tables'])) {
             $name = \implode(",", $this->dumpSettings['include-tables']);
-            throw new Exception("Table (" . $name . ") not found in database");
+            throw new Exception(esc_html("Table (" . $name . ") not found in database"));
         }
     }
     /**
@@ -755,6 +793,7 @@ class Mysqldump
     {
         if (!$this->dumpSettings['no-create-info'] && !$chunk_mode || !$this->dumpSettings['no-create-info'] && $chunk_mode && 0 === $chunk_index) {
             $ret = '';
+            $ansi_quotes_enabled = $this->isAnsiQuotesEnabled();
             if (!$this->dumpSettings['skip-comments']) {
                 $ret = "--" . \PHP_EOL . "-- Table structure for table `{$tableName}`" . \PHP_EOL . "--" . \PHP_EOL . \PHP_EOL;
             }
@@ -764,7 +803,7 @@ class Mysqldump
                 if ($this->dumpSettings['add-drop-table']) {
                     $this->compressManager->write($this->typeAdapter->drop_table($tableName));
                 }
-                $this->compressManager->write($this->typeAdapter->create_table($r));
+                $this->compressManager->write($this->typeAdapter->create_table($r, $ansi_quotes_enabled));
                 break;
             }
         }
@@ -1143,7 +1182,7 @@ class Mysqldump
      * @param mixed $tableName
      * @return mixed[]
      */
-    private function computeLeftOff($primary_keys = [], $row = [], $tableName)
+    private function computeLeftOff($primary_keys = [], $row = [], $tableName = '')
     {
         $left_off = [];
         foreach ($primary_keys as $primary_key) {
@@ -1311,7 +1350,7 @@ abstract class CompressManagerFactory
     {
         $c = \ucfirst(\strtolower($c));
         if (!CompressMethod::isValid($c)) {
-            throw new Exception("Compression method ({$c}) is not defined yet");
+            throw new Exception(esc_html("Compression method ({$c}) is not defined yet"));
         }
         $method = __NAMESPACE__ . "\\" . "Compress" . $c;
         return new $method();
@@ -1399,7 +1438,7 @@ class CompressNone extends CompressManagerFactory
         if ($chunk_mode) {
             $mode = "ab";
         }
-        $this->fileHandler = \fopen($filename, $mode);
+        $this->fileHandler = PrimeMoverBridgeIO::call('fopen', $filename, $mode);
         if (\false === $this->fileHandler) {
             throw new Exception("Output file is not writable");
         }
@@ -1407,7 +1446,7 @@ class CompressNone extends CompressManagerFactory
     }
     public function write($str)
     {
-        $bytesWritten = \fwrite($this->fileHandler, $str);
+        $bytesWritten = PrimeMoverBridgeIO::call('fwrite', $this->fileHandler, $str);
         if (\false === $bytesWritten) {
             throw new Exception("Writting to file failed! Probably, there is no more free space left?");
         }
@@ -1415,7 +1454,7 @@ class CompressNone extends CompressManagerFactory
     }
     public function close()
     {
-        return \fclose($this->fileHandler);
+        return PrimeMoverBridgeIO::call('fclose', $this->fileHandler);
     }
 }
 class CompressGzipstream extends CompressManagerFactory
@@ -1427,7 +1466,7 @@ class CompressGzipstream extends CompressManagerFactory
      */
     public function open($filename)
     {
-        $this->fileHandler = \fopen($filename, "wb");
+        $this->fileHandler = PrimeMoverBridgeIO::call('fopen', $filename, "wb");
         if (\false === $this->fileHandler) {
             throw new Exception("Output file is not writable");
         }
@@ -1436,7 +1475,7 @@ class CompressGzipstream extends CompressManagerFactory
     }
     public function write($str)
     {
-        $bytesWritten = \fwrite($this->fileHandler, \deflate_add($this->compressContext, $str, \ZLIB_NO_FLUSH));
+        $bytesWritten = PrimeMoverBridgeIO::call('fwrite', $this->fileHandler, \deflate_add($this->compressContext, $str, \ZLIB_NO_FLUSH));
         if (\false === $bytesWritten) {
             throw new Exception("Writting to file failed! Probably, there is no more free space left?");
         }
@@ -1444,8 +1483,8 @@ class CompressGzipstream extends CompressManagerFactory
     }
     public function close()
     {
-        \fwrite($this->fileHandler, \deflate_add($this->compressContext, '', \ZLIB_FINISH));
-        return \fclose($this->fileHandler);
+        PrimeMoverBridgeIO::call('fwrite', $this->fileHandler, \deflate_add($this->compressContext, '', \ZLIB_FINISH));
+        return PrimeMoverBridgeIO::call('fclose', $this->fileHandler);
     }
 }
 /**
@@ -1480,7 +1519,7 @@ abstract class TypeAdapterFactory
     {
         $c = \ucfirst(\strtolower($c));
         if (!TypeAdapter::isValid($c)) {
-            throw new Exception("Database type support for ({$c}) not yet available");
+            throw new Exception(esc_html("Database type support for ({$c}) not yet available"));
         }
         $method = __NAMESPACE__ . "\\" . "TypeAdapter" . $c;
         return new $method($dbHandler, $dumpSettings);
@@ -1506,7 +1545,7 @@ abstract class TypeAdapterFactory
      * function create_table Get table creation code from database
      * @todo make it do something with sqlite
      */
-    public function create_table($row)
+    public function create_table($row, $ansi_quotes_enabled)
     {
         return "";
     }
@@ -1736,12 +1775,15 @@ class TypeAdapterMysql extends TypeAdapterFactory
     {
         return "SHOW CREATE EVENT `{$eventName}`";
     }
-    public function create_table($row)
+    public function create_table($row, $ansi_quotes_enabled)
     {
         if (!isset($row['Create Table'])) {
             throw new Exception("Error getting table code, unknown output");
         }
         $createTable = $row['Create Table'];
+        if (\true === $ansi_quotes_enabled) {
+            $createTable = \str_replace('"', '`', $createTable);
+        }
         if ($this->dumpSettings['reset-auto-increment']) {
             $match = "/AUTO_INCREMENT=[0-9]+/s";
             $replace = "";
@@ -1830,13 +1872,13 @@ class TypeAdapterMysql extends TypeAdapterFactory
     {
         $this->check_parameters(\func_num_args(), $expected_num_args = 1, __METHOD__);
         $args = \func_get_args();
-        return "SELECT TABLE_NAME AS tbl_name " . "FROM INFORMATION_SCHEMA.TABLES " . "WHERE TABLE_TYPE='BASE TABLE' AND TABLE_SCHEMA='{$args[0]}'";
+        return "SELECT TABLE_NAME AS tbl_name " . "FROM INFORMATION_SCHEMA.TABLES " . "WHERE TABLE_TYPE='BASE TABLE' AND TABLE_SCHEMA=" . $this->dbHandler->quote($args[0]);
     }
     public function show_views()
     {
         $this->check_parameters(\func_num_args(), $expected_num_args = 1, __METHOD__);
         $args = \func_get_args();
-        return "SELECT TABLE_NAME AS tbl_name " . "FROM INFORMATION_SCHEMA.TABLES " . "WHERE TABLE_TYPE='VIEW' AND TABLE_SCHEMA='{$args[0]}'";
+        return "SELECT TABLE_NAME AS tbl_name " . "FROM INFORMATION_SCHEMA.TABLES " . "WHERE TABLE_TYPE='VIEW' AND TABLE_SCHEMA=" . $this->dbHandler->quote($args[0]);
     }
     public function show_triggers()
     {
@@ -1984,7 +2026,7 @@ class TypeAdapterMysql extends TypeAdapterFactory
     }
     public function backup_parameters()
     {
-        $ret = "/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;" . \PHP_EOL . "/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;" . \PHP_EOL . "/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;" . \PHP_EOL . "/*!40101 SET NAMES " . $this->dumpSettings['default-character-set'] . " */;" . \PHP_EOL;
+        $ret = "/*!40101 SET @OLD_CHARACTER_SET_CLIENT=@@CHARACTER_SET_CLIENT */;" . \PHP_EOL . "/*!40101 SET @OLD_CHARACTER_SET_RESULTS=@@CHARACTER_SET_RESULTS */;" . \PHP_EOL . "/*!40101 SET @OLD_COLLATION_CONNECTION=@@COLLATION_CONNECTION */;" . \PHP_EOL;
         if (\false === $this->dumpSettings['skip-tz-utc']) {
             $ret .= "/*!40103 SET @OLD_TIME_ZONE=@@TIME_ZONE */;" . \PHP_EOL . "/*!40103 SET TIME_ZONE='+00:00' */;" . \PHP_EOL;
         }
@@ -2011,7 +2053,7 @@ class TypeAdapterMysql extends TypeAdapterFactory
     private function check_parameters($num_args, $expected_num_args, $method_name)
     {
         if ($num_args != $expected_num_args) {
-            throw new Exception("Unexpected parameter passed to {$method_name}");
+            throw new Exception(esc_html("Unexpected parameter passed to {$method_name}"));
         }
         return;
     }

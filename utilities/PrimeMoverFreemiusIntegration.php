@@ -2,6 +2,7 @@
 namespace Codexonics\PrimeMoverFramework\utilities;
 
 use Freemius;
+use FS_Plugin_License;
 
 /*
  * This file is part of the Codexonics.PrimeMoverFramework package.
@@ -26,21 +27,35 @@ class PrimeMoverFreemiusIntegration
 {    
     private $freemius_options;    
     private $shutdown_utilities;
-    private $freemius;
+    private $pricing_page_ids;
     
     const FREEMIUS_USERKEY = '_freemius_usermeta';
-    const FREEMIUS_NETWORKUSERKEY = '_freemius_network_usermeta';
     
     /**
      * Constructor
      * @param PrimeMoverShutdownUtilities $shutdown_utilities
-     * @param Freemius $freemius
      */
-    public function __construct(PrimeMoverShutdownUtilities $shutdown_utilities, Freemius $freemius)
+    public function __construct(PrimeMoverShutdownUtilities $shutdown_utilities)
     {
         $this->freemius_options = [];
         $this->shutdown_utilities = $shutdown_utilities;
-        $this->freemius = $freemius;
+        
+        $this->pricing_page_ids = [
+            'admin_page_migration-panel-settings-pricing',
+            'admin_page_migration-panel-settings-pricing-network',
+            'prime-mover_page_migration-panel-settings-pricing',
+            'prime-mover_page_migration-panel-settings-pricing-network',
+            'prime-mover-pro_page_migration-panel-settings-pricing-network'
+            ];
+    }
+    
+    /**
+     * Get pricing page IDs
+     * @return string|string[]
+     */
+    public function getPricingPageIds()
+    {
+        return $this->pricing_page_ids;
     }
     
     /**
@@ -49,7 +64,7 @@ class PrimeMoverFreemiusIntegration
      */
     public function getFreemius()
     {
-        return $this->freemius;    
+        return $this->getSystemAuthorization()->getFreemius();    
     }
     
     /**
@@ -106,14 +121,12 @@ class PrimeMoverFreemiusIntegration
     {      
         add_action('prime_mover_shutdown_actions', [$this, 'restoreFreemiusSettingsOnError']);       
         add_action('prime_mover_before_db_processing', [$this, 'backupFreemiusOptionsImport'], 10, 2);
-        add_action('admin_init', [$this, 'removeOneStepAway'], 999);
         
         add_action('prime_mover_after_db_processing', [$this, 'restoreFremiusOptionsImportMultisite'], 10, 2);
         add_action('prime_mover_before_only_activated', [$this, 'restoreFreemiusOptions'], 10, 1);
         
-        add_filter('prime_mover_multisite_blog_is_licensed', [$this, 'maybeBlogIDLicensed'], 10, 2);        
-        add_action('admin_head', [$this, 'networkLevelOnlyNoDelegate'], 99);  
-        add_filter('prime_mover_filter_upgrade_pro_text', [$this, 'appendCartIcon'], 9999, 1);
+        add_filter('prime_mover_multisite_blog_is_licensed', [$this, 'maybeBlogIDLicensed'], 10, 2);         
+        add_filter('prime_mover_filter_upgrade_pro_text', [$this, 'appendCartIcon'], 9999, 3);
         
         add_action('prime_mover_dashboard_content', [$this, 'showGettingStartedOnFreeUsers'], 1); 
         add_action('admin_menu', [$this, 'outputSupportMenu'], 9999999999 );
@@ -127,10 +140,7 @@ class PrimeMoverFreemiusIntegration
         
         add_filter('prime_mover_filter_config_after_diff_check', [$this, 'primeMoverAlwaysExcludeItselfInDiff'], 10, 1);
         add_filter('prime_mover_input_footprint_package_array', [$this, 'addBothPrimeMoverVersionsToPlugins'], 35, 1);
-        add_filter('prime_mover_ajax_rendered_js_object', [$this, 'correctUpgradeMessageBrowserLimit'], 10, 1);
-        
-        add_action('prime_mover_before_db_processing', [$this, 'backupFreemiusNetworkOptionsImport'], 13);
-        add_action('prime_mover_after_db_processing', [$this, 'restoreFremiusNetworkOptionsImport'], 13);
+        add_filter('prime_mover_ajax_rendered_js_object', [$this, 'correctUpgradeMessageBrowserLimit'], 10, 1);      
         
         $this->injectFreemiusHooks();
     }
@@ -146,47 +156,9 @@ class PrimeMoverFreemiusIntegration
         $freemius->add_action('connect/after_license_input', [$this, 'unableToActivateLicenseAction']);        
         $freemius->add_filter('known_license_issues_url', [$this, 'filterLicenseIssuesUrl']);
         
-        $freemius->add_action('after_account_details', [$this, 'unableToActivateLicenseAccountDetails']);
-        $freemius->add_action('after_network_account_connection', [$this, 'maybeRedirectToAccountPage'], 10, 1);        
-    }
-
-    /**
-     * Maybe redirect to account page
-     * Hooked to `after_network_account_connection` action
-     * @param boolean $user
-     */
-    public function maybeRedirectToAccountPage($user = false)
-    {
-        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
-        }
-        
-        if (false !== $user ) {
-            return;
-        }
-        
-        if (!function_exists('fs_is_network_admin')) {
-            return;
-        }
-        
-        if (!fs_is_network_admin()) {
-            return;
-        }
-                
-        $result['success'] = true;
-        $result['next_page'] = esc_url_raw(network_admin_url( 'admin.php?page=migration-panel-settings-account'));
-        
-        $this->jsonEncode($result);
-    }
-    
-    /**
-     * Output json code
-     * @param array $result
-     */
-    protected function jsonEncode($result = [])
-    {
-        echo json_encode($result);
-        exit; 
+        $freemius->add_action('after_account_details', [$this, 'unableToActivateLicenseAccountDetails'], 100);
+        $freemius->add_action('after_account_details', [$this, 'maybeInviteToUpgrade'], 10);        
+        $freemius->add_action('after_account_details', [$this, 'handleWhiteLabelDeactivation'], 5);
     }
      
     /**
@@ -201,12 +173,81 @@ class PrimeMoverFreemiusIntegration
                  <li><a class="prime-mover-external-link" target="_blank" href="<?php echo esc_url(CODEXONICS_ACTIVATE_LICENSE_GUIDE);?>">
                      <?php esc_html_e('How to fix if I cannot activate license? Or if PRO features are not activated?', 'prime-mover'); ?></a></li>
                  <li><a class="prime-mover-external-link" target="_blank" href="<?php echo esc_url(CODEXONICS_LICENSING_GUIDE);?>">
-                     <?php esc_html_e('Is there a licensing guide?', 'prime-mover'); ?></a></li>
+                     <?php esc_html_e('How many licenses do I need when upgrading to the PRO version?', 'prime-mover'); ?></a></li>
                  <li><a class="prime-mover-external-link" target="_blank" href="<?php echo esc_url(CODEXONICS_ACTIVATE_PRO_GUIDE);?>">
                      <?php esc_html_e('How to activate Prime Mover PRO license?', 'prime-mover'); ?></a></li>                    
                  </ol>
         </div>    
     <?php     
+    }
+    
+    /**
+     * Handle white label mode
+     */
+    public function handleWhiteLabelDeactivation()
+    {
+        if (false === $this->maybeLoggedInUserIsCustomer() && $this->isWhiteLabeled() && 'yes' === $this->hasUsableLicense() && false === $this->getSystemFunctions()->getSystemInitialization()->isUsingFreeCode()) {
+            ?>
+            <div class="postbox prime-mover-account-details-div">
+                 <h3 id="prime_mover_account_upgrade_plan_text"><span class="dashicons dashicons-cart prime-mover-cart-dashicon"></span><?php esc_html_e('Activate PRO', 'prime-mover'); ?></h3>                
+                    <p class="notice notice-info notice-large"><?php                     
+                    printf(
+                        wp_kses(
+                            /* translators: %s: Codexonics documentation reference URL link address string */
+                            __( 'It looks like your Freemius account license is white labeled. To activate the license on this site, please check out this <a class="prime-mover-external-link" href="%s">complete guide</a>.', 'prime-mover' ),
+                            [
+                                'a' => [
+                                    'class' => true,
+                                    'href'  => true,
+                                ],
+                            ]
+                        ),
+                        esc_url( CODEXONICS_WHITE_LABEL_GUIDE )
+                    );
+                    ?> 
+                    </p>               
+            </div>
+            <?php
+        }        
+    }    
+    
+    /**
+     * Maybe invite to upgrade
+     */
+    public function maybeInviteToUpgrade()
+    {
+        if ('no' === $this->hasUsableLicense() && false === $this->getSystemFunctions()->getSystemInitialization()->isUsingFreeCode()) {
+            $is_white_labeled = $this->isWhiteLabeled();
+            if ($is_white_labeled) {
+                $upgrade_url = CODEXONICS_UPGRADE_PLAN_GUIDE;
+                $class = 'prime-mover-external-link';
+            } else {
+                $upgrade_url = $this->getFreemius()->get_upgrade_url();
+                $class = '';
+            }
+            ?>
+            <div class="postbox prime-mover-account-details-div">
+                 <h3 id="prime_mover_account_upgrade_plan_text"><span class="dashicons dashicons-cart prime-mover-cart-dashicon"></span><?php esc_html_e('Upgrade plan', 'prime-mover'); ?></h3>                
+                    <p class="notice-large"><?php                     
+                    printf(
+                        wp_kses(
+                            /* translators: 1: CSS class name, 2: Destination plan management or guide panel link URL string */
+                            __( 'You have used up all of your license activation quota. You should <a class="%1$s" href="%2$s">upgrade your plan</a> to activate the license to other production sites.', 'prime-mover' ),
+                            [
+                                'a' => [
+                                    'class' => true,
+                                    'href'  => true,
+                                ],
+                            ]
+                        ),
+                        esc_attr($class),
+                        esc_url($upgrade_url)
+                    );
+                    ?> 
+                    </p>               
+            </div>
+            <?php
+        }        
     }
     
     /**
@@ -234,73 +275,23 @@ class PrimeMoverFreemiusIntegration
         </div>            
     <?php     
     }
-    
-    /**
-     * Restore Freemius network options on import.
-     * Multisite only
-     */
-    public function restoreFremiusNetworkOptionsImport()
-    {
-        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
-        }
-        if (!is_multisite()) {
-            return;
-        }
         
-        $current_user_id = get_current_user_id();
-        $current_settings = get_user_meta($current_user_id, self::FREEMIUS_NETWORKUSERKEY, true);
-        if (empty($current_settings)) {
-            return;
-        }
-        $blog_id = get_current_blog_id();
-        $this->deleteAllFreemiusOptions($blog_id, true);
-        
-        foreach ($current_settings as $option_name => $option_value) {
-            $this->getSystemFunctions()->updateSiteOption($option_name, $option_value, true);            
-        }
-        delete_user_meta($current_user_id, self::FREEMIUS_NETWORKUSERKEY);
-    }
-    
-    /**
-     * Backup Freemius network options on import
-     * Multisite only
-     */
-    public function backupFreemiusNetworkOptionsImport()
-    {        
-        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
-        }
-        if (!is_multisite()) {
-            return;
-        }
-        
-        $settings_array = [];
-        $current_user_id = get_current_user_id();
-        $blog_id = get_current_blog_id();
-        
-        $current_options = $this->getAllFreemiusSDKOptions($blog_id, true);
-        if ( ! is_array($current_options) ) {
-            return;
-        }
-        $this->setFreemiusOptions($current_options);
-        foreach ($current_options as $option) {
-             $settings_array[$option] = $this->getSystemFunctions()->getSiteOption($option, false, true, true);
-        }
-        
-        update_user_meta($current_user_id, self::FREEMIUS_NETWORKUSERKEY, $settings_array);
-        
-    }
     /**
      * Append cart icon
      * @param string $markup
+     * @param number $blog_id
+     * @param boolean $show_icons
      * @return string
      */
-    public function appendCartIcon($markup = '')
+    public function appendCartIcon($markup = '', $blog_id = 0, $show_icons = true)
     {
-        $markup = '<i class="dashicons dashicons-cart prime-mover-cart-dashicon"></i>' . $markup;
+        if ($show_icons) {
+            $markup = '<i class="dashicons dashicons-cart prime-mover-cart-dashicon"></i>' . $markup;
+        }
+        
         return $markup;
     }
+    
     /**
      * Correct upgrade message for browser limit
      * @param array $msg
@@ -308,16 +299,28 @@ class PrimeMoverFreemiusIntegration
      */
     public function correctUpgradeMessageBrowserLimit($msg = [])
     {
-        if ( ! isset($msg['prime_mover_exceeded_browser_limit']) ) {
+        if (!isset($msg['prime_mover_exceeded_browser_limit']) ) {
             return $msg;
         }
         
-        $msg['prime_mover_exceeded_browser_limit'] = "<p>" . esc_html__('Restoring package beyond 4GB is not supported by browser uploads.', 'prime-mover') . "</p>" . 
-            "<p>" . sprintf(esc_html__('Please upload this package to this path : %s', 'prime-mover'), "<em>" . "{{WPRIME_EXPORT_PATH}}" . "</em>") . "</p>" . 
-            "<p>" . sprintf(esc_html__('You can then restore via %s in backend.', 'prime-mover'), "<em>" . esc_html__('Prime Mover - Packages', 'prime-mover') . "</em>") . "</p>";
+        $uploadsize_limit = $this->getSystemFunctions()->getSystemInitialization()->getBrowserFileUploadSizeLimit();
+        $human_readable = $this->getSystemFunctions()->humanFileSize($uploadsize_limit, 0);
+        
+        /* translators: %s: Formatted file size string (e.g. 512MB) */
+        $limit_html = "<p>" . sprintf( __( 'Restoring packages beyond %s using browser uploads is not recommended for best performance.', 'prime-mover' ), esc_html( $human_readable ) ) . "</p>" .
+            "<p>" . __( 'Please upload this package to this path via FTP: <em>{{WPRIME_EXPORT_PATH}}</em>', 'prime-mover' ) . "</p>" .
+            "<p>" . __( 'You can then restore via <em>Prime Mover - Packages</em> in backend.', 'prime-mover' ) . "</p>";
+        
+        $msg['prime_mover_exceeded_browser_limit'] = wp_kses(
+            $limit_html,
+            [
+                'p'  => [],
+                'em' => [],
+            ]
+            );
         
         return $msg;
-    }
+    }    
  
     /**
      * Always Exclude Prime Mover Plugin in Diffs
@@ -419,13 +422,15 @@ class PrimeMoverFreemiusIntegration
         if ($free_active && $pro_active) {
             $do_deactivation = true;
         }
-
+        
         if (!$free_active && !$pro_active ) {            
+            $this->getSystemFunctions()->restoreCurrentBlog();
             do_action('prime_mover_log_processed_events', 'ERROR: Prime Mover encounters fatal error and deactivated.', 0, 'import', __FUNCTION__, $this);
-            do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => esc_html__('Prime Mover encounters fatal error and deactivated.')] );
+            do_action( 'prime_mover_shutdown_actions', ['type' => 1, 'message' => esc_html__('Prime Mover encounters fatal error and deactivated.', 'prime-mover')] );
             return wp_die();
         }        
         if (!$do_deactivation ) {
+            $this->getSystemFunctions()->restoreCurrentBlog();
             do_action('prime_mover_log_processed_events', 'Only one Prime Mover version is active, this is correct.. skipping deactivation.', 0, 'import', __FUNCTION__, $this);
             return;
         }
@@ -499,7 +504,7 @@ class PrimeMoverFreemiusIntegration
     public function addBothPrimeMoverVersionsToPlugins($export_system_footprint = [])
     {
         if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
+            return $export_system_footprint;
         } 
         if (empty($export_system_footprint['plugins'][PRIME_MOVER_DEFAULT_FREE_BASENAME])) {
             $export_system_footprint['plugins'][PRIME_MOVER_DEFAULT_FREE_BASENAME] = PRIME_MOVER_VERSION;
@@ -522,7 +527,7 @@ class PrimeMoverFreemiusIntegration
             return;
         }       
         $args = [
-            'page' => FILTER_SANITIZE_STRING
+            'page' => $this->getSystemFunctions()->getSystemInitialization()->getPrimeMoverSanitizeStringFilter()
         ];
         
         $contact = $this->getSystemFunctions()->getSystemInitialization()->getUserInput('get', $args, 'verify_contact_page', '', 0, true, false);
@@ -541,8 +546,13 @@ class PrimeMoverFreemiusIntegration
      */
     protected function redirecToSiteContact()
     {
-        wp_redirect( CODEXONICS_CONTACT );
-        exit;
+        add_filter('allowed_redirect_hosts', function( $hosts ) {
+            $hosts[] = 'codexonics.com';
+            return $hosts;
+        });
+            
+            wp_safe_redirect( CODEXONICS_CONTACT );
+            exit;
     }
     
     /**
@@ -606,9 +616,23 @@ class PrimeMoverFreemiusIntegration
           <div class="card">
           <h2><?php esc_html_e( 'Getting Started', 'prime-mover' ); ?></h2>
                <div class="notice-large highlight">                    
-                   <p><?php printf( esc_html__( 'Thank you for using %s ! Start migrating now by going to %s', 'prime-mover' ), "<strong>$plan</strong>", $target );?> : </p> 
+                   <p><?php                    
+                   printf(
+                       wp_kses(
+                           /* translators: %1$s: Formatted text title name string of the plugin package plan, %2$s: Destination text description label pointing to the target dashboard link area */
+                           __( 'Thank you for using <strong>%1$s</strong> ! Start migrating now by going to %2$s:', 'prime-mover' ),
+                           [ 'strong' => [] ]
+                       ),
+                       esc_html( $plan ),
+                       esc_html( $target )
+                   );
+                   ?> 
+                   </p> 
                </div>                                      
-               <p><a href="<?php echo esc_url($migration_tools);?>" class="button button-primary"><?php printf( esc_html__('Go to %s', 'prime-mover'), $target); ?></a></p>                     
+               <p><a href="<?php echo esc_url($migration_tools);?>" class="button button-primary"><?php 
+               /* translators: %s: Destination text description label pointing to the target dashboard link area */
+               printf( esc_html__('Go to %s', 'prime-mover'), esc_html($target)); 
+               ?></a></p>                     
          <h2><?php esc_html_e( 'Packages', 'prime-mover' ); ?></h2> 
               <?php 
               $backups_menu_url = $this->getSystemFunctions()->getBackupMenuUrl();
@@ -619,31 +643,66 @@ class PrimeMoverFreemiusIntegration
                      <p><a href="<?php echo esc_url($backups_menu_url);?>" class="button button-primary"><?php esc_html_e('Go to Packages', 'prime-mover'); ?></a></p>                                                     
           </div>   
           
-          <?php if ( ! $pro ) : ?>
-           <div class="card">                      
-                <h2><?php esc_html_e( 'Upgrade to Pro Version', 'prime-mover' ); ?></h2>             
+          <?php if ( ! $pro ) : ?>           
+           <div class="card">                 
+                <?php                   
+                    $free_trial = $this->getFreemius()->get_upgrade_url('annual', true);                    
+                    $heading = esc_html__('Upgrade to Pro Version', 'prime-mover');
+                    if ('yes' === $this->hasUsableLicense() && false === $this->getSystemFunctions()->getSystemInitialization()->isUsingFreeCode()) {
+                        $heading = esc_html__('Activate Pro Version', 'prime-mover');
+                    }
+                ?>                    
+                <h2><?php echo esc_html($heading); ?></h2>             
                  <div class="notice-large highlight">
                          <?php if (is_multisite() ) : ?>  
-                              <p><?php esc_html_e( 'Migrate faster and secure your migration with database / media files encryption. Plus many more useful features you can get with Pro version. 
-                             Click the button below to compare FREE and PRO plans.', 'prime-mover' );?></p>        
+                              <p>
+                                  <?php 
+                                  esc_html_e( 'Migrate faster and secure your migration with database / media files encryption. Plus many more useful features you can get with Pro version. Click the button below to compare FREE and PRO plans.', 'prime-mover' );
+                                  ?>
+                             </p>        
                          <?php else : ?>                                                  
-                              <?php 
-                              $free_trial = admin_url('admin.php?page=migration-panel-settings-pricing&trial=true');
-                              ?>
-                              <p><?php printf(esc_html__( 'Migrate faster and secure your migration with database / media files encryption. %s.', 'prime-mover' ), '<a href="' . $free_trial . '">' . esc_html__('Start your 14-days FREE trial now', 'prime-mover') . '</a>');?> 
+                              <p>
+                                  <?php 
+                                  if ('' === $this->hasUsableLicense()) {                                      
+                                      printf(
+                                          wp_kses(
+                                              /* translators: %s: 14-days FREE trial registration page landing URL destination path string */
+                                              __( 'Migrate faster and secure your migration with database / media files encryption. <a href="%s">Start your 14-days FREE trial now.</a>', 'prime-mover' ),
+                                              [ 'a' => [ 'href' => true ] ]
+                                          ),
+                                          esc_url( $free_trial )
+                                      );
+                                  } else {
+                                      esc_html_e( 'Migrate faster and secure your migration with database / media files encryption.', 'prime-mover' );
+                                  }
+                                   ?> 
                               </p>                                                    
                          <?php endif; ?>
-                 </div>                                      
-                     <p><a href="<?php echo esc_url($upgrade_url);?>" class="button button-primary"><?php esc_html_e( 'Upgrade to Pro Version', 'prime-mover' ); ?></a></p>   
+                 </div>                  
+                     <?php 
+                         $upgrade_url = apply_filters('prime_mover_filter_upgrade_pro_url', $upgrade_url);
+                         $upgrade_text = apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__('Upgrade to Pro Version', 'prime-mover') , 0, false);
+                     ?>                    
+                     <p><a href="<?php echo esc_url($upgrade_url);?>" class="button button-primary"><?php echo esc_html($upgrade_text); ?></a></p>   
                      <?php $this->outputSupportAndDocumentationMarkup($pro, $support, $contact_us); ?>              
-          </div>    
+          </div>         
           <?php endif; ?>
   
             <?php if ( $pro ) : ?>
            <div class="card">                      
                <h2><?php esc_html_e( 'Settings', 'prime-mover' ); ?></h2>             
                  <div class="notice-large highlight">
-                     <p><?php printf(esc_html__( '%s includes settings page. Please take a moment to review these settings and make sure they are correct.', 'prime-mover'), "<strong>$plan</strong>");?></p> 
+                     <p><?php                      
+                     printf(
+                         wp_kses(
+                             /* translators: %s: Formatted text title name string of the plugin package plan */
+                             __( '<strong>%s</strong> includes settings page. Please take a moment to review these settings and make sure they are correct.', 'prime-mover' ),
+                             [ 'strong' => [] ]
+                         ),
+                         esc_html( $plan )
+                     );
+                     ?>
+                     </p> 
                  </div>                                      
                  <p><a href="<?php echo esc_url($settings);?>" class="button button-primary"><?php esc_html_e( 'Go to Settings', 'prime-mover' ); ?></a></p>   
                  <?php $this->outputSupportAndDocumentationMarkup($pro, $support, $contact_us); ?>
@@ -661,25 +720,55 @@ class PrimeMoverFreemiusIntegration
      */
     private function outputSupportAndDocumentationMarkup($pro = false, $support = '', $contact_us = '')
     {
-    ?>       
+        ?>
         <h2><?php esc_html_e( 'Support and Documentation', 'prime-mover' ); ?></h2>             
             <div class="notice-large highlight">
                 <?php if ( ! $pro ) : ?>
-                    <p><?php printf( esc_html__( '%s. You can also read %s .', 
-                             'prime-mover' ), 
-                             $support,
-                             '<a target="_blank" class="prime-mover-external-link" href="' . CODEXONICS_DOCUMENTATION . '">' . esc_html__('documentation here', 'prime-mover') . '</a>'                             
-                             );
-                         ?>
+                    <p><?php                    
+                    $free_msg = sprintf(
+                        /* translators: %1$s: Dynamically injected support desk tracking info statement text or link anchor element, %2$s: Codexonics documentation directory reference URL address string link path */
+                        __( '%1$s. You can also read <a target="_blank" class="prime-mover-external-link" href="%2$s">documentation here</a>.', 'prime-mover' ),
+                        $support,
+                        esc_url( CODEXONICS_DOCUMENTATION )
+                    );
+                    
+                    echo wp_kses(
+                        $free_msg,
+                        [
+                            'a' => [
+                                'target' => true,
+                                'class'  => true,
+                                'href'   => true,
+                                'title'  => true,
+                                'id'     => true,
+                            ],
+                        ]
+                    );
+                    ?>
                      <?php esc_html_e('Please rate us in WordPress.org. Thank you!', 'prime-mover'); ?>
                     </p>
                      <?php endif; ?> 
                      <?php if ($pro) : ?>
-                      <p><?php printf( esc_html__( '%s. You can also read %s . 
-                     Contact us if you like to report bugs, etc.', 
-                         'prime-mover' ), 
-                         $support,
-                          '<a target="_blank" class="prime-mover-external-link" href="' . CODEXONICS_DOCUMENTATION . '">' . esc_html__('documentation here', 'prime-mover') . '</a>');
+                      <p><?php                       
+                      $pro_msg = sprintf(
+                          /* translators: %1$s: Dynamically injected support desk tracking info statement text or link anchor element, %2$s: Codexonics documentation directory reference URL address string link path */
+                          __( '%1$s. You can also read <a target="_blank" class="prime-mover-external-link" href="%2$s">documentation here</a>. Contact us if you like to report bugs, etc.', 'prime-mover' ),
+                          $support,
+                          esc_url( CODEXONICS_DOCUMENTATION )
+                      );
+                      
+                      echo wp_kses(
+                          $pro_msg,
+                          [
+                              'a' => [
+                                  'target' => true,
+                                  'class'  => true,
+                                  'href'   => true,
+                                  'title'  => true,
+                                  'id'     => true,
+                              ],
+                          ]
+                      );
                      ?>
                      </p>                        
                      <?php endif; ?>
@@ -712,10 +801,22 @@ class PrimeMoverFreemiusIntegration
     public function showGettingStartedOnFreeUsers()
     {
         $pro = false;
-        $plan = "Prime Mover Free version";
+        $plan = "Prime Mover Free version";        
         
-        $support = sprintf( esc_html__( '%s is available with free version', 'prime-mover' ), 
-            '<a target="_blank" class="prime-mover-external-link" href="https://wordpress.org/support/plugin/prime-mover/">' . esc_html__('Community support', 'prime-mover') . '</a>');
+        $support = sprintf(
+        wp_kses(
+        /* translators: %s: Codexonics community support forum reference URL link address string */
+        __( '<a target="_blank" class="prime-mover-external-link" href="%s">Community support</a> is available with free version.', 'prime-mover' ),
+        [
+        'a' => [
+        'target' => true,
+        'class'  => true,
+        'href'   => true,
+        ],
+        ]
+        ),
+        'https://wordpress.org/support/plugin/prime-mover/'
+            );
         $settings = "#";
         
         if ($this->isCustomer()) {
@@ -726,14 +827,13 @@ class PrimeMoverFreemiusIntegration
             $settings = $this->getSettingsPageUrl();
         }
         
-        $upgrade_url = admin_url( 'admin.php?page=migration-panel-settings-pricing');
+        $upgrade_url = $this->getFreemius()->get_upgrade_url();
         $migration_tools = admin_url( 'tools.php?page=migration-tools');
         
         $contact_us = $this->getSystemFunctions()->getSystemInitialization()->getContactUsPage();
         $target = esc_html__( 'Migration Tools', 'prime-mover' );
         
         if (is_multisite() && is_network_admin()) {
-            $upgrade_url = network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
             $migration_tools = network_admin_url( 'sites.php');
             $target = esc_html__( 'Network Sites', 'prime-mover' );
         }
@@ -743,40 +843,16 @@ class PrimeMoverFreemiusIntegration
     
     /**
      * Checks if customer
+     * @param boolean $logged_user_check
      * @return boolean
      */
-    public function maybeLoggedInUserIsCustomer()
+    public function maybeLoggedInUserIsCustomer($logged_user_check = true)
     {
-        if ( ! is_user_logged_in() ) {
+        if (!is_user_logged_in() && $logged_user_check) {
             return true;
-        }        
+        }     
+        
         return ($this->isCustomer());
-    }
-    
-    /**
-     * On multisite network admin interface
-     * No need to show the Freemius delegate link
-     * Since the plugin is for network administrators only.
-     */
-    public function networkLevelOnlyNoDelegate()
-    {
-        if ( ! is_multisite() || ! is_network_admin()) {
-            return;
-        }
-        if ($this->isCustomer()) {
-            return;
-        }
-    ?>
-        <script>
-        window.onload = function() {
-            if (window.jQuery) {                 
-            	if (jQuery('#delegate_to_site_admins').length) {
-            		jQuery('#delegate_to_site_admins').remove();
-            	}
-            } 
-        }
-        </script>
-    <?php
     }
     
     /**
@@ -837,6 +913,9 @@ class PrimeMoverFreemiusIntegration
         if (!$this->isCustomer()) {
             return false;    
         }
+        if (!$this->getSystemFunctions()->blogIsUsable($blog_id)) {
+            return false;
+        }
         $freemius = $this->getFreemius();
         if ( ! method_exists($freemius, 'get_install_by_blog_id') ) {
             return false;
@@ -854,23 +933,26 @@ class PrimeMoverFreemiusIntegration
      */
     private function backupFreemiusOptions($blog_id = 0)
     {
-        if ( ! $this->getSystemAuthorization()->isUserAuthorized()) {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
             return;
         }
         
         $settings_array = [];
-        $current_user_id = get_current_user_id();
+        $current_user_id = $this->getSystemFunctions()->getLockedSettingsUser();
         $current_options = $this->getAllFreemiusSDKOptions($blog_id);
         if ( ! is_array($current_options) ) {
             return;
         }
+        
         $this->setFreemiusOptions($current_options);
         foreach ($current_options as $option) {
             $this->getSystemFunctions()->switchToBlog($blog_id);
             $settings_array[$option] = get_option($option);
             $this->getSystemFunctions()->restoreCurrentBlog();
         }
-        update_user_meta($current_user_id, self::FREEMIUS_USERKEY, $settings_array);
+        
+        $meta_key = $this->getFreemiusMetaKey(self::FREEMIUS_USERKEY, $blog_id, $current_user_id);
+        do_action('prime_mover_update_user_meta', $current_user_id, $meta_key, $settings_array); 
     }
 
     /**
@@ -888,7 +970,7 @@ class PrimeMoverFreemiusIntegration
         if (!$network) {
             $this->getSystemFunctions()->switchToBlog($blog_id);
         }
-        global $wpdb;        
+        $wpdb = $this->getSystemFunctions()->getSystemInitialization()->getWpdB();        
         $affected_options = [];
         
         if ($network) {
@@ -896,7 +978,7 @@ class PrimeMoverFreemiusIntegration
         } else {
             $options_query = "SELECT option_name FROM {$wpdb->prefix}options WHERE option_name LIKE 'fs_%'";            
         }
-                
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
         $option_query_results = $wpdb->get_results($options_query, ARRAY_N);        
         
         if (!is_array($option_query_results) || empty($option_query_results)) {
@@ -940,7 +1022,7 @@ class PrimeMoverFreemiusIntegration
         }        
         foreach ($current_options as $option) {         
             if ($network) {
-                $this->getSystemFunctions()->deleteSiteOption($option);
+                $this->getSystemFunctions()->deleteSiteOption($option, false, '', true, true);
             } else {
                 $this->getSystemFunctions()->switchToBlog($blog_id);
                 delete_option($option);
@@ -959,8 +1041,10 @@ class PrimeMoverFreemiusIntegration
             return;
         }
         
-        $current_user_id = get_current_user_id();
-        $current_settings = get_user_meta($current_user_id, self::FREEMIUS_USERKEY, true);
+        $current_user_id = $this->getSystemFunctions()->getLockedSettingsUser();
+        $meta_key = $this->getFreemiusMetaKey(self::FREEMIUS_USERKEY, $blog_id, $current_user_id);
+        
+        $current_settings = get_user_meta($current_user_id, $meta_key, true);
         if (empty($current_settings)) {
             return;
         }
@@ -971,40 +1055,174 @@ class PrimeMoverFreemiusIntegration
             update_option($option_name, $option_value);
             $this->getSystemFunctions()->restoreCurrentBlog();
         }        
-        delete_user_meta($current_user_id, self::FREEMIUS_USERKEY);
+        delete_user_meta($current_user_id, $meta_key);
+    } 
+    
+    /**
+     * Maybe set object cache
+     * @param string $value
+     * @param string $obj_key
+     * @return string
+     */
+    protected function maybeSetObjectCache($value = 'no', $obj_key = 'prime_mover_maybe_has_usable_license')
+    {
+        wp_cache_set($obj_key, $value);
+        return $value;        
     }
     
     /**
-     * Remove one step away message (not needed in multisite admin pages)
+     * Checks if has usable license
+     * Returns 'yes' if usable
+     * Returns 'no' if available however not usable (expired, or out of quota)
+     * Returns '' if no license is being set or used.
+     * @return string|mixed|boolean
      */
-    public function removeOneStepAway()
+    public function hasUsableLicense()
+    {        
+        $obj_key = 'prime_mover_maybe_has_usable_license';
+        $result = wp_cache_get($obj_key);
+        if (false === $result) {            
+            $obj = $this->getLicense();
+            if (!$this->getSystemAuthorization()->isUserAuthorized() || is_null($obj)) {
+                return $this->maybeSetObjectCache('', $obj_key);
+            }
+            
+            if (false === $obj) {
+                return $this->maybeSetObjectCache('no', $obj_key);
+            }   
+            
+            if ('' === $obj || !is_object($obj)) {                
+                return $this->maybeSetObjectCache('', $obj_key);
+            }                              
+            
+            if($obj instanceof FS_Plugin_License) {
+                return $this->maybeSetObjectCache('yes', $obj_key);
+            }            
+
+            return $this->maybeSetObjectCache('', $obj_key);
+        }
+        
+        return $result;  
+    }
+    
+    /**
+     * Get license
+     * @return NULL|string|boolean|FS_Plugin_License|boolean
+     * Returns null if unable to compute due ot missing dependencies
+     * Returns empty string if license object is not yet Set
+     * Returns boolean FALSE if license object is set but unusable
+     * Returns license object if set and usable 
+     * @param boolean $can_activate_check
+     * @return NULL|boolean|FS_Plugin_License|string|FS_Plugin_License|boolean
+     */
+    public function getLicense($can_activate_check = true) 
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return null;
+        }  
+        
+        $freemius = $this->getFreemius();
+        if (!is_object($freemius)) {
+            return null;    
+        }        
+        
+        $usable_license = false;
+        if (method_exists($freemius, '_get_license')) {
+            $usable_license = $freemius->_get_license();
+        }
+        
+        if (is_object($usable_license) && false === $can_activate_check) {
+            return $usable_license;            
+        }
+        
+        if (!method_exists($freemius, '_get_available_premium_license')) {
+            return null;    
+        }
+        
+        if (!method_exists($freemius, 'get_site')) {
+            return null;
+        }
+        
+        $site = $freemius->get_site();
+        if (!is_object($site)) {            
+            return null;
+        }
+        
+        if (!method_exists($site, 'is_localhost')) {
+            return null;
+        }
+        
+        $is_localhost = $site->is_localhost();  
+        if (!method_exists($freemius, 'has_any_license')) {
+            return null;
+        }
+        
+        $has_any_license = $freemius->has_any_license();
+        if (false === $has_any_license) {
+            return '';
+        }
+        
+        return $freemius->_get_available_premium_license($is_localhost);        
+    }
+    
+    /**
+     * Checks if white labeled
+     * @return boolean
+     */
+    public function isWhiteLabeled()
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return false;
+        } 
+        
+        $freemius = $this->getFreemius();
+        if (!is_object($freemius)) {
+            return false;
+        }
+        
+        if (!method_exists($freemius, 'is_whitelabeled')) {
+            return false;
+        }
+        
+        return $freemius->is_whitelabeled();
+    }
+    
+    /**
+     * Returns TRUE if pricing page otherwise FALSE
+     * @return boolean
+     */
+    public function isPricingPage()
+    {
+        $current_screen = get_current_screen();
+        if (!is_object($current_screen)) {
+            return false;    
+        }
+        
+        if (!isset($current_screen->id)) {
+            return false;    
+        }        
+        
+        $id = $current_screen->id;
+        if (empty($id)) {
+            return false;
+        }
+        
+        return in_array($id, $this->getPricingPageIds());        
+    }
+    
+    /**
+     * Get Freemius meta key
+     * @param string $meta_key
+     * @param number $blog_id
+     * @param number $user_id
+     * @return string
+     */
+    private function getFreemiusMetaKey($meta_key = '', $blog_id = 0, $user_id = 0)
     {
         if (!is_multisite()) {
-            return;
+            $blog_id = 1;    
         }
-        $authorized = false;
-        if ($this->getSystemAuthorization()->isUserAuthorized() || (!is_network_admin() & current_user_can('manage_options'))) {
-            $authorized = true;
-        }
-        if (!$authorized) {
-            return;    
-        }
-        $freemius = $this->getFreemius();
-        $plugin_name = $freemius->get_plugin_name();
-        $target = ['Prime Mover', 'Prime Mover PRO'];
-        if (!in_array($plugin_name, $target)) {
-            return;
-        }
-        $message = sprintf(
-            $freemius->get_text_inline( 'You are just one step away - %s', 'you-are-step-away' ),
-            sprintf( '<b><a href="%s">%s</a></b>',
-                $freemius->get_activation_url( [], ! $freemius->is_delegated_connection() ),
-                sprintf( $freemius->get_text_x_inline( 'Complete "%s" Activation Now',
-                    '%s - plugin name. As complete "PluginX" activation now', 'activate-x-now' ), $freemius->get_plugin_name() )
-                )
-            );
-        
-        $id = md5( '' . ' ' . $message . ' ' . 'update-nag' );
-        $freemius->remove_sticky($id );
-    }
+
+        return "{$meta_key}_b{$blog_id}_u{$user_id}";
+    }        
 }

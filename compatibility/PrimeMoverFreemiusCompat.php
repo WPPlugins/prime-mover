@@ -12,9 +12,6 @@ namespace Codexonics\PrimeMoverFramework\compatibility;
  */
 
 use Codexonics\PrimeMoverFramework\classes\PrimeMover;
-use FS_Options;
-use FS_Plugin;
-use WP_Site;
 use Freemius;
 
 if (! defined('ABSPATH')) {
@@ -30,18 +27,19 @@ class PrimeMoverFreemiusCompat
 {     
     private $prime_mover;
     private $freemius_options;
-    private $freemius;
     private $core_modules;
     private $free_deactivation_option;
     private $action_links;
+    private $utilities;
+    
+    const ON_UPGRADE_USER_VERIFIED = "prime_mover_upgrade_freemius_verified";
     
     /**
      * Construct
      * @param PrimeMover $prime_mover
      * @param array $utilities
-     * @param Freemius $freemius
      */
-    public function __construct(PrimeMover $prime_mover, $utilities = [], Freemius $freemius)
+    public function __construct(PrimeMover $prime_mover, $utilities = [])
     {
         $this->prime_mover = $prime_mover;
         $this->freemius_options = [
@@ -50,7 +48,8 @@ class PrimeMoverFreemiusCompat
             'fs_active_plugins',
             'fs_api_cache',
             'fs_dbg_api_cache',
-            'fs_debug_mode'
+            'fs_debug_mode',
+            'fs_gdpr'
         ];
         
         $this->action_links = [
@@ -59,11 +58,29 @@ class PrimeMoverFreemiusCompat
             'opt-in-or-opt-out prime-mover',            
         ];
         
-        $this->freemius = $freemius;
         $this->core_modules = [PRIME_MOVER_DEFAULT_FREE_BASENAME, PRIME_MOVER_DEFAULT_PRO_BASENAME];
         $this->free_deactivation_option = '_prime_mover_free_autodeactivated';
+        $this->utilities = $utilities;
     }   
  
+    /**
+     * Get utilities
+     * @return string|array
+     */
+    public function getUtilities()
+    {
+        return $this->utilities;
+    }
+    
+    /**
+     * Get Freemius integration
+     */
+    public function getFreemiusIntegration()
+    {
+        $utilities = $this->getUtilities();
+        return $utilities['freemius_integration'];
+    }
+    
     /**
      * Get action links
      * @return string[]
@@ -98,7 +115,7 @@ class PrimeMoverFreemiusCompat
      */
     public function getFreemius()
     {
-        return $this->freemius;
+        return $this->getSystemAuthorization()->getFreemius();
     }
     
     /**
@@ -114,20 +131,311 @@ class PrimeMoverFreemiusCompat
     /**
      * Register hooks
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusCompat::itRegisterDeactivationHook() 
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusCompat::itRegistersHooks()
+     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusCompat::itChecksIfHooksAreOutdated()
      */
     public function registerHooks()
     {        
         register_deactivation_hook(PRIME_MOVER_MAINPLUGIN_FILE, [$this, 'deactivationHook']);
-        add_action('admin_init', [$this, 'activationHook'], 0);
         
         add_filter('network_admin_plugin_action_links_' . PRIME_MOVER_DEFAULT_PRO_BASENAME , [$this, 'userFriendlyActionLinks'], PHP_INT_MAX, 1);
         add_filter('plugin_action_links_' . PRIME_MOVER_DEFAULT_PRO_BASENAME , [$this, 'userFriendlyActionLinks'], PHP_INT_MAX, 1);
+        add_filter('prime_mover_process_srchrplc_query_update', [$this, 'maybeSkipFreemiusOptionsUpdate'], 15, 4);
         
         add_filter('network_admin_plugin_action_links_' . PRIME_MOVER_DEFAULT_FREE_BASENAME , [$this, 'userFriendlyActionLinks'], PHP_INT_MAX, 1);
         add_filter('plugin_action_links_' . PRIME_MOVER_DEFAULT_FREE_BASENAME , [$this, 'userFriendlyActionLinks'], PHP_INT_MAX, 1);
-       
+        add_filter('prime_mover_filter_ret_after_rename_table', [$this, 'injectFreemiusOptionsForSrchRplcExclusion'], 10, 2); 
+        
         add_action('network_admin_notices', [$this, 'maybeShowMainSiteOnlyMessage'] );
-        add_action( 'init', [$this, 'maybeUpdateIfUserReadMessage']); 
+        add_action( 'init', [$this, 'maybeUpdateIfUserReadMessage']);             
+        
+        $this->injectFreemiusHooks();
+    }
+ 
+    /**
+     * Exclude Freemius options in the import search and replace process
+     * @param boolean $update
+     * @param array $ret
+     * @param string $table
+     * @param array $where_sql
+     * @return string|boolean
+     */
+    public function maybeSkipFreemiusOptionsUpdate($update = true, $ret = [], $table = '', $where_sql = [])
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || !$table) {
+            return $update;
+        }
+        
+        $blog_id = 0;
+        if (!empty($ret['blog_id'])) {
+            $blog_id = $ret['blog_id'];
+        }
+        
+        $blog_id = (int)$blog_id;
+        if (!$blog_id) {
+            return $update;
+        }
+        
+        $this->getSystemFunctions()->switchToBlog($blog_id);
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        $options = "{$wpdb->prefix}options";
+        
+        if ($table !== $options) {
+            $this->getSystemFunctions()->restoreCurrentBlog();
+            return $update;
+        }
+        
+        if (!is_array($where_sql) || !is_array($ret) || !isset($ret['prime_mover_freemius_option_ids']) || !isset($where_sql[0])) {
+            $this->getSystemFunctions()->restoreCurrentBlog();
+            return $update;
+        }
+        
+        $option_id_string = $where_sql[0];
+        if (!$option_id_string) {
+            $this->getSystemFunctions()->restoreCurrentBlog();
+            return $update;
+        }
+        
+        $freemius_option_ids = $ret['prime_mover_freemius_option_ids'];
+        if (!is_array($freemius_option_ids) || empty($freemius_option_ids)) {
+            $this->getSystemFunctions()->restoreCurrentBlog();
+            return $update;
+        }
+        $int = 0;
+        if (false !== strpos($option_id_string, '=')) {
+            $exploded = explode("=", $option_id_string);
+            $int = str_replace('"', '', $exploded[1]);
+            $int = (int)$int;
+        }
+        
+        $this->getSystemFunctions()->restoreCurrentBlog();
+        if ($int && in_array($int, $freemius_option_ids)) {
+            return false;
+            
+        } else {
+            return $update;
+        }
+    }
+    
+    /**
+     * Inject Freemius options for search replace exclusion
+     * @param array $ret
+     * @param number $blog_id
+     * @return array
+     */
+    public function injectFreemiusOptionsForSrchRplcExclusion($ret = [], $blog_id = 0)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || !is_array($ret) || !$blog_id) {
+            return $ret;
+        }
+        
+        if (!isset($ret['prime_mover_freemius_option_ids'])) {
+            $ret['prime_mover_freemius_option_ids'] = $this->getFreemiusOptionsOnImport($blog_id);
+        }  
+        
+        return $ret;
+    }
+ 
+    /**
+     * Get Freemius options on import so they are left untouched by the import process
+     * @param number $blogid_to_import
+     * @return array|mixed[]
+     */
+    protected function getFreemiusOptionsOnImport($blogid_to_import = 0)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return [];
+        }
+        
+        $affected_options = [];
+        if (!$blogid_to_import) {
+            return $affected_options;
+        }        
+        $this->getSystemFunctions()->switchToBlog($blogid_to_import);
+        $wpdb = $this->getSystemInitialization()->getWpdB();
+        
+        $options_query = "SELECT option_id FROM {$wpdb->prefix}options WHERE option_name LIKE %s";
+        $prefix_search = $wpdb->esc_like('fs_') . '%';
+        // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+        $option_query_prepared = $wpdb->prepare($options_query, $prefix_search);
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.NotPrepared
+        $option_query_results = $wpdb->get_results($option_query_prepared, ARRAY_N);
+        
+        if (!is_array($option_query_results) || empty($option_query_results)) {
+            $this->getSystemFunctions()->restoreCurrentBlog();
+            return $affected_options;
+        }
+        
+        foreach ($option_query_results as $v) {
+            if (! is_array($v)) {
+                continue;
+            }
+            
+            $val = reset($v);
+            $affected_options[] = (int)$val;
+        }
+        
+        $this->getSystemFunctions()->restoreCurrentBlog();
+        return $affected_options;
+    }
+        
+    /**
+     * Add Freemius customization hooks
+     */
+    protected function injectFreemiusHooks()
+    {
+        $freemius = $this->getFreemius();       
+        
+        $freemius->add_filter('pricing/show_annual_in_monthly', '__return_false');
+        $freemius->add_filter('freemius_pricing_js_path', [$this, 'setCustomPricingPath'], 10, 1);
+        $freemius->add_filter('show_delegation_option', '__return_false');
+        
+        $freemius->add_filter('pricing_url', [$this, 'filterUpgradeUrl'], 10, 1);
+        $freemius->add_filter('show_trial', [$this, 'maybehideTrial'], 10, 1);
+        $freemius->add_action('account_page_load_before_departure', [$this, 'maybeRestoreCurrentBlog']);
+    }
+    
+    /**
+     * Hotfix for Freemius switching blogs during account edits, but never called restore current blog. 
+     * Ideally, this permanent fix should be added to Freemius.
+     */
+    public function maybeRestoreCurrentBlog()
+    {
+        if (is_multisite() && is_network_admin() && ms_is_switched()) {
+            restore_current_blog();
+        }
+    }
+    
+    /**
+     * Maybe hide trial
+     * @param boolean $show
+     * @return string|boolean
+     */
+    public function maybehideTrial($show = true)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return $show;
+        }
+        
+        if ('yes' === $this->getFreemiusIntegration()->hasUsableLicense() &&
+            false === $this->getFreemiusIntegration()->maybeLoggedInUserIsCustomer() &&
+            false === $this->getFreemiusIntegration()->isWhiteLabeled()
+            ) {
+                return false;
+            }
+            
+        return $show;
+    }
+        
+    /**
+     * Filter upgrade URL for best upgrade experience
+     * @param string $url
+     * @return string
+     */
+    public function filterUpgradeUrl($url = '')
+    {        
+        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
+            return $url;
+        }
+        
+        if ($this->getSystemInitialization()->isUsingFreeCode()) {
+            return $url;
+        }
+        
+        $filter = false;
+        if ('yes' === $this->getFreemiusIntegration()->hasUsableLicense() &&
+            false === $this->getFreemiusIntegration()->maybeLoggedInUserIsCustomer() &&
+            false === $this->getFreemiusIntegration()->isWhiteLabeled()
+            ) {
+                $filter = true;
+            }
+            
+        if (false === $filter) {                
+            return $url;
+        }
+            
+        $license = $this->getFreemiusIntegration()->getLicense();
+        if (!is_object($license)) {                
+            return $url;
+        }
+            
+        if (!property_exists($license, 'id')) {
+            return $url;
+        }
+        
+        $id = $license->id;
+        $id = trim($id);
+        if (!$id) {
+            return $url;
+        }
+        $id = (int)$id;
+        $freemius = $this->getFreemius();
+        if (!method_exists($freemius, 'get_user')) {
+            return $url;
+        }
+        
+        $user = $freemius->get_user();
+        if (!is_object($user)) {
+            return $url;
+        }
+
+        if (!property_exists($user, 'email')) {
+            return $url;
+        }
+        
+        $email = $user->email;
+        $email = trim($email);
+        if (!$email) {
+            return $url;
+        }
+        
+        if (!is_email($email)) {
+            return $url;
+        }
+        
+        $encoded = rawurlencode($email);
+        $url = 'https://users.freemius.com/licenses/(details:licenses/' . $id . ')?email=' . $encoded;
+        return $url;
+    }    
+    
+    /**
+     * Set Freemius custom pricing path
+     * @param string $path
+     * @return string
+     */
+    public function setCustomPricingPath($path = '')
+    {
+        if (!defined('PRIME_MOVER_MAINDIR') || !defined('WP_PLUGIN_DIR')) {
+            return $path;
+        }
+        
+        $slug = '/freemius-pricing/freemius-pricing.js';
+        if (PRIME_MOVER_PRICING_PAGE_DEVELOPMENT_MODE) {
+            $slug = '/pricing-page/dist/freemius-pricing.js';
+        }        
+        
+        $maindir = PRIME_MOVER_MAINDIR;
+        $plugindir = WP_PLUGIN_DIR;
+        
+        if (!is_string($maindir) || !is_string($plugindir)) {
+            return $path;
+        }
+        
+        $maindir = trim($maindir);
+        $plugindir = trim($plugindir);
+        
+        if (!$maindir || !$plugindir) {
+            return $path;
+        }
+        
+        $basename = basename($maindir);
+        $pricing_js = untrailingslashit($plugindir) . '/' . $basename . $slug;
+        $pricing_js = wp_normalize_path($pricing_js);
+        if ($this->getPrimeMover()->getSystemFunctions()->nonCachedFileExists($pricing_js)) {
+            return $pricing_js;
+        }
+        
+        return $path;
     }
     
     /**
@@ -139,8 +447,8 @@ class PrimeMoverFreemiusCompat
         }
         
         $args = [
-            'prime_mover_networksites_nonce' => FILTER_SANITIZE_STRING,
-            'prime_mover_networksites_action' => FILTER_SANITIZE_STRING,
+            'prime_mover_networksites_nonce' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
+            'prime_mover_networksites_action' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter(),
         ];
         
         $settings_get = $this->getPrimeMover()->getSystemInitialization()->getUserInput('get', $args, '', '', 0, true, true);
@@ -152,7 +460,7 @@ class PrimeMoverFreemiusCompat
         $nonce = $settings_get['prime_mover_networksites_nonce'];
         
         if ('prime_mover_mark_user_read' === $action && $this->getSystemFunctions()->primeMoverVerifyNonce($nonce, 'prime_mover_user_read_mainsiteonly_notice')) {
-            $this->getPrimeMover()->getSystemFunctions()->updateSiteOption($this->getPrimeMover()->getSystemInitialization()->getUserUnderstandMainSiteOnly(), 'yes', true);
+            $this->getPrimeMover()->getSystemFunctions()->updateSiteOption($this->getPrimeMover()->getSystemInitialization()->getUserUnderstandMainSiteOnly(), 'yes', true, '', true, true);
             $this->redirectAndExit();
         }
     }
@@ -197,21 +505,26 @@ class PrimeMoverFreemiusCompat
             return;
         }    
         
-        $upgrade_url = network_admin_url( 'admin.php?page=migration-panel-settings-pricing');
+        $upgrade_url = apply_filters('prime_mover_filter_upgrade_pro_url', $this->getFreemius()->get_upgrade_url());
+        $upgrade_text = apply_filters('prime_mover_filter_upgrade_pro_text', esc_html__('upgrade to the PRO version', 'prime-mover') , 0, false);        
         $addsites_url = network_admin_url('site-new.php');        
         ?>
 	    <div class="notice notice-info">  
 	        <h2><?php esc_html_e('Important notice', 'prime-mover'); ?></h2>
-	        <p><?php echo sprintf(esc_html__('Thank you for using %s. 
-        To get started using the free version, you need to %s. Free version works on any number of multisite subsites. 
-        If you want to export and restore the multisite main site, you need to %s. Thanks!', 'prime-mover'), 
-	            '<strong>' . PRIME_MOVER_PLUGIN_CODENAME . '</strong>', 
-	            '<a href="' . esc_url($addsites_url) . '">' . esc_html__('add a subsite for testing', 'prime-mover') . '</a>',
-	            '<a href="' . esc_url($upgrade_url) . '">' . esc_html__('upgrade to the PRO version', 'prime-mover') . '</a>'
-	            );
-                ?>
-	        </p>	
-       
+	       	<p><?php	        
+	        echo sprintf(
+	            wp_kses(
+	            /* translators: %1$s: The plugin package title codename string, %2$s: Mapped landing page URL string path for testing subsites, %3$s: Localized action text phrase prompting plan upgrades (e.g. upgrade your plan) */
+	                __( 'Thank you for using <strong>%1$s</strong>. To get started using the free version, you need to %2$s. Free version works on any number of multisite subsites. If you want to export and restore the multisite main site, you need to %3$s. Thanks!', 'prime-mover' ),
+	                [
+	                    'strong' => [],
+	                    'a'      => [ 'href' => true ],
+	                ]
+	            ),
+	            esc_html( PRIME_MOVER_PLUGIN_CODENAME ),
+	            '<a href="' . esc_url( $addsites_url ) . '">' . esc_html__( 'add a subsite for testing', 'prime-mover' ) . '</a>',
+	            '<a href="' . esc_url( $upgrade_url ) . '">' . esc_html( strtolower( $upgrade_text ) ) . '</a>'
+	        ); ?></p>      
 		    <p><a class="button" href="<?php echo esc_url($this->generateNoticeSuccessUrl()); ?>"><?php esc_html_e('Yes, I understand', 'prime-mover'); ?></a>
 		</div>
 		<?php        
@@ -257,8 +570,8 @@ class PrimeMoverFreemiusCompat
     {
         $shouldread = false;
         $importantreadmsg_setting = $this->getPrimeMover()->getSystemInitialization()->getUserUnderstandMainSiteOnly();
-                
-        if ('yes' !== $this->getPrimeMover()->getSystemFunctions()->getSiteOption($importantreadmsg_setting)) {   
+        
+        if ('yes' !== $this->getPrimeMover()->getSystemFunctions()->getSiteOption($importantreadmsg_setting, false, true, false, '', true, true)) {   
             $shouldread = true;
         }
         
@@ -297,35 +610,7 @@ class PrimeMoverFreemiusCompat
         
         return array_merge($core, $freemius, $prime_mover);
     }
-    
-    /**
-     * Deactivation hook
-     */
-    public function activationHook()
-    {
-        if (wp_doing_ajax()) {
-            return;
-        }
-        $current =basename(PRIME_MOVER_PLUGIN_PATH) . '/' . PRIME_MOVER_PLUGIN_FILE;
-        if (PRIME_MOVER_DEFAULT_FREE_BASENAME === $current) {
-            return;
-        }
-        if (!$this->getSystemAuthorization()->isUserAuthorized() ) {
-            return;
-        }
         
-        $activation_params = $this->getSystemInitialization()->getUserInput('get',
-            [
-                'activate' => FILTER_SANITIZE_STRING
-            ], 'prime_mover_activate_validate');
-        
-        if ($this->getSystemFunctions()->getSiteOption($this->getAutoDeactivationOption()) && isset($activation_params['activate']) && 'true' === $activation_params['activate']) {
-            $this->getSystemFunctions()->deleteSiteOption($this->getAutoDeactivationOption());
-            $this->freemiusAllCleanedUp();
-            $this->setRedirectTransient(false);
-        }
-    }
-    
     /**
      * Deactivation hook
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverFreemiusCompat::itRunsDeactivationHooks()
@@ -333,239 +618,6 @@ class PrimeMoverFreemiusCompat
     public function deactivationHook()
     {      
         do_action('prime_mover_deactivated');
-        $current =basename(PRIME_MOVER_PLUGIN_PATH) . '/' . PRIME_MOVER_PLUGIN_FILE;
-        if (PRIME_MOVER_DEFAULT_PRO_BASENAME === $current) {
-            return;
-        }
-       
-        if (!$this->getSystemAuthorization()->isUserAuthorized() ) {
-            return;
-        }
-          
-        if ($this->deactivationUserInitiated()) {
-            return;
-        }
-        
-        if ($this->deactivationNotProVersionInitiated()) {
-            return;
-        }
-       
-        if ($this->moreThanOneFreemiusModules()) {
-            return;
-        }
-      
-        $this->freemiusAllCleanedUp(); 
-        $this->setRedirectTransient(true);
-    }
-    
-    /**
-     * Set redirect transient
-     */
-    protected function setRedirectTransient($update_option = false)
-    {
-        $transient = "fs_{$this->getFreemius()->get_module_type()}_{$this->getFreemius()->get_slug()}_activated";
-        delete_transient($transient);
-        set_transient($transient, true, 60);
-        if ($update_option) {
-            $this->getSystemFunctions()->updateSiteOption($this->getAutoDeactivationOption(), true);
-        }        
-    }
-    
-    /**
-     * Clean up Freemius option
-     * @param boolean $network
-     */
-    protected function freemiusCleanup($network = false)
-    {
-        foreach ($this->getFreemiusOptions() as $option) {
-            if ($network) {
-                delete_site_option($option);
-            } else {
-                delete_option($option);
-            }            
-        }
-    }
-    
-    /**
-     * Clean up all Freemius options
-     */
-    protected function freemiusAllCleanedUp() 
-    {
-        if (is_multisite()) {            
-            if (wp_is_large_network()) {
-                return;
-            }
-            
-            $sites = get_sites();            
-            foreach ( $sites as $site ) {
-                $blog_id = ($site instanceof WP_Site) ?
-                $site->blog_id :
-                $site['blog_id'];
-                
-                switch_to_blog($blog_id );                
-                $this->freemiusCleanup(false);
-                restore_current_blog();
-            }            
-            $this->freemiusCleanup(true);            
-        } else {          
-            $this->freemiusCleanup(false);
-        }
-        
-        do_action('prime_mover_log_processed_events', "Prime Mover successfully executes Freemius Fixer", 0, 'common', __FUNCTION__ , $this);
-    }
-    
-    /**
-     * Checks if more than one Freemius modules
-     * @return boolean
-     */
-    protected function moreThanOneFreemiusModules()
-    {
-        if (!$this->isFreemiusLoaded()) {
-            return true;
-        }
-        
-        $fs_options = FS_Options::instance(WP_FS__ACCOUNTS_OPTION_NAME, true);
-        if (!is_object($fs_options)) {
-            return true;
-        }
-        
-        $modules = fs_get_entities($fs_options->get_option('plugins'), FS_Plugin::get_class_name());
-        if (!is_array($modules)) {
-            return true;
-        }
-        
-        $active = $this->getActiveModules($modules);
-        $counted = count($active);
-        
-        return ($counted > 0);
-    }
-    
-    /**
-     * Get active Freemius modules
-     * @param array $modules
-     * @return []
-     */
-    protected function getActiveModules($modules = [])
-    {
-        $active = [];
-        foreach ($modules as $module) {
-            if (!isset($module->file)) {
-                continue;
-            }
-            
-            $file = $module->file;
-            if (!$file) {
-                continue;
-            }
-            
-            $file = strtolower($file);
-            if (in_array($file, $this->getCoreModules())) {
-                continue;
-            }
-            
-            if ($this->isPluginActive($file)) {
-                $active[] = $file;
-            }
-        }
-               
-        return $active;
-    }
-    
-    /**
-     * Checks if plugin is active
-     * Multisite or single site compatible
-     * @param string $file
-     * @return boolean
-     */
-    protected function isPluginActive($file = '')
-    {
-        if (!$file) {
-            return false;
-        }
-        
-        if (is_multisite() && $this->getSystemFunctions()->isPluginActive($file, true)) {
-            return true;
-        } elseif ($this->getSystemFunctions()->isPluginActive($file)) {
-            return true;
-        }
-        return false;
-    }
-    
-    /**
-     * Checks if Freemius classes loaded
-     * @return boolean
-     */
-    protected function isFreemiusLoaded()
-    {
-        return (class_exists('FS_Options') && defined('WP_FS__ACCOUNTS_OPTION_NAME') && function_exists('fs_get_entities') && class_exists('FS_Plugin'));       
-    }
-    
-    /**
-     * Returns FALSE if deactivation is pro version initiated
-     * @return boolean
-     */
-    protected function deactivationNotProVersionInitiated()
-    {
-        $action = '';
-        $plugin = '';
-        $nonce = '';
-        list($action, $plugin, $nonce) = $this->getDeactivationParams(); 
-        
-        if (!$action || !$plugin || !$nonce) {
-            return true;
-        }
-        
-        if ('activate' === $action && PRIME_MOVER_DEFAULT_PRO_BASENAME === $plugin && $this->getSystemFunctions()->primeMoverVerifyNonce( $nonce, 'activate-plugin_' . PRIME_MOVER_DEFAULT_PRO_BASENAME, true)) {
-            return false;
-        }
-        
-        return true;        
-    }
-
-    /**
-     * Returns TRUE if deactivation is user initiated
-     * @return boolean
-     */
-    protected function deactivationUserInitiated()
-    {        
-        $action = '';
-        $plugin = '';
-        $nonce = '';
-        
-        list($action, $plugin, $nonce) = $this->getDeactivationParams();        
-        return ('deactivate' === $action && PRIME_MOVER_DEFAULT_FREE_BASENAME === $plugin && $this->getSystemFunctions()->primeMoverVerifyNonce($nonce, 'deactivate-plugin_' . PRIME_MOVER_DEFAULT_FREE_BASENAME, true));
-    }
-    
-    /**
-     * Get deactivation parameters
-     * @return string[]|
-     */
-    protected function getDeactivationParams()
-    {
-        $queried = $this->getSystemInitialization()->getUserInput('get',
-            [
-                'action' => FILTER_SANITIZE_STRING,
-                'plugin' => FILTER_SANITIZE_STRING,
-                '_wpnonce' => FILTER_SANITIZE_STRING
-            ], 'prime_mover_free_deactivation');
-        
-        $action = '';
-        $plugin = '';
-        $nonce = '';
-        
-        if (!empty($queried['action'])) {
-            $action = $queried['action'];
-        }
-        
-        if (!empty($queried['plugin'])) {
-            $plugin = $queried['plugin'];
-        }
-        
-        if (!empty($queried['_wpnonce'])) {
-            $nonce = $queried['_wpnonce'];
-        }
-        
-        return [$action, $plugin, $nonce];
     }
     
     /**

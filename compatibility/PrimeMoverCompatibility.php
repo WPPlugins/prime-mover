@@ -55,6 +55,15 @@ class PrimeMoverCompatibility
     }
     
     /**
+     * Get system check utilities
+     * @return \Codexonics\PrimeMoverFramework\utilities\PrimeMoverSystemCheckUtilities
+     */
+    public function getSystemCheckUtilities()
+    {
+        return $this->getSystemChecks()->getSystemCheckUtilities();
+    }
+    
+    /**
      * Get screen options object
      * @return array
      */
@@ -124,7 +133,6 @@ class PrimeMoverCompatibility
      */
     public function initHooks()
     {
-        add_action('prime_mover_after_db_processing', [$this, 'deactivateReallySimpleSSLNonSecureSite'], 0, 2);
         add_action('prime_mover_load_module_apps', [$this, 'ensureCorrectSchemeIsUsed'], 0);
         add_action('init', [$this, 'destroyInCompatibleSessionOnAjax'], 999999);
         
@@ -151,7 +159,114 @@ class PrimeMoverCompatibility
         
         add_filter('prime_mover_filter_content_type_check', [$this, 'maybeBlockZipContentType'], 10, 2);
         add_action('prime_mover_before_activating_plugins', [$this, 'maybeNetworkActivatePlugins'], 10, 1);
+        
+        add_filter('prime_mover_filter_export_footprint', [$this, 'addThirdPartyPluginsProcessorToFootPrint'], 2500, 3);        
+        add_action('prime_mover_after_db_processing', [$this, 'maybeScheduleThirdPartyProcessingOnImport'], 10, 2);
+        add_filter('prime_mover_media_resource_is_excluded', [$this, 'maybeExcludeWindowsThumbsDb'], 10000, 6);
+        
+        add_filter('prime_mover_bailout_executable_query', [$this, 'maybeBypassIncompatibleCoreTables'], 100, 3);
     } 
+ 
+    /**
+     * Maybe bypass incompatible core tables for import
+     * These tables are stray core MU tables that could corrupt target installation
+     * @param boolean $return
+     * @param string $templine
+     * @param array $ret
+     * @return string
+     */
+    public function maybeBypassIncompatibleCoreTables($return = false, $templine = '', $ret = [])
+    {
+        if (!isset($ret['straycoremutables'])) {
+            return $return;
+        }
+      
+        $strays = $ret['straycoremutables'];
+        if (!is_array($strays)) {
+            return $return;
+        }
+        
+        foreach ($strays as $stray) {
+            if (prime_mover_str_contains($templine, $stray)) {
+                return true;
+            }
+        }
+        
+        return $return;
+    }
+    
+    /**
+     * Maybe exclude Windows thumbs.db file
+     * @param boolean $ret
+     * @param string $file
+     * @param array $exclusion_rules
+     * @param string $source
+     * @param boolean $exporting_media
+     * @param number $blog_id
+     * @return string|boolean
+     */
+    public function maybeExcludeWindowsThumbsDb($ret = false, $file = '', $exclusion_rules = [], $source = '', $exporting_media = false, $blog_id = 0)
+    {
+        if (true === $ret) {
+            return $ret;
+        }
+        
+        if (!$exporting_media) {
+            return $ret;
+        }        
+                
+        if ($this->getSystemCheckUtilities()->isWindowsThumbsDb($file, false)) {
+            do_action('prime_mover_log_processed_events', "Excluded thumbs.db automatically from export", $blog_id, 'export', __FUNCTION__, $this);
+            return true;
+        }
+
+        return $ret;
+    }
+    
+    /**
+     * Maybe schedule third party processing later on
+     * This is used for third party plugins user adjustments
+     * @param array $ret
+     * @param number $blogid_to_import
+     */
+    public function maybeScheduleThirdPartyProcessingOnImport($ret = [], $blogid_to_import = 0)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || !$blogid_to_import) {
+            return;
+        }
+        
+        if (empty($ret['imported_package_footprint']['thirdparty_callback_plugins'])) {
+            return;
+        }
+        
+        $process_id = $this->getProgressHandlers()->generateTrackerId($blogid_to_import, 'import');
+        $option = '_thirdpartyplugins_' . $process_id;
+        $thirdparty_data = $ret['imported_package_footprint']['thirdparty_callback_plugins'];
+        
+        $this->getSystemFunctions()->updateSiteOption($option, $thirdparty_data, true, '', true, true);      
+    }
+  
+    /**
+     * Add third party plugins processor in footprint config
+     * @param array $footprint
+     * @param array $ret
+     * @param number $blog_id
+     * @return array
+     */
+    public function addThirdPartyPluginsProcessorToFootPrint($footprint = [], $ret = [], $blog_id = 0)
+    {
+        if (!$this->getSystemAuthorization()->isUserAuthorized() || !$blog_id) {
+            return $footprint;
+        }
+        if (!is_array($footprint)) {
+            return $footprint;
+        }
+        if (!empty($ret['thirdparty_callback_plugins'])) {
+            $footprint['thirdparty_callback_plugins'] = $ret['thirdparty_callback_plugins'];
+        }  
+        
+        return $footprint;
+    }
     
     /**
      * Maybe network activate plugins
@@ -400,11 +515,16 @@ class PrimeMoverCompatibility
             return $import_data;
         }
        
-        $plugin = $import_data['deactivated_plugin']['plugin'];        
-        if (!$plugin) {
+        $plugin_deactivated = $import_data['deactivated_plugin']['plugin'];        
+        if (!$plugin_deactivated) {
             return $import_data;
         }
         
+        if ($plugin_deactivated !== $plugin) {
+            return $import_data;
+        }
+        
+        $plugin = $plugin_deactivated;
         $network_activated = $import_data['deactivated_plugin']['network']; 
         $mainsite_activated = $import_data['deactivated_plugin']['mainsite'];     
         $main_site_id = $this->getSystemInitialization()->getMainSiteBlogId(true);        
@@ -494,7 +614,8 @@ class PrimeMoverCompatibility
         if ( ! is_network_admin()) {
             return;
         }
-        if ('yes' === $this->getSystemFunctions()->getSiteOption(self::PRIMEMOVER_SETTINGS_MIGRATED, false, true, true)) {
+        
+        if ('yes' === $this->getSystemFunctions()->getSiteOption(self::PRIMEMOVER_SETTINGS_MIGRATED, false, true, true, '', true, true)) {
             return;
         }        
         $backups = $this->getBackupUtilities()->getValidatedBackupsArrayInDb($this->getSystemInitialization()->getPrimeMoverMenuBackupsOption(), true);
@@ -506,7 +627,7 @@ class PrimeMoverCompatibility
         $main_options = $this->mainPrimeMoverOptions();
         
         $this->mainOptionToSiteMetaOptionHelper($main_options);     
-        $this->getSystemFunctions()->updateSiteOption(self::PRIMEMOVER_SETTINGS_MIGRATED, 'yes', true);        
+        $this->getSystemFunctions()->updateSiteOption(self::PRIMEMOVER_SETTINGS_MIGRATED, 'yes', true, '', true, true);        
     }
     
     /**
@@ -555,10 +676,12 @@ class PrimeMoverCompatibility
             if (false === $orig_value) {
                 delete_option($option_name);
                 continue;
-            }           
-            $this->getSystemFunctions()->updateSiteOption($option_name, $orig_value, true);
+            }
+            
+            $this->getSystemFunctions()->updateSiteOption($option_name, $orig_value, true,  '', true, true);
             delete_option($option_name);
         }
+        
         $this->getSystemFunctions()->restoreCurrentBlog();   
     }
     
@@ -643,10 +766,11 @@ class PrimeMoverCompatibility
      */
     public function primeMoverGenerateFootPrintKeys($keys = [], $footprint = [])
     {
-        do_action('prime_mover_log_processed_events', "Footprint keys for validation :", 1, 'export', 'primeMoverGenerateFootPrintKeys', $this);
-        do_action('prime_mover_log_processed_events', $keys, 1, 'export', 'primeMoverGenerateFootPrintKeys', $this);
-        do_action('prime_mover_log_processed_events', "Custom log for site footprint data before check:", 1, 'export', 'primeMoverGenerateFootprintConfiguration', $this);
-        do_action('prime_mover_log_processed_events', $footprint, 1, 'export', 'primeMoverGenerateFootprintConfiguration', $this);
+        $export_blog_id = $this->getSystemInitialization()->getExportBlogID();
+        do_action('prime_mover_log_processed_events', "Footprint keys for validation :", $export_blog_id, 'export', 'primeMoverGenerateFootPrintKeys', $this);
+        do_action('prime_mover_log_processed_events', $keys, $export_blog_id, 'export', 'primeMoverGenerateFootPrintKeys', $this);
+        do_action('prime_mover_log_processed_events', "Custom log for site footprint data before check:", $export_blog_id, 'export', 'primeMoverGenerateFootprintConfiguration', $this);
+        do_action('prime_mover_log_processed_events', $footprint, $export_blog_id, 'export', 'primeMoverGenerateFootprintConfiguration', $this);
         
         return $keys;        
     }
@@ -659,9 +783,10 @@ class PrimeMoverCompatibility
      */
     public function primeMoverGenerateFootprintConfiguration($overall_valid = true, $footprint_temp = [])
     {
-        do_action('prime_mover_log_processed_events', "Footprint data validity is: $overall_valid", 1, 'export', 'primeMoverGenerateFootprintConfiguration', $this);
-        do_action('prime_mover_log_processed_events', "Custom log for site footprint data after check:", 1, 'export', 'primeMoverGenerateFootprintConfiguration', $this);
-        do_action('prime_mover_log_processed_events', $footprint_temp, 1, 'export', 'primeMoverGenerateFootprintConfiguration', $this);
+        $export_blog_id = $this->getSystemInitialization()->getExportBlogID();
+        do_action('prime_mover_log_processed_events', "Footprint data validity is: $overall_valid", $export_blog_id, 'export', 'primeMoverGenerateFootprintConfiguration', $this);
+        do_action('prime_mover_log_processed_events', "Custom log for site footprint data after check:", $export_blog_id, 'export', 'primeMoverGenerateFootprintConfiguration', $this);
+        do_action('prime_mover_log_processed_events', $footprint_temp, $export_blog_id, 'export', 'primeMoverGenerateFootprintConfiguration', $this);
         
         return $overall_valid;
     }
@@ -674,7 +799,7 @@ class PrimeMoverCompatibility
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCompatibility::itDoesNotRemoveInterimLoginScreenOtherPages()
      * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCompatibility::itSkipsInterimLoginCheckOnMultisite()
      */
-    public function removeInterimLoginOnMigrationToolsScreen($show = true, WP_Screen $screen)
+    public function removeInterimLoginOnMigrationToolsScreen($show = true, $screen = null)
     {
         if (is_multisite()) {
             return $show;
@@ -702,7 +827,7 @@ class PrimeMoverCompatibility
         if ( ! is_admin() ) {
             return;
         }
-        $args = ['action' => FILTER_SANITIZE_STRING];
+        $args = ['action' => $this->getSystemInitialization()->getPrimeMoverSanitizeStringFilter()];
         $action = $this->getSystemInitialization()->getUserInput('post', $args, 'disable_session', 'export', 0, true); 
         if (empty($action)) {
             return;
@@ -762,31 +887,5 @@ class PrimeMoverCompatibility
             $correct = str_replace('http://', 'https://', $site_url);
             update_option( 'siteurl', $correct);
         }        
-    }
-    
-    /**
-     * Deactivate Really Simple SSL Plugin if restored on site without SSL working
-     * @param array $ret
-     * @param number $blog_id
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCompatibility::itDeactivatesReallySimpleSSLPluginInsecureSite()
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCompatibility::itDoesNotDeactivateReallySimpleSSLSecureSite()
-     * @tested Codexonics\PrimeMoverFramework\Tests\TestPrimeMoverCompatibility::itSkipsReallySimpleSSLDeactivationNotAuthorized()  
-     */
-    public function deactivateReallySimpleSSLNonSecureSite($ret = [], $blog_id = 0)
-    {
-        if (!$this->getSystemAuthorization()->isUserAuthorized()) {
-            return;
-        }
-        $this->getSystemFunctions()->switchToBlog($blog_id);
-        $active_plugins = $this->getSystemFunctions()->getActivatedPlugins();
-        if (!is_array( $active_plugins ) ) {
-            return;
-        }
-        foreach ($active_plugins as $plugin) {
-            if (false !== strpos($plugin, 'rlrsssl-really-simple-ssl.php') && !is_ssl() ) {
-                $this->getSystemFunctions()->deactivatePlugins($plugin, true);
-            }
-        }
-        $this->getSystemFunctions()->restoreCurrentBlog();
     }
 }
